@@ -34,7 +34,7 @@
   },
   "dependencies": {
     "music-metadata": "12.4.0",
-    "ws": "8.21.3"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "electron": "44.11.1",
