@@ -33,7 +33,7 @@
     "predist:mac": "node scripts/build-mac-location.js"
   },
   "dependencies": {
-    "music-metadata": "12.4.0",
+    "music-metadata": "13.0.2",
     "ws": "8.21.3"
   },
   "devDependencies": {
