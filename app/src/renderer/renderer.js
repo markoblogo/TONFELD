@@ -7,7 +7,7 @@ let isDraggingVolume = false;
 let volumeCooldownTimer = null;
 let uiVolume = 0.5;
 let playbackSource = 'local';
-window.electronAPI.onSourceChange((value) => { playbackSource = value; });
+window.electronAPI.onSourceChange((value) => { playbackSource = value; wavePlaying = false; lastWaveData = null; useFallback = true; refreshWave(); });
 const DEBUG_OVERLAY = false;
 const DEBUG_UI = false;
 
@@ -58,6 +58,7 @@ const ctx = canvas.getContext('2d');
 let lastWaveData = null;
 let lastWaveTime = 0;
 let useFallback = false;
+let wavePlaying = false, waveVisible = true, waveFrame = 0;
 const pluginPanels = new Map();
 const pluginPanelHost = document.getElementById('plugin-panels');
 
@@ -128,9 +129,11 @@ window.electronAPI.onWaveUpdate((msg) => {
     } else if (msg.type === 'waveFallback') {
         useFallback = true;
     }
+    if (!waveFrame) refreshWave();
 });
 
 function draw() {
+    waveFrame = 0;
     const localWave = window.readLocalWave?.() || window.readRadioWave?.();
     if (localWave) {
         lastWaveData = localWave;
@@ -175,10 +178,18 @@ function draw() {
     }
 
     ctx.stroke();
-    requestAnimationFrame(draw);
+    canvas.dataset.frames = String(Number(canvas.dataset.frames || 0) + 1);
+    if (wavePlaying && waveVisible && !document.hidden) waveFrame = requestAnimationFrame(draw);
 }
 
-draw();
+function refreshWave() {
+    if (waveFrame) cancelAnimationFrame(waveFrame);
+    waveFrame = 0;
+    if (waveVisible && !document.hidden) draw();
+}
+window.electronAPI.onWindowVisibility((value) => { waveVisible = value; refreshWave(); });
+document.addEventListener('visibilitychange', refreshWave);
+refreshWave();
 
 window.electronAPI.onVolStatus((status) => {
     const el = document.getElementById('vol-status');
@@ -327,6 +338,7 @@ function logStats() {
 // (Declarations moved to top)
 
 window.electronAPI.onStateUpdate((state) => {
+    if (wavePlaying !== !!state.playing) { wavePlaying = !!state.playing; refreshWave(); }
     document.getElementById('play-pause-btn').textContent = state.playing ? 'Pause' : 'Play';
     document.getElementById('play-pause-btn').setAttribute('aria-label', state.playing ? 'Pause playback' : 'Start playback');
     lastDuration = state.durationSec;

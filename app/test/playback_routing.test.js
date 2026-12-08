@@ -54,6 +54,7 @@ async function appFixture(t) {
     vm.runInContext('mainWindow = testWindow; settings.ytmMode = "companion"; setupLocalPlayback(); setupIpc(); setupWebSocket();', context);
     const event = { sender: window.webContents,
         senderFrame: { url: pathToFileURL(path.resolve(__dirname, '../src/renderer/index.html')).href } };
+    window.webContents.mainFrame = event.senderFrame;
     context.testLibrary = { root: dir, name: 'Music', tracks: [
         { id: 'a'.repeat(64), title: 'First', artist: 'Music', relativePath: 'first.wav', filePath: path.join(dir, 'first.wav') },
         { id: 'b'.repeat(64), title: 'Second', artist: 'Music', relativePath: 'second.wav', filePath: path.join(dir, 'second.wav') }
@@ -147,6 +148,7 @@ test('untrusted renderer frames cannot select folders, switch source or control 
     fixture.handlers.get('send-command')(invalid, { v: 1, type: 'cmd', cmd: 'next' });
     fixture.handlers.get('select-local-track')(invalid, 'b'.repeat(64));
     fixture.handlers.get('quit-app')(invalid); assert.equal(fixture.quits(), 0);
+    fixture.handlers.get('quit-app')({ ...fixture.event, senderFrame: { url: fixture.event.senderFrame.url } }); assert.equal(fixture.quits(), 0);
     fixture.handlers.get('quit-app')(fixture.event); assert.equal(fixture.quits(), 1);
     assert.equal(fixture.snapshot().source, 'local');
     assert.equal(fixture.snapshot().track.title, 'First');

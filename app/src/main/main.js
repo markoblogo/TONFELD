@@ -3,6 +3,7 @@ const { createYtmLauncher } = require('./ytm_launcher');
 const { EmbeddedYtm } = require('./embedded_ytm');
 const { AppUpdates } = require('./app_updates');
 const { UpdatesWindow } = require('./update_ui');
+const { saveSettingsFile } = require('./settings_file');
 const { locateMac } = require('./device_location');
 const { pathToFileURL } = require('node:url');
 const { LocalCollection } = require('./local_collection');
@@ -778,7 +779,7 @@ function loadSettings() {
 
 function saveSettings() {
     try {
-        fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+        saveSettingsFile(settingsPath, settings);
     } catch (e) {
         console.error('[Main] Failed to save settings:', e);
     }
@@ -845,12 +846,13 @@ function broadcastSettings() {
 }
 
 function broadcastVisibility() {
-    if (mainWindow) mainWindow.webContents.send('window-visibility', mainWindow.isVisible());
+    const visible = !!mainWindow && mainWindow.isVisible() && !mainWindow.isMinimized?.();
+    if (mainWindow) mainWindow.webContents.send('window-visibility', visible);
     if (!bridge || !mainWindow) return;
     bridge.broadcast({
         type: 'app',
         v: 1,
-        windowVisible: mainWindow.isVisible()
+        windowVisible: visible
     });
 }
 
@@ -1093,6 +1095,8 @@ function createWindow() {
         embeddedYtm?.setVisualizerVisible(false);
         broadcastVisibility();
     });
+    mainWindow.on('minimize', () => { embeddedYtm?.setVisualizerVisible(false); broadcastVisibility(); });
+    mainWindow.on('restore', () => { embeddedYtm?.setVisualizerVisible(mainWindow.isVisible()); broadcastVisibility(); });
 
     mainWindow.on('moved', saveWindowBounds);
     mainWindow.on('move', saveWindowBounds);
@@ -1483,6 +1487,7 @@ function setupLocalPlayback() {
 
 function isPlayerSender(event) {
     return !!mainWindow && event.sender === mainWindow.webContents &&
+        event.senderFrame === mainWindow.webContents.mainFrame &&
         event.senderFrame?.url === pathToFileURL(path.join(__dirname, '../renderer/index.html')).href;
 }
 

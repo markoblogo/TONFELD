@@ -16,9 +16,12 @@ class UpdatesWindow {
         if (!this.window || this.window.isDestroyed()) {
             this.window = new this.electron.BrowserWindow({ width: 520, height: 600, minWidth: 400, minHeight: 450, title: 'TONFELD / Updates', autoHideMenuBar: true,
                 webPreferences: { preload: path.join(__dirname, 'update_preload.js'), partition: 'tonfeld-updates', nodeIntegration: false, sandbox: true, contextIsolation: true, webSecurity: true } });
-            this.window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-            this.window.webContents.session.setPermissionCheckHandler(() => false);
-            this.window.webContents.session.on('will-download', (event) => event.preventDefault());
+            if (this.configuredSession !== this.window.webContents.session) {
+                this.configuredSession = this.window.webContents.session;
+                this.configuredSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+                this.configuredSession.setPermissionCheckHandler(() => false);
+                this.configuredSession.on('will-download', (event) => event.preventDefault());
+            }
             this.window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
             this.window.webContents.on('will-navigate', (event) => event.preventDefault());
             this.window.webContents.on('did-finish-load', () => this.send());
