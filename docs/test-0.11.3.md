@@ -16,3 +16,5 @@ First install this preview manually over TONFELD, keeping the existing profile. 
 Do not delete the profile to test installation. Report the exact visible error/status if a check fails; do not send passwords, account codes, cookies or tokens.
 
 Generated tests cover synthetic download/integrity/installer handoff and isolated profiles, not an actual installed-account update. Live-download diagnostics fetch a public package but never execute it. The actual older-to-newer install is a separate native check.
+
+Owner checkpoint, 8 December 2026: the owner downloaded/installed this exact preview and reported that everything works. Items concerning a real newer public release follow after 0.12.0 publication.

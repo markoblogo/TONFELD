@@ -277,3 +277,5 @@ Mac package checks passed strict bundle/extracted-ZIP signatures, location helpe
 The small Ubuntu/Mac evidence archives were downloaded and SHA-256 verified before extraction; the update-window screenshot was visually inspected. The full Mac bundle was verified in CI, not installed during this pass. Native 0.11.3 installation/profile retention and a real newer-version update remain separate checks in [test-0.11.3.md](test-0.11.3.md). No public 0.12.0 release is claimed here.
 
 Fresh optional radio diagnostics decoded Nantes 33/33 and Kyiv 29/35 (one unresolved counterpart); this is remote generated decoding, not local audible acceptance or permanent availability.
+
+Native owner checkpoint, 8 December 2026: after receiving the 0.11.3 artifact/checklist, the owner downloaded, installed and reported that everything works. This accepts the preview installation/profile/window/playback check; a real 0.11.3 → public 0.12.0 installer cycle remains a subsequent check, possible only after publication.

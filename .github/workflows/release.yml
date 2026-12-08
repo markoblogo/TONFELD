@@ -184,3 +184,26 @@ jobs:
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq 8
           cd ..
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+  verify-published-update:
+    needs: [plan, publish]
+    runs-on: macos-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Verify published Mac update through production downloader
+        working-directory: app
+        env:
+          TONFELD_UPDATE_FROM_VERSION: '0.11.3'
+          TONFELD_EXPECT_UPDATE_VERSION: ${{ needs.plan.outputs.tag }}
+        run: node scripts/smoke-updates-live.js
+      - uses: actions/upload-artifact@v7
+        with:
+          name: published-update-verification-${{ needs.plan.outputs.tag }}
+          path: app/update-live-check.json
+          if-no-files-found: error

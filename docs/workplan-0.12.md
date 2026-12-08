@@ -19,3 +19,5 @@ Generated package/UI tests never execute an installer. A public-release download
 ## Implementation checkpoint
 
 The 0.11.3 updater/audit runtime candidate passed CI 48102627376 on three platforms, 142 tests plus 13 repeated integration checks and generated desktop checks. Production public-package download/hash/quarantine checks passed without installation. The owner was given the immutable 0.11.3 Mac artifact for native profile/window/playback checks. Documentation is consolidated and 0.12.0 release notes are prepared; accepted local and internal-music PRs #21/#22 are merged into main. The 0.12.0 versioned candidate still needs its own CI result. Native update acceptance/publication are not claimed by this checkpoint.
+
+The owner has now installed 0.11.3 and reports that everything works. Native preview acceptance is complete. Continue final 0.12.0 candidate/release gates and publication within the existing authorisation; the release workflow will separately download/verify the published Mac update from a simulated 0.11.3 client without executing it.
