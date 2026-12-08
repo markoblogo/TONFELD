@@ -6,6 +6,8 @@ The owner accepted the vinyl/playlist/artwork 0.10.0 preview, deferred public re
 
 ## First Mac check
 
+**Observed login issue, 8 December:** the owner entered the password, then a phone/key-access confirmation stalled or returned a generic error. The precise challenge type is not yet confirmed. Account sign-in has not passed acceptance. Cancel the stalled challenge and use Google's **Try another way** if offered, then choose an already configured Google prompt, SMS or authenticator method. Do not remove account security methods or repeatedly generate passkeys to test the player. Availability depends on the account; if Google offers only a passkey, report that constraint. A successful alternative login would validate that route only, not passkey support.
+
 1. Quit the old TONFELD and install the new preview over it, preserving the original profile. LOCAL still starts paused. Confirm music folders, saved local playlists, vinyl, radio favourites and cities remain.
 2. Select YT MUSIC. The app lazily loads its internal music window. Sign in there if needed; no Chrome companion is needed in internal mode. This is a separate app session, not an import of Chrome cookies. A browser window is visible for sign-in and choosing music; it can then be hidden.
 3. Use your actual library/playlist in the music window and start a track. Close that window: it should hide while music continues. In the compact player, check track/artist, Play/Pause, Next/Prev, seek and volume. OPEN and LIBRARY reopen the internal music window.
@@ -13,6 +15,8 @@ The owner accepted the vinyl/playlist/artwork 0.10.0 preview, deferred public re
 5. Press REC during a playing track, pause/resume recording, STOP and Save As WAV. Play the saved WAV. Capture uses the page's ordinary media capture API; if a track does not expose a recordable stream, show the error and do not claim a successful recording. Source changes/navigation/crashes must end capture safely.
 
 If Google rejects this browser or sign-in fails, report the exact visible message and stage. Opening the website, seeing the library, or passing generated-audio tests alone does not establish real authenticated YouTube Music compatibility. No password/cookie extraction, token copying, account-warning bypass or hidden login is implemented.
+
+The current Electron 44.11.1 build is not a full Chrome passkey UI. Review of its WebAuthn delegate shows no app-level phone-hybrid QR/discovery workflow; widening ordinary device permissions is not a verified remedy. Electron 45's native macOS platform-passkey API additionally requires signing/provisioning and a relying-party domain association, so upgrading Electron and setting one flag is not an established Google passkey fix. References: [Google's alternate sign-in guidance](https://support.google.com/accounts/answer/13548313?hl=en), [44.11.1 delegate](https://github.com/electron/electron/blob/v44.11.1/shell/browser/webauthn/electron_authenticator_request_client_delegate.h), [native platform-passkey requirements](https://www.electronjs.org/docs/latest/api/app#appconfigurewebauthnoptions-macos).
 
 ## Existing companion option
 

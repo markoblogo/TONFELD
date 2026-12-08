@@ -14,6 +14,8 @@ No external browser or companion is needed in internal mode. The tray/menu-bar *
 
 **Real Google sign-in and account playback still require Mac acceptance.** Generated audio tests cannot establish service compatibility. Follow [the 0.11.0 checklist](docs/test-0.11.0.md). The owner has accepted 0.10.0 and deferred public release until several more updates; the public download below remains 0.9.0. The release-specific companion instructions below describe that public release and the optional compatibility backend.
 
+Current native finding: phone/key-access confirmation during Google login stalled or failed after password entry. This login path has not passed. If offered, use Google's **Try another way** with an existing alternative factor; passkey support is not established by this preview. See the checklist for the observed result and limits.
+
 ## Accepted 0.10.0 preview
 
 The owner accepted the [0.10.0 Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48072241785/artifacts/16173785424), which adds an optional local **VINYL** deck, saved **Playlists**, an editable **Queue** and centered radio artwork. [Clean CI passed on three platforms](https://github.com/markoblogo/TONFELD/actions/runs/48072241785), with 110 tests plus 13 repeated integration checks and generated desktop checks. These features remain in 0.11.0. Exact results and limits are in [the test log](docs/smoke-test.md) and [bounded review](docs/audit-0.10.0.md).
