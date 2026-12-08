@@ -116,3 +116,5 @@ The future workspace joins microphone dictation, meeting/call capture, a recordi
 | [Musicat](https://github.com/basharovV/musicat) | Rich library UX | GPL product reference; no GPL code copied into this MIT project |
 
 Historical checkpoints are retained in git and the test log. The current plan supersedes earlier staged notes that described now-implemented features as pending.
+
+8 December 0.11.1 native checkpoint: Google login and initial audible real-track playback are confirmed on the owner’s Mac. The service library and advancing playback were observed in the native UI, and the owner confirmed sound. Remaining native controls/hidden-listening/source-switch/restart/capture checks are in [test-0.11.1.md](../test-0.11.1.md). Do not treat this partial acceptance as permission to publish or begin the next feature block.

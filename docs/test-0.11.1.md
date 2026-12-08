@@ -6,6 +6,10 @@ The owner reached Google's password step and then reported that several two-step
 
 Code inspection found a concrete navigation defect: `accounts.youtube.com` was absent from the allowed first-party authentication hosts. A Google-to-YouTube session handoff to that host was silently cancelled by TONFELD. This patch permits that exact HTTPS host and the explicit French account host `accounts.google.fr`; further blocked destinations become visible. It is a relevant fix, not proof that the owner's particular request reached that redirect. [Google's hostname guidance](https://support.google.com/chrome/a/answer/6334001?hl=en) includes `accounts.youtube.com` and regional account hosts.
 
+## Observed native result, 8 December 2026
+
+The installed bundle was read-only checked as 0.11.1. The owner reported successful sign-in; native UI inspection showed the actual signed-in music home/library, then service advertising and a real track with advancing elapsed time. The owner confirmed audible playback. No account identifier, track/playlist name or screenshot is retained in this record. An attempted agent click was rejected because the user had changed the UI, so playback initiation is not attributed to the agent. Compact transport, hidden-window listening, source pause, restart persistence and actual-track recording were not verified in this interaction.
+
 ## Mac check
 
 1. Quit the old player and install 0.11.1 over it. Keep the existing app profile; do not clear cookies or change account-security settings for this test.
@@ -15,4 +19,4 @@ Code inspection found a concrete navigation defect: `accounts.youtube.com` was a
 
 The synthetic desktop regression supplies generated HTTPS responses in a temporary Electron profile, sends a generated form POST through account-host 302 redirects and returns to a generated music page. No actual Google requests or account credentials are used. This verifies app navigation handling, not Google's acceptance of the account.
 
-The original 0.10.0 owner acceptance remains valid. 0.11.x login/playback acceptance is still pending. No public release, engine upgrade, cookie import, account-warning bypass, updater or TV work is included.
+The original 0.10.0 owner acceptance remains valid. 0.11.1 login and initial real-track playback are confirmed; broader native controls/capture acceptance is still pending. No public release, engine upgrade, cookie import, account-warning bypass, updater or TV work is included.
