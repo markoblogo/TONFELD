@@ -1337,7 +1337,7 @@ function setYtmMode(mode) {
     settings.ytmMode = mode; saveSettings();
     mainWindow?.webContents.send('ytm-mode', mode);
     ytmSnapshot.track = null; ytmSnapshot.state = null; ytmStatus = 'WAITING / ' + (mode === 'embedded' ? 'internal YouTube Music' : 'browser companion');
-    if (activeSource === 'ytm') { publishPlayerEvent('track', null, { dedupeMs: 0 }); publishState({ playing: false, positionSec: 0, durationSec: 0 }); openYtmIfNeeded(); }
+    if (activeSource === 'ytm') { appStatus = ytmStatus; mainWindow?.webContents.send('status-change', appStatus); publishPlayerEvent('track', null, { dedupeMs: 0 }); publishState({ playing: false, positionSec: 0, durationSec: 0 }); openYtmIfNeeded(); }
     updateTrayMenu();
 }
 
@@ -1406,13 +1406,13 @@ async function chooseMusicFolder() {
 function setupLocalPlayback() {
     if (internalYtm()) ytmStatus = 'WAITING / internal YouTube Music';
     embeddedYtm = new EmbeddedYtm({ electron: require('electron') });
-    embeddedYtm.on('status', (status) => { if (!internalYtm()) return; ytmStatus = status; if (activeSource === 'ytm') mainWindow?.webContents.send('status-change', status); });
+    embeddedYtm.on('status', (status) => { if (!internalYtm()) return; ytmStatus = status; if (activeSource === 'ytm') { appStatus = status; mainWindow?.webContents.send('status-change', status); } });
     embeddedYtm.on('notice', (message) => { if (internalYtm() && activeSource === 'ytm') mainWindow?.webContents.send('source-notice', message); });
     embeddedYtm.on('track', (track) => { if (internalYtm() && activeSource === 'ytm') { ytmSnapshot.track = track; publishTrack(track); } });
     embeddedYtm.on('state', (state) => { if (internalYtm() && activeSource === 'ytm') { ytmSnapshot.state = state; publishState(state); } });
     embeddedYtm.on('lost', (message) => { if (internalYtm()) {
         if (recordingSession?.source === 'ytm' && (recordingSession.request || radioRecorder?.recording)) { recordingSession.cancel(message); saveRadioRecording().catch(() => {}); }
-        ytmSnapshot.track = null; ytmSnapshot.state = null; if (activeSource === 'ytm') { publishPlayerEvent('track', null, { dedupeMs: 0 }); publishState({ playing: false, positionSec: 0, durationSec: 0 }); mainWindow?.webContents.send('source-notice', message); }
+        ytmSnapshot.track = null; ytmSnapshot.state = null; ytmStatus = 'WAITING / internal YouTube Music'; if (activeSource === 'ytm') { appStatus = ytmStatus; mainWindow?.webContents.send('status-change', appStatus); publishPlayerEvent('track', null, { dedupeMs: 0 }); publishState({ playing: false, positionSec: 0, durationSec: 0 }); mainWindow?.webContents.send('source-notice', message); }
     } });
     embeddedYtm.on('capture', (value) => {
         if (!internalYtm() || activeSource !== 'ytm' || value.session !== recordingSession?.session) return;

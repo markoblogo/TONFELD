@@ -59,7 +59,7 @@ async function appFixture(t) {
     ] };
     vm.runInContext('localPlayer.setLibrary(testLibrary);', context);
     return { context, messages, relayed, opened, handlers, event, bridgeOptions, bounds, zoom: () => zoomFactor, visible: () => visible, directory: dir,
-        snapshot: () => JSON.parse(vm.runInContext('JSON.stringify({ source: activeSource, track: playerState.track, state: playerState.state })', context)) };
+        snapshot: () => JSON.parse(vm.runInContext('JSON.stringify({ source: activeSource, ...createCanonicalPayload() })', context)) };
 }
 
 test('playlist IPC rejects untrusted frames and inactive sources; queue edits retain playback', async (t) => {
@@ -101,10 +101,15 @@ test('internal YouTube routes independently of external Chrome and ignores compa
     vm.runInContext('settings.ytmMode="embedded"; embeddedYtm.activate=()=>{embeddedYtm.active=true;}; embeddedYtm.command=(command)=>{internalCommands.push(command);return true;};', f.context);
     f.handlers.get('set-source')(f.event, 'ytm'); assert.equal(f.opened.length, 0);
     vm.runInContext('embeddedYtm.emit("track",{v:1,type:"track",title:"Internal song",artist:"Artist"}); embeddedYtm.emit("state",{playing:true,positionSec:5,durationSec:30});', f.context);
+    vm.runInContext('embeddedYtm.emit("status","Connected / internal YT Music");', f.context);
+    assert.equal(f.snapshot().status, 'Connected / internal YT Music');
     f.bridgeOptions.onMessage({ v: 1, type: 'track', title: 'External song', artist: 'Inactive browser' });
     assert.equal(f.snapshot().track.title, 'Internal song');
     f.handlers.get('send-command')(f.event, { v: 1, type: 'cmd', cmd: 'next' });
     assert.equal(f.context.internalCommands.at(-1).cmd, 'next'); assert.equal(f.relayed.length, 0);
+    vm.runInContext('embeddedYtm.emit("lost","Press OPEN to reload");', f.context);
+    assert.equal(f.snapshot().track, null); assert.equal(f.snapshot().state.playing, false);
+    assert.equal(f.snapshot().status, 'WAITING / internal YouTube Music');
     f.handlers.get('set-source')(f.event, 'local'); assert.equal(f.context.internalCommands.at(-1).cmd, 'pause');
 });
 

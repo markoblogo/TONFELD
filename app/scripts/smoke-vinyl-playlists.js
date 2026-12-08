@@ -29,6 +29,7 @@ async function waitFor(predicate, label) {
 }
 async function run(window) {
     const evaluate = (code) => window.webContents.executeJavaScript(code, true);
+    await waitFor(() => evaluate('!document.getElementById("open-folder").disabled'), 'initial cache load');
     await evaluate('document.getElementById("open-folder").click()');
     await waitFor(() => evaluate('document.querySelectorAll("#queue-tracks .track-check").length===3 && !document.getElementById("open-folder").disabled'), 'three tagged tracks');
     await evaluate('document.getElementById("view-playlists").click(); document.getElementById("playlist-name").value="Night shift"; document.getElementById("playlist-create").click();');
