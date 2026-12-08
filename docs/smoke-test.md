@@ -190,3 +190,25 @@ Separate live service diagnostics: Nantes 33/33 streams decoded, Kyiv 31/35 with
 Owner testing follows [test-0.10.0.md](test-0.10.0.md). The previous 0.9.0 acceptance remains historical; native 0.10.0 acceptance is pending. This branch is a draft preview, not merged or publicly tagged/released. Stop here for review before updates, internal YouTube browsing, video or other feature blocks.
 
 8 December owner acceptance: the owner reports that the 0.10.0 preview works. No new instrumented native check was performed for this statement. The owner explicitly defers public release until several more substantial updates and prioritises internal YouTube Music ahead of the updater. The accepted 0.10.0 block remains intact; the next preview uses its development branch as a base.
+
+## TONFELD 0.11.0 internal YouTube Music preview, 8 December 2026
+
+Final code `1533d7168bffe97c0cd78e608b739687a0e43188`, [CI 48080077132](https://github.com/markoblogo/TONFELD/actions/runs/48080077132). All three platform jobs passed clean install, version consistency, high-severity dependency audit, lint, 118 tests plus 13 repeated integration checks and packaging. Dependencies remain unchanged from accepted 0.10.0; audit still reports 11 moderate build-tool findings, no high/critical findings.
+
+New tests cover lazy persistent/sandboxed windows, restricted navigation, main-frame/sender checks, bounded metadata/state, source pause, session/sequence validation, renderer-crash retry, clearing stale public track/status, capture cancellation during pending audio-context resume and full-navigation capture termination. Inactive companion reports cannot overwrite the internal backend. Existing source/playlist/queue/recording checks remain green.
+
+Ubuntu Electron checks passed local decoding, library, vinyl/playlists, radio and shared microphone recording. The new internal-engine fixture runs the real isolated preload and generated HTTP audio: it checks metadata, play/pause, hidden-window audio progression, seek, volume feedback, Next, real media-stream PCM, capture pause/resume, a nonzero 48 kHz WAV, source pause and reuse of the session window. This uses a test-process-only entry/origin policy; production accepts no alternate site URL. It does not test Google sign-in or actual YouTube streams. The first seek check failed because the generated HTTP server did not implement byte ranges; the server now implements bounded ranges. A subsequent vinyl check exposed clicking ADD before initial cache readiness; it now waits for the same ready state as the existing library check. The gates were retained, and the final full run passed.
+
+| Artifact | GitHub artifact ZIP SHA-256 |
+| --- | --- |
+| [TONFELD-0.11.0-macos-arm64, 16177152301](https://github.com/markoblogo/TONFELD/actions/runs/48080077132/artifacts/16177152301) | `63a377012d253609ed8d8498063afb26e1952e6bf6da95eace0f1b5d8fbb4bd9` |
+| [Ubuntu desktop/test summary, 16177470587](https://github.com/markoblogo/TONFELD/actions/runs/48080077132/artifacts/16177470587) | `c71b5254ccf0d91c2cf2fbe5c8821592b015cf087323fd54862d3988e296417e` |
+| [Windows test summary, 16176781407](https://github.com/markoblogo/TONFELD/actions/runs/48080077132/artifacts/16176781407) | `6ce37c0a6cd94b9260661ebba5912f827b6bdca231f6d2366c7f4feeaf498f85` |
+
+The Mac artifact contains the DMG, app ZIP and optional matching companion. The app and extracted ZIP passed strict signature verification; the location helper, microphone entitlement/usage description and packaged metadata passed. The full Mac bundle was verified in CI, not downloaded/installed on the owner's Mac in this pass. Its digest is GitHub-reported. The small Ubuntu and Windows summary archives were independently downloaded and hash-verified; their test outputs confirm 118 + 13 passed. Existing 0.10.0 UI layouts were retained; this pass does not claim a visual or listening test of the actual Google page.
+
+Optional live diagnostics remained separate from feature gates: Nantes 33/33 and Kyiv 31/35 online counterparts decoded remotely; Rennes retained its directory. These timed muted checks do not establish native listening or physical RF coverage.
+
+The internal session is isolated from Chrome and the local renderer; it is created only when requested. HTTP cache is disabled while cookies persist. Remote pages get no application API or device permissions. Close hides the service window, source changes pause it and app quit destroys it. No authentication/cookie import or service-protection bypass is included. See [bounded review](audit-0.11.0.md).
+
+Stop for [owner Mac acceptance](test-0.11.0.md): real Google login, account/playlist playback, hidden listening, compact controls, login after restart and actual-track capture remain unverified. A service refusing embedded sign-in is a compatibility result, not a passed test. The app is ad-hoc signed, not Apple-notarized. Draft PR #22 is stacked on accepted #21; no merge/tag/public release or updater/video work is part of this pass. Public release remains 0.9.0.

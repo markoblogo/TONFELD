@@ -2,6 +2,8 @@
 
 The owner accepted the vinyl/playlist/artwork 0.10.0 preview, deferred public release until several more updates, and prioritised internal YouTube Music before the updater. This branch builds on that accepted preview. No merge/tag/public release is part of this pass.
 
+[Download the Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48080077132/artifacts/16177152301). The archive contains the DMG, app ZIP and optional matching companion. Final code `1533d7168bffe97c0cd78e608b739687a0e43188`; [all three CI jobs passed](https://github.com/markoblogo/TONFELD/actions/runs/48080077132). Archive digest and test boundaries are recorded in [smoke-test.md](smoke-test.md).
+
 ## First Mac check
 
 1. Quit the old TONFELD and install the new preview over it, preserving the original profile. LOCAL still starts paused. Confirm music folders, saved local playlists, vinyl, radio favourites and cities remain.

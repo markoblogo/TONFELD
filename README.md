@@ -6,6 +6,8 @@ A compact retro music player for local collections, online radio and YouTube Mus
 
 ## 0.11.0 internal YouTube Music preview
 
+Download the [0.11.0 Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48080077132/artifacts/16177152301). [CI 48080077132](https://github.com/markoblogo/TONFELD/actions/runs/48080077132) passed on macOS, Windows and Ubuntu: 118 tests plus 13 repeated integration checks, high-severity audit gate and packaging. Generated Electron checks include internal playback/capture and the existing local/library/vinyl/radio/recording paths. Package checks are separate from Google account acceptance.
+
 The current review branch adds an **internal YouTube Music session**. Select YT MUSIC and use OPEN or LIBRARY to sign in and choose music inside TONFELD. Close the music window to hide it while listening; compact transport, seek, volume and metadata use that session. The account session is separate from Chrome and is retained in the app profile. Selecting another source pauses internal YouTube playback. Nothing loads from YouTube at app startup in LOCAL mode.
 
 No external browser or companion is needed in internal mode. The tray/menu-bar **YouTube Music connection** submenu retains Browser companion as a compatibility option. Internal REC uses the page's ordinary media capture API when available; STOP opens the existing WAV Save As dialog. It does not record the microphone or all system audio.

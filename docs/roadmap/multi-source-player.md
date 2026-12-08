@@ -55,6 +55,8 @@ The owner authorized one bounded pass: local vinyl deck, playlists/editable queu
 
 The owner reports that 0.10.0 works. Retain the accepted vinyl, playlists and artwork block. Defer public release until several more substantial updates; do not merge/tag/publish merely because the preview passed. Internal YouTube Music is the next development block, ahead of the updater. The new 0.11.0 preview is stacked on the accepted 0.10.0 branch and is tested separately; real Google sign-in and native playback remain required. See [test-0.11.0.md](../test-0.11.0.md).
 
+The 0.11.0 preview implementation and [CI 48080077132](https://github.com/markoblogo/TONFELD/actions/runs/48080077132) are complete. Stop at [Mac/account acceptance](../test-0.11.0.md) before further feature work. Generated fixtures have verified the embedded engine and existing paths; actual Google sign-in, library playback and persistent login remain unverified. Do not start the updater or TV block automatically.
+
 ## Proposed release sequence
 
 Feature priorities above are owner decisions. The grouping/version labels below are a proposed implementation sequence, not promised dates or a commitment that an unverified service will be supported.
@@ -107,7 +109,7 @@ The future workspace joins microphone dictation, meeting/call capture, a recordi
 | [Museeks](https://github.com/martpie/museeks) | Local library and playlist workflows | Architecture/product reference, not a Tauri/Electron drop-in |
 | [Radio Browser](https://docs.radio-browser.info/) | Stream directory, metadata and health hints | Integrated; device decoder checks remain authoritative for current availability |
 | [Radiola](https://github.com/SokoloffA/radiola) | Native radio UX | MIT reference |
-| [Pear Desktop](https://github.com/pear-devs/pear-desktop) | Future YouTube session integration | Later reference, not bundled wholesale |
+| [Pear Desktop](https://github.com/pear-devs/pear-desktop) | Internal YouTube session architecture | Reviewed for 0.11.0; no donor source bundled |
 | [vinyl](https://github.com/rauchg/vinyl) | WebGL deck | Deferred; preserve code attribution and review separate media licenses |
 | [Musicat](https://github.com/basharovV/musicat) | Rich library UX | GPL product reference; no GPL code copied into this MIT project |
 
