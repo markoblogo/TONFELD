@@ -2,7 +2,7 @@
 
 Description:
 
-> Compact retro music player for local collections, online radio and YouTube Music. Local FM tuning, saved stations and WAV recording.
+> Compact retro music player: local collections, playlists, vinyl visualization, online radio, internal YouTube Music and WAV recording.
 
 Website: leave empty for now. The owner deferred a separate landing page.
 

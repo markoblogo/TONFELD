@@ -15,3 +15,7 @@ The owner explicitly selected managed installer updates for now: discovery, rele
 ## Acceptance boundaries
 
 Generated package/UI tests never execute an installer. A public-release download check verifies transport, package selection and integrity, not installation. Normal macOS replacement keeps the existing app profile because the bundle/app ID/storage identity stay stable; the updater does not erase it. Actual owner replacement/account retention is recorded separately. No background download, forced installation, arbitrary feed, updater HTTP/bridge endpoint, new microphone/system-capture permission or automatic application replacement is included.
+
+## Implementation checkpoint
+
+The 0.11.3 updater/audit runtime candidate passed CI 48102627376 on three platforms, 142 tests plus 13 repeated integration checks and generated desktop checks. Production public-package download/hash/quarantine checks passed without installation. The owner was given the immutable 0.11.3 Mac artifact for native profile/window/playback checks. Documentation is consolidated and 0.12.0 release notes are prepared; accepted local and internal-music PRs #21/#22 are merged into main. The 0.12.0 versioned candidate still needs its own CI result. Native update acceptance/publication are not claimed by this checkpoint.

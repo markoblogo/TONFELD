@@ -6,6 +6,8 @@ The separate Updates window shows the installed/public versions and plain-text r
 
 Download update is explicit. Music can continue during downloading. Cancel removes partial data and permits retry. The application accepts only stable numeric versions from markoblogo/TONFELD, exact version/platform asset names and HTTPS endpoints on its fixed GitHub/CDN host list. It checks size and SHA-256 against SHA256SUMS and the API asset digest when supplied. This detects corruption/mismatched packages; the trust anchor is the official GitHub repository over HTTPS, not an independent publisher signature or malware certification.
 
+Before a download becomes ready, it receives the normal macOS quarantine or Windows Internet-zone metadata. If that fails, the partial package is discarded. System approval warnings are not suppressed.
+
 After verification choose Open installer. Finish/save or discard any recording first. Confirming the handoff stops playback and quits TONFELD only if the operating system opened the package successfully. Cancellation or an opening failure leaves the existing app running. The package is rehashed before handoff, including after the confirmation dialog.
 
 | Platform | Managed package and final step |
