@@ -25,6 +25,7 @@ jobs:
       - name: Resolve reviewed dependency patches without install scripts
         working-directory: app
         run: |
+          npm pkg set overrides.tar=8.1.5
           npm install --package-lock-only --ignore-scripts --save-exact ws@8.23.1
           npm audit fix --package-lock-only --ignore-scripts --audit-level=high
       - uses: actions/upload-artifact@v7
