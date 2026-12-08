@@ -6,7 +6,7 @@ A compact retro music player for local collections, online radio and YouTube Mus
 
 ## 0.10.0 review preview
 
-The next review branch adds an optional local **VINYL** deck, saved **Playlists**, an editable **Queue** and centered radio artwork. It is a test preview; the public release below remains 0.9.0. Follow [the 0.10.0 Mac checklist](docs/test-0.10.0.md); exact build/check results belong in [the test log](docs/smoke-test.md).
+Download the [0.10.0 Apple Silicon preview and matching companion](https://github.com/markoblogo/TONFELD/actions/runs/48072241785/artifacts/16173785424). This review branch adds an optional local **VINYL** deck, saved **Playlists**, an editable **Queue** and centered radio artwork. [Clean CI passed on three platforms](https://github.com/markoblogo/TONFELD/actions/runs/48072241785), with 110 tests plus 13 repeated integration checks and generated desktop checks. It is a test preview; the public release below remains 0.9.0. Follow [the 0.10.0 Mac checklist](docs/test-0.10.0.md); exact results and limits are in [the test log](docs/smoke-test.md) and [bounded review](docs/audit-0.10.0.md).
 
 Create/rename a playlist under LIBRARY / Playlists. In Tracks, choose a destination and add checked tracks or current search results. Play playlist copies it to Queue; queue edits affect the current traversal without restarting the current track. Unavailable files stay listed. Saved lists and queue survive restart, paused. Repeated additions of the same track are deduplicated.
 

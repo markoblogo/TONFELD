@@ -49,7 +49,7 @@ No new feature implementation is started by this planning update. Agree each blo
 
 ## 0.10.0 preview implementation, 8 December 2026
 
-The owner authorized one bounded pass: local vinyl deck, playlists/editable queue and station-art cosmetics, followed by a test build and a stop for Mac acceptance. These features are implemented on `codex/vinyl-playlists-stage4-20261208`; build/security/desktop results and acceptance remain separate in the test log. The renderer is original Canvas code; no upstream physical simulation or media assets are bundled. Do not merge/tag/publish without the next owner review. Expanded radio artist metadata remains outside this specific pass.
+The owner authorized one bounded pass: local vinyl deck, playlists/editable queue and station-art cosmetics, followed by a test build and a stop for Mac acceptance. These features are implemented on `codex/vinyl-playlists-stage4-20261208`. [CI 48072241785](https://github.com/markoblogo/TONFELD/actions/runs/48072241785) passed on three platforms; [the preview/checklist](../test-0.10.0.md) is ready for owner testing. Actual build/security/desktop evidence remains separate from native acceptance in the test log. The renderer is original Canvas code; no upstream physical simulation or media assets are bundled. Do not merge/tag/publish without the next owner review. Expanded radio artist metadata remains outside this specific pass.
 
 ## Proposed release sequence
 

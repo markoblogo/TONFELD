@@ -2,6 +2,8 @@
 
 This is the agreed vinyl, local-playlist and artwork block. No public release is authorized by delivery of the preview. Use an isolated generated library for automated checks; preserve the owner's existing profile when upgrading the app.
 
+[Download the checked Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48072241785/artifacts/16173785424): Mac DMG/app ZIP and companion 0.10.0. Quit TONFELD before replacing the app. It is ad-hoc signed, not Apple-notarized. Do not delete the original profile. Full test results and artifact digest are in [smoke-test.md](smoke-test.md).
+
 ## Use the new controls
 
 - **VINYL** opens a separate local deck. It can coexist with LIBRARY or remain open alone. Collapse either panel independently. The same transport, current track, volume and seek position drive the deck; it adds no second audio source or physical vinyl effects.
@@ -28,4 +30,4 @@ Saved lists use `local-playlists-v1.json` in the existing profile. Limits: 100 p
 
 The renderer is an original lightweight Canvas deck. [rauchg/vinyl](https://github.com/rauchg/vinyl) is the upstream concept reference; no upstream code, recordings, groove preprocessing or physical audio engine is bundled. No new runtime dependency is introduced. Expanded radio metadata, internal YT browsing, updates and video services remain separate blocks.
 
-Clean CI outcomes, archive digest and native owner acceptance will be appended to smoke-test.md after they happen. Generated audio/remote build checks do not substitute for the owner's Mac listening test. Stop after preview delivery for review.
+Clean CI passed on three platforms. Generated audio/remote build checks do not substitute for the owner's Mac listening test. Native 0.10.0 acceptance is pending. Stop after preview delivery for review.

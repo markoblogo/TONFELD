@@ -169,3 +169,22 @@ Follow [the 0.9.0 Mac pass](test-0.9.0.md), update the companion and stop for ow
 17 November 0.9.0 owner acceptance: the owner reports that everything works and authorizes public release. The only reported issue is the wide missing-art placeholder: center its mark on both axes and consider a full wordmark or a larger mark aligned with normal station artwork. The owner explicitly defers this cosmetic change to later blocks. This records owner acceptance of the tested candidate; no additional instrumented native checks are claimed. Release build/download outcomes are recorded separately after publication.
 
 17 November release completion: [v0.9.0](https://github.com/markoblogo/TONFELD/releases/tag/v0.9.0) is public, with tag commit `15a17e8479500c6fb05c1f3bdddd25e14c4875d5`. PRs #14–16 are merged. [Release workflow 44118028477](https://github.com/markoblogo/TONFELD/actions/runs/44118028477) and [main CI 44118028510](https://github.com/markoblogo/TONFELD/actions/runs/44118028510) passed. Seven distributable assets plus SHA256SUMS were uploaded; the publish job downloaded all seven and verified each checksum before making the release public. The public API confirmed a stable non-draft release, all eight assets and the expected tag commit. [Release verification](releases/v0.9.0-verification.md) records exact digests and remaining limits. This closes the authorized block without changing the accepted player's code or the deferred placeholder.
+
+## TONFELD 0.10.0 vinyl/playlist preview, 8 December 2026
+
+Final code `572986230e19ff9ab217c42600a2fc1b7bfb2af6`, [CI 48072241785](https://github.com/markoblogo/TONFELD/actions/runs/48072241785). All three platform jobs passed clean install, identity/version checks, audit at high severity, lint, 110 tests plus the separately repeated 13 integration checks and packaging.
+
+New storage/routing tests cover saved ordering/labels after restart, offline references, bounded/corrupt manifests, failed atomic writes, queue revision preservation, Next/Prev after removing a current item and trusted-frame/source checks. Existing album/source/recording tests remain green. Generated Electron checks additionally exercise playlist creation/rename/reorder/play, queue edits, vinyl pause/resume/seek, shared track metadata/art, independent panel collapse, hidden-window frame suspension, four scales, offline/reconnect and saved renderer reload. Existing local/library/radio/microphone desktop checks passed. Radio fallback centering and square dimensions are measured in the desktop fixture.
+
+The first CI audit found new high/critical dependencies. Reviewed lockfile changes update ws to 8.23.1 and cross-spawn to 7.1.2, with a tar 8.1.5 build-chain override. The resolution artifact was hash-verified before application; its temporary CI job was removed. Final audit reports 11 moderate build-chain findings, no high/critical findings. See [the bounded review](audit-0.10.0.md).
+
+| Artifact | GitHub artifact ZIP SHA-256 |
+| --- | --- |
+| [TONFELD-0.10.0-macos-arm64, 16173785424](https://github.com/markoblogo/TONFELD/actions/runs/48072241785/artifacts/16173785424) | `c0473accb3572b496a8783c9fd33c67ddcf4bb6e4a27a1ec69c95b84831779d9` |
+| [Ubuntu UI/test summary, 16173052966](https://github.com/markoblogo/TONFELD/actions/runs/48072241785/artifacts/16173052966) | `1775236af4ca159145999417007a7c6682944c33a3a8658c101d8938ba2ba1f4` |
+
+Mac artifact: DMG, app ZIP and matching 0.10.0 companion. Mac app and extracted ZIP passed strict signature verification; microphone entitlement/usage description, native location helper and packaged metadata also passed. The full bundle was checked in CI; this session did not install it or exercise native permissions on the owner's Mac. It is ad-hoc signed and not Apple-notarized. The small Ubuntu artifact was downloaded/hash-verified locally; its deck-alone, deck+queue and radio-art screenshots were visually inspected.
+
+Separate live service diagnostics: Nantes 33/33 streams decoded, Kyiv 31/35 with one unresolved counterpart; Rennes refreshed/cached 29 FM entries. These are time-dependent remote muted checks, not listening/RF coverage claims and not new radio-provider work.
+
+Owner testing follows [test-0.10.0.md](test-0.10.0.md). The previous 0.9.0 acceptance remains historical; native 0.10.0 acceptance is pending. This branch is a draft preview, not merged or publicly tagged/released. Stop here for review before updates, internal YouTube browsing, video or other feature blocks.

@@ -1,5 +1,7 @@
 # TONFELD local bridge protocol
 
+The 0.10.0 review preview adds local playlist/queue management through sender-checked desktop IPC only. It accepts known library track IDs and bounded names/lists; it exposes no file paths or new network commands. Vinyl uses the same local transport and does not add another audio stream. The authenticated companion wire protocol remains version 1.
+
 TONFELD uses an authenticated WebSocket bridge between the Electron app and its Chromium extension.
 
 - Endpoint: `ws://127.0.0.1:18765`
