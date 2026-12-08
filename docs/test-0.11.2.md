@@ -1,5 +1,7 @@
 # Internal YouTube Music controls and waveform: 0.11.2
 
+[Download the Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48093779953/artifacts/16183276359). Final code `cd021eaee1a86da56c0cda1533e8a753b3399352`; [CI passed on all three platforms](https://github.com/markoblogo/TONFELD/actions/runs/48093779953). The archive contains the DMG/app ZIP and optional matching companion. [smoke-test.md](smoke-test.md) records exact automated/native boundaries and archive digests.
+
 0.11.1 login and initial audible playback are confirmed on the owner's Mac. The next reported issues are an artificial sine-wave display and non-working compact Next. Native UI showed a modern transport group while TONFELD reported an unavailable control and retained a generic track title. This patch supports that accessible transport layout plus the legacy bar, reads Media Session metadata, and analyses the ordinary captured media stream for the waveform. No account/cookie migration, engine upgrade or public release is included.
 
 ## Mac check
