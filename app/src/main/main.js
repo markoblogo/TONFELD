@@ -1691,7 +1691,8 @@ function setupIpc() {
         applyPlayerLayout();
     });
 
-    ipcMain.on('quit-app', () => {
+    ipcMain.on('quit-app', (event) => {
+        if (!isPlayerSender(event)) return;
         isQuitting = true;
         app.quit();
     });
@@ -1707,7 +1708,7 @@ app.whenReady().then(() => {
     setupPlugins();
     setupLastFmScrobbling();
     setupLocalPlayback();
-    appUpdates = new AppUpdates({ current: app.getVersion(), directory: path.join(app.getPath('userData'), 'updates'), portable: process.platform === 'linux' && !!process.env.APPIMAGE });
+    appUpdates = new AppUpdates({ current: require('../../package.json').version, directory: path.join(app.getPath('userData'), 'updates'), portable: process.platform === 'linux' && !!process.env.APPIMAGE });
     updatesWindow = new UpdatesWindow({ electron: require('electron'), updater: appUpdates,
         isRecording: () => !!(recordingSession?.request || radioRecorder?.recording || radioRecorder?.pending),
         getAutomatic: () => settings.checkForUpdates, setAutomatic: (value) => { settings.checkForUpdates = value; saveSettings(); } });

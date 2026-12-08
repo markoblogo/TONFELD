@@ -3,6 +3,8 @@ const https = require('node:https');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { promisify } = require('node:util');
+const executeFile = promisify(require('node:child_process').execFile);
 const API = 'https://api.github.com/repos/markoblogo/TONFELD/releases/latest';
 const RELEASES = 'https://github.com/markoblogo/TONFELD/releases/';
 const LIMIT = 512 * 1024 * 1024;
@@ -66,9 +68,16 @@ async function hashFile(file, signal) {
     try { for await (const chunk of handle.createReadStream({ autoClose: false })) { signal?.throwIfAborted(); hash.update(chunk); } } finally { await handle.close(); }
     return hash.digest('hex');
 }
+async function markDownloaded(file, url, { platform = process.platform, execute = executeFile, write = fs.writeFile } = {}) {
+    checkedURL(url);
+    // Node's file writer is not a browser download. Preserve the normal OS
+    // internet-download checks explicitly, without changing system policy.
+    if (platform === 'darwin') await execute('/usr/bin/xattr', ['-w', 'com.apple.quarantine', '0001;' + Math.floor(Date.now() / 1000).toString(16) + ';TONFELD;', file], { timeout: 5000 });
+    if (platform === 'win32') await write(file + ':Zone.Identifier', '[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=' + url + '\r\n');
+}
 class AppUpdates extends EventEmitter {
-    constructor({ current, directory, platform = process.platform, arch = process.arch, portable = false, transport = open, statfs = fs.statfs }) {
-        super(); version(current); this.current = current; this.directory = directory; this.platform = platform; this.arch = arch; this.portable = portable; this.transport = transport; this.statfs = statfs;
+    constructor({ current, directory, platform = process.platform, arch = process.arch, portable = false, transport = open, statfs = fs.statfs, mark = markDownloaded }) {
+        super(); version(current); this.current = current; this.directory = directory; this.platform = platform; this.arch = arch; this.portable = portable; this.transport = transport; this.statfs = statfs; this.mark = mark;
         this.state = { phase: 'idle', current, message: 'Check the official TONFELD releases for updates.' }; this.controller = null; this.release = null; this.file = ''; this.hash = '';
     }
     snapshot() { const { phase, current, latest, notes, name, size, message, received } = this.state; return { phase, current, latest, notes, name, size, message, received, platform: this.platform, portable: this.portable }; }
@@ -118,6 +127,7 @@ class AppUpdates extends EventEmitter {
             signal.throwIfAborted();
             if (received !== release.size || hash.digest('hex') !== sum) throw Error('Installer size or SHA-256 verification failed.');
             await handle.sync(); await handle.close(); handle = null;
+            await this.mark(partial, release.url); signal.throwIfAborted();
             const file = path.join(this.directory, release.name); await fs.rename(partial, file); partial = null; this.file = file; this.hash = sum;
             return this.publish({ phase: 'ready', received, message: 'Installer verified. Open it when you are ready to quit and update. Your profile and music folders stay in place.' });
         } catch (error) { this.file = ''; this.hash = ''; return this.publish({ phase: this.controller.signal.aborted ? 'available' : 'error', message: this.controller.signal.aborted ? 'Download cancelled. You can retry.' : error.message }); }
@@ -130,4 +140,4 @@ class AppUpdates extends EventEmitter {
         return this.file;
     }
 }
-module.exports = { AppUpdates, newer, assetName, releaseInfo, checksum, checkedURL };
+module.exports = { AppUpdates, newer, assetName, releaseInfo, checksum, checkedURL, markDownloaded };

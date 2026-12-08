@@ -35,3 +35,12 @@ test('installer is reverified after confirmation and the app quits only after a 
 test('portable Linux package is revealed, never executed automatically', async () => {
     const f = fixture(); f.updater.platform = 'linux'; f.updater.portable = true; await f.ui.action(f.event, 'install'); assert.deepEqual(f.calls, ['verify', 'reveal']);
 });
+test('installer confirmation blocks concurrent check/download/install and rechecks recording', async () => {
+    const f = fixture(); let answer;
+    f.ui.electron.dialog.showMessageBox = () => new Promise((resolve) => { answer = resolve; });
+    const pending = f.ui.action(f.event, 'install');
+    await new Promise((resolve) => setImmediate(resolve)); assert.equal(typeof answer, 'function');
+    for (const action of ['check', 'download', 'install']) assert.ok((await f.ui.action(f.event, action)).error);
+    f.state.recording = true; answer({ response: 0 }); assert.ok((await pending).error);
+    assert.deepEqual(f.calls, ['verify']); assert.equal(f.ui.installing, false);
+});

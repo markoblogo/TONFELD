@@ -9,8 +9,15 @@ const path = require('node:path');
         const updater = new AppUpdates({ current: '0.8.0', directory, platform: 'darwin', arch: 'arm64' });
         const found = await updater.check(); if (found.phase !== 'available') throw Error(found.message);
         const done = await updater.download(); if (done.phase !== 'ready') throw Error(done.message);
-        await updater.verifiedFile();
-        const report = { checkedAt: new Date().toISOString(), fromVersion: '0.8.0', discoveredVersion: found.latest, package: found.name, bytes: found.size, checksumVerified: true, installerExecuted: false, ownerProfileAccessed: false };
+        const file = await updater.verifiedFile();
+        let osDownloadMarker = 'not required';
+        if (process.platform === 'darwin') {
+            const { promisify } = require('node:util');
+            const result = await promisify(require('node:child_process').execFile)('/usr/bin/xattr', ['-p', 'com.apple.quarantine', file]);
+            if (!/^0001;[a-f0-9]+;TONFELD;/.test(result.stdout)) throw Error('Missing macOS download marker.');
+            osDownloadMarker = 'macOS quarantine verified';
+        }
+        const report = { checkedAt: new Date().toISOString(), fromVersion: '0.8.0', discoveredVersion: found.latest, package: found.name, bytes: found.size, checksumVerified: true, osDownloadMarker, installerExecuted: false, ownerProfileAccessed: false };
         await fs.writeFile(path.join(__dirname, '../update-live-check.json'), JSON.stringify(report, null, 2));
         console.log('UPDATES_LIVE_CHECK PASS: ' + JSON.stringify(report));
     } finally { await fs.rm(directory, { recursive: true, force: true }); }

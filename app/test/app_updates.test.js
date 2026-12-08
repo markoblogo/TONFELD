@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { Readable } = require('node:stream');
 const crypto = require('node:crypto');
-const { AppUpdates, newer, assetName, releaseInfo, checksum, checkedURL } = require('../src/main/app_updates');
+const { AppUpdates, newer, assetName, releaseInfo, checksum, checkedURL, markDownloaded } = require('../src/main/app_updates');
 function release(payload = Buffer.from('generated installer fixture')) {
     const name = 'TONFELD-0.12.0-mac.dmg', root = 'https://github.com/markoblogo/TONFELD/releases/download/v0.12.0/';
     const hash = crypto.createHash('sha256').update(payload).digest('hex');
@@ -78,4 +78,19 @@ test('cancellation discards partial data and permits retry', async (t) => {
     f.updater.on('status', (state) => { if (state.phase === 'downloading' && state.received > 0) f.updater.cancel(); });
     assert.equal((await f.updater.download()).phase, 'available'); assert.deepEqual(await fs.readdir(path.join(f.directory, 'updates')), []);
     f.updater.removeAllListeners(); f.updater.transport = normal; assert.equal((await f.updater.download()).phase, 'ready');
+});
+test('download security marking must succeed before a verified installer becomes available', async (t) => {
+    const marked = [];
+    const f = await fixture(t, { mark: async (file, url) => { marked.push({ file, url, data: await fs.readFile(file) }); throw Error('Cannot mark downloaded installer.'); } });
+    await f.updater.check(); assert.equal((await f.updater.download()).phase, 'error');
+    assert.deepEqual(marked[0].data, f.r.payload); assert.ok(marked[0].file.endsWith('.part')); assert.equal(marked[0].url, f.r.root + f.r.name);
+    await assert.rejects(() => f.updater.verifiedFile()); assert.deepEqual(await fs.readdir(path.join(f.directory, 'updates')), []);
+});
+test('OS download markers use fixed commands or Internet-zone metadata without a shell', async () => {
+    const calls = [], file = '/tmp/installer with spaces.dmg', url = release().root + release().name;
+    await markDownloaded(file, url, { platform: 'darwin', execute: async (...args) => calls.push(args) });
+    assert.equal(calls[0][0], '/usr/bin/xattr'); assert.deepEqual(calls[0][1].slice(0, 2), ['-w', 'com.apple.quarantine']);
+    assert.match(calls[0][1][2], /^0001;[a-f0-9]+;TONFELD;$/); assert.equal(calls[0][1][3], file); assert.equal(calls[0][2].shell, undefined);
+    await markDownloaded(file, url, { platform: 'win32', write: async (...args) => calls.push(args) });
+    assert.equal(calls[1][0], file + ':Zone.Identifier'); assert.equal(calls[1][1], '[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=' + url + '\r\n');
 });
