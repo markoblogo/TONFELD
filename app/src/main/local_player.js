@@ -12,6 +12,7 @@ class LocalPlayer extends EventEmitter {
         this.repeat = false;
         this.queueIds = [];
         this.queueAlbumId = '';
+        this.queueMode = 'library';
         this.state = { positionSec: 0, durationSec: 0, playing: false };
     }
     get current() { return this.library.tracks[this.index] || null; }
@@ -33,9 +34,12 @@ class LocalPlayer extends EventEmitter {
     setLibrary(library, selectedId = '', { preservePlayback = false } = {}) {
         const oldId = this.current?.id;
         this.library = library;
-        this.queueIds = library.tracks.filter((track) => !this.queueAlbumId || track.albumId === this.queueAlbumId).map((track) => track.id);
-        if (!this.queueIds.length) { this.queueAlbumId = ''; this.queueIds = library.tracks.map((track) => track.id); }
+        if (this.queueMode !== 'custom') {
+            this.queueIds = library.tracks.filter((track) => !this.queueAlbumId || track.albumId === this.queueAlbumId).map((track) => track.id);
+            if (!this.queueIds.length) { this.queueAlbumId = ''; this.queueIds = library.tracks.map((track) => track.id); }
+        }
         this.emit('catalog', this.catalog());
+        this.emit('queue', this.queueIds);
         const keptIndex = library.tracks.findIndex((item) => item.id === oldId);
         if (preservePlayback && keptIndex >= 0 && library.tracks[keptIndex].available !== false) {
             this.index = keptIndex;
@@ -72,13 +76,26 @@ class LocalPlayer extends EventEmitter {
         const index = this.library.tracks.findIndex((track) => track.id === id && track.available !== false);
         if (index < 0) return false;
         this.queueAlbumId = albumId && this.library.tracks[index].albumId === albumId ? albumId : '';
+        this.queueMode = this.queueAlbumId ? 'album' : 'library';
         this.queueIds = this.library.tracks.filter((track) => !this.queueAlbumId || track.albumId === this.queueAlbumId).map((track) => track.id);
+        this.emit('queue', this.queueIds);
         this.select(index);
         return true;
     }
     playAlbum(albumId) {
         const first = this.library.tracks.find((track) => track.albumId === albumId && track.available !== false);
         return first ? this.playTrack(first.id, albumId) : false;
+    }
+    setQueue(ids) {
+        if (!Array.isArray(ids) || ids.length > 10000 || ids.some((id) => typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id))) return false;
+        this.queueIds = [...new Set(ids)]; this.queueAlbumId = ''; this.queueMode = 'custom';
+        this.emit('queue', this.queueIds); this.publish(); return true;
+    }
+    playQueueTrack(id = '') {
+        const available = this.availableQueue();
+        const chosen = id || available[0];
+        if (!available.includes(chosen)) return false;
+        this.select(this.library.tracks.findIndex((t) => t.id === chosen)); return true;
     }
     availableQueue() {
         const online = new Set(this.library.tracks.filter((track) => track.available !== false).map((track) => track.id));
@@ -104,7 +121,7 @@ class LocalPlayer extends EventEmitter {
             const queue = this.availableQueue();
             if (!queue.length) return false;
             const position = queue.indexOf(this.current.id);
-            let next = (position + (cmd === 'next' ? 1 : -1) + queue.length) % queue.length;
+            let next = position < 0 ? (cmd === 'next' ? 0 : queue.length - 1) : (position + (cmd === 'next' ? 1 : -1) + queue.length) % queue.length;
             if (cmd === 'next' && this.shuffle && queue.length > 1 && position >= 0) {
                 next = (position + 1 + Math.floor(this.random() * (queue.length - 1))) % queue.length;
             }

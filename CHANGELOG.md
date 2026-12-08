@@ -1,5 +1,12 @@
 # TONFELD changelog
 
+## 0.10.0 test candidate
+
+- Add persistent local playlists and an editable playback queue, including saved ordering, unavailable-track labels and restart without autoplay.
+- Add an independently collapsible vinyl deck, driven by existing local playback, with artwork, tonearm progress and shared transport/seek. Animation stops while collapsed, hidden, paused or in another source.
+- Center a full TONFELD wordmark in square missing/broken radio artwork.
+- Add bounded atomic playlist storage, trusted-frame/source checks and generated desktop coverage. This is a review preview, not a tagged public release.
+
 ## [0.9.0] - 2026-11-17
 
 - Rename the visible player and companion to TONFELD with the approved typographic TF identity; preserve existing profiles, app ID and integration compatibility.

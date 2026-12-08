@@ -1,6 +1,6 @@
 {
   "name": "ytmamp",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "TONFELD: compact retro music player for local collections, online radio and YouTube Music.",
   "author": {
     "name": "markoblogo",
@@ -30,7 +30,8 @@
     "check": "npm run lint && npm test",
     "pack": "npm run clean && electron-builder --dir --publish never",
     "prepack": "node scripts/build-mac-location.js",
-    "predist:mac": "node scripts/build-mac-location.js"
+    "predist:mac": "node scripts/build-mac-location.js",
+    "test:vinyl:desktop": "electron scripts/smoke-vinyl-playlists.js"
   },
   "dependencies": {
     "music-metadata": "12.4.0",

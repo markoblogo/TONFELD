@@ -5,6 +5,7 @@ const { pathToFileURL } = require('node:url');
 const { LocalCollection } = require('./local_collection');
 const { createLocalMediaHandler } = require('./local_media');
 const { LocalPlayer } = require('./local_player');
+const { LocalPlaylists } = require('./local_playlists');
 const { RadioLibrary } = require('./radio_library');
 const { RadioPlayer } = require('./radio_player');
 const { RadioRecorder } = require('./radio_recorder');
@@ -51,6 +52,8 @@ let ytmStatus = 'Need YTM Tab';
 const ytmSnapshot = { track: null, state: null };
 let folderScan;
 let libraryVisible = false;
+let vinylVisible = false;
+let localLists;
 let hiddenByUser = false;
 let collection;
 let collectionReady;
@@ -830,6 +833,7 @@ function broadcastSettings() {
 }
 
 function broadcastVisibility() {
+    if (mainWindow) mainWindow.webContents.send('window-visibility', mainWindow.isVisible());
     if (!bridge || !mainWindow) return;
     bridge.broadcast({
         type: 'app',
@@ -962,8 +966,8 @@ function applyPlayerLayout() {
     const area = screen.getDisplayMatching(mainWindow.getBounds()).workArea;
     mainWindow.webContents.setZoomFactor(scale);
     mainWindow.setContentSize(
-        Math.min(area.width, Math.round((libraryVisible ? 700 : 360) * scale)),
-        Math.min(area.height, Math.round((libraryVisible ? 560 : 116) * scale))
+        Math.min(area.width, Math.round((libraryVisible ? 700 : vinylVisible ? 560 : 360) * scale)),
+        Math.min(area.height, Math.round((libraryVisible ? (vinylVisible ? 780 : 560) : vinylVisible ? 446 : 116) * scale))
     );
     const bounds = mainWindow.getBounds();
     mainWindow.setPosition(
@@ -1039,6 +1043,8 @@ function createWindow() {
     mainWindow.webContents.on('did-finish-load', () => {
         mainWindow.webContents.send('source-change', activeSource);
         mainWindow.webContents.send('local-catalog', localPlayer.catalog());
+        publishLocalLists();
+        mainWindow.webContents.send('vinyl-visible', vinylVisible);
         radioPlayer?.publish();
         radioRecorder?.publish();
         if (folderScan) sendFolderNotice('Reading music folders and tags...', true);
@@ -1276,6 +1282,10 @@ function setPlaybackSource(source) {
         bridge.relayCommand({ v: 1, type: 'cmd', cmd: 'pause', id: `source-${Date.now()}` });
     }
     activeSource = source;
+    if (source !== 'local' && vinylVisible) {
+        vinylVisible = false; mainWindow?.webContents.send('vinyl-visible', false); applyPlayerLayout();
+    }
+    if (source === 'local') publishLocalLists();
     appStatus = source === 'local' ? 'LOCAL' : source === 'radio' ? 'RADIO' : ytmStatus;
     if (mainWindow) {
         mainWindow.webContents.send('source-change', source);
@@ -1361,6 +1371,10 @@ async function chooseMusicFolder() {
 
 function setupLocalPlayback() {
     collection = new LocalCollection({ directory: app.getPath('userData') });
+    localLists = new LocalPlaylists({ directory: app.getPath('userData') });
+    if (localLists.data.queue !== null) {
+        localPlayer.queueIds = [...localLists.data.queue]; localPlayer.queueMode = 'custom';
+    }
     radioLibrary = new RadioLibrary({ directory: app.getPath('userData') });
     radioPlayer = new RadioPlayer({ library: radioLibrary, volume: Number.isFinite(settings.radioVolume) ? Math.max(0, Math.min(1, settings.radioVolume)) : 0.5 });
     radioRecorder = new RadioRecorder({ directory: app.getPath('userData') });
@@ -1382,6 +1396,11 @@ function setupLocalPlayback() {
     protocol.handle('ytmamp-media', (request) => /^ytmamp-media:\/\/radio(?:-art|-check)?\//.test(request.url) ? radioMedia(request) : localMedia(request));
     localPlayer.on('audio', (command) => mainWindow?.webContents.send('local-audio-command', command));
     localPlayer.on('catalog', (catalog) => mainWindow?.webContents.send('local-catalog', catalog));
+    localPlayer.on('queue', (ids) => {
+        try { if (!localLists.warning && JSON.stringify(ids) !== JSON.stringify(localLists.data.queue)) localLists.queue(ids, localPlayer.library.tracks); }
+        catch { sendFolderNotice('Queue changed, but could not be saved. Check free disk space.'); }
+        publishLocalLists();
+    });
     localPlayer.on('selection', (selection) => {
         mainWindow?.webContents.send('local-selection', selection);
         if (selection.id && settings.localTrackId !== selection.id) {
@@ -1399,6 +1418,44 @@ function setupLocalPlayback() {
 function isPlayerSender(event) {
     return !!mainWindow && event.sender === mainWindow.webContents &&
         event.senderFrame?.url === pathToFileURL(path.join(__dirname, '../renderer/index.html')).href;
+}
+
+function publishLocalLists() {
+    if (localLists) mainWindow?.webContents.send('local-lists', {
+        ...localLists.snapshot(), queue: localPlayer.queueIds, queueMode: localPlayer.queueMode
+    });
+}
+
+function localListAction(action, input = {}) {
+    const tracks = localPlayer.library.tracks;
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid playlist request.');
+    let id = '';
+    if (['create', 'rename', 'delete', 'add', 'remove', 'move'].includes(action)) id = localLists.edit(action, input, tracks);
+    else if (action === 'playlist-play') {
+        const p = localLists.data.playlists.find((p) => p.id === input.id);
+        if (!p) throw new Error('Choose a playlist.');
+        if (!p.ids.some((id) => tracks.some((t) => t.id === id && t.available !== false))) throw new Error('No available tracks. Reconnect the drive and refresh.');
+        localLists.queue(p.ids, tracks); localPlayer.setQueue(p.ids); localPlayer.playQueueTrack(input.trackId || '');
+    } else if (action.startsWith('queue-')) {
+        const queue = [...localPlayer.queueIds];
+        if (action === 'queue-play') {
+            if (!localPlayer.playQueueTrack(input.trackId || '')) throw new Error('No available track in the queue.');
+        } else {
+            if (action === 'queue-add') {
+                const known = new Set(tracks.map((t) => t.id));
+                if (!Array.isArray(input.ids) || input.ids.length > 10000 || input.ids.some((id) => !known.has(id))) throw new Error('Choose tracks from the library.');
+                queue.push(...input.ids);
+            } else if (action === 'queue-clear') queue.length = 0;
+            else if (action === 'queue-remove') { const at = queue.indexOf(input.trackId); if (at >= 0) queue.splice(at, 1); }
+            else if (action === 'queue-move') {
+                const at = queue.indexOf(input.trackId), to = at + input.direction;
+                if (at < 0 || ![-1, 1].includes(input.direction) || to < 0 || to >= queue.length) throw new Error('Cannot move this track.');
+                [queue[at], queue[to]] = [queue[to], queue[at]];
+            } else throw new Error('Unknown queue action.');
+            localLists.queue(queue, tracks); localPlayer.setQueue(queue);
+        }
+    } else if (action !== 'snapshot') throw new Error('Unknown playlist action.');
+    publishLocalLists(); return { ok: true, id, ...localLists.snapshot(), queue: localPlayer.queueIds, queueMode: localPlayer.queueMode };
 }
 
 async function saveRadioRecording() {
@@ -1532,6 +1589,15 @@ function setupIpc() {
     });
 
     ipcMain.on('set-source', (event, source) => { if (isPlayerSender(event)) setPlaybackSource(source); });
+    ipcMain.handle('local-list-action', (event, action, input) => {
+        if (!isPlayerSender(event) || activeSource !== 'local' || typeof action !== 'string') return { error: 'Select LOCAL to manage playlists.' };
+        try { return localListAction(action, input); } catch (error) { return { error: error.message }; }
+    });
+    ipcMain.on('set-vinyl-visible', (event, visible) => {
+        if (!isPlayerSender(event) || typeof visible !== 'boolean') return;
+        vinylVisible = visible && activeSource === 'local'; applyPlayerLayout();
+        mainWindow.webContents.send('vinyl-visible', vinylVisible);
+    });
     ipcMain.on('open-music-folder', (event) => { if (isPlayerSender(event)) chooseMusicFolder().catch(() => sendFolderNotice('Could not open the folder picker.')); });
     ipcMain.on('cancel-folder-scan', (event) => {
         if (isPlayerSender(event) && folderScan) folderScan.abort();

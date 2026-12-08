@@ -20,6 +20,7 @@
             <button id="open-folder" title="Add music folders" aria-label="Add music folders">ADD</button>
             <button id="open-ytm" title="Open YouTube Music in your default browser. Connect the companion extension to control it." aria-label="Open YouTube Music in default browser" hidden>OPEN</button>
             <button id="queue-toggle" aria-label="Open music library" aria-expanded="false" aria-controls="local-queue">LIBRARY</button>
+            <button id="vinyl-toggle" title="Open local vinyl deck" aria-label="Open vinyl deck" aria-expanded="false" aria-controls="vinyl-panel">VINYL</button>
             <div id="status-group">
                 <div id="vol-status">VOL: --</div>
                 <div id="status-led" title="Offline"></div>
@@ -78,6 +79,12 @@
         <div id="recording-notice" role="status" aria-live="polite"></div>
         <div id="debug-info"></div>
     </div>
+    <section id="vinyl-panel" aria-label="Local vinyl deck" hidden>
+        <div class="vinyl-heading"><span>TONFELD / DIRECT DRIVE</span><button id="vinyl-collapse" aria-label="Collapse vinyl deck">Collapse</button></div>
+        <canvas id="vinyl-canvas" width="1000" height="470" role="img" aria-label="Record and tonearm synchronized with local playback"></canvas>
+        <div class="vinyl-info"><span id="vinyl-title">Choose a local track</span><span id="vinyl-artist">33⅓ RPM</span></div>
+        <div class="vinyl-controls"><button id="vinyl-prev" aria-label="Previous local track">Prev</button><button id="vinyl-play" aria-label="Play local music">Play</button><button id="vinyl-next" aria-label="Next local track">Next</button><input id="vinyl-position" type="range" min="0" max="1000" value="0" aria-label="Vinyl track position" disabled><span id="vinyl-time">00:00</span></div>
+    </section>
     <section id="local-queue" aria-label="Music library" hidden>
         <div id="library-toolbar">
             <input id="library-search" type="search" aria-label="Search music library" placeholder="Search title, artist, album, genre..." maxlength="200" autocomplete="off">
@@ -90,9 +97,21 @@
             <div role="group" aria-label="Library view">
                 <button id="view-tracks" aria-pressed="true">Tracks</button>
                 <button id="view-albums" aria-pressed="false">Albums</button>
+                <button id="view-playlists" aria-pressed="false">Playlists</button>
+                <button id="view-queue" aria-pressed="false">Queue</button>
             </div>
             <select id="library-folder-filter" aria-label="Music folder filter"><option value="">All folders</option></select>
             <span id="library-count" role="status"></span>
+        </div>
+        <div id="list-actions" class="list-toolbar">
+            <select id="list-target" aria-label="Add tracks to"><option value="">Playback queue</option></select>
+            <button id="list-add" title="Add checked tracks, or all search results when nothing is checked">Add results</button>
+            <span id="list-notice" role="status" aria-live="polite"></span>
+        </div>
+        <div id="list-manager" hidden>
+            <div class="list-toolbar"><select id="playlist-select" aria-label="Saved playlist"></select><input id="playlist-name" aria-label="Playlist name" maxlength="80" placeholder="Playlist name"><button id="playlist-create">New</button><button id="playlist-rename">Rename</button><button id="playlist-delete">Delete</button></div>
+            <div class="list-toolbar"><button id="list-play">Play playlist</button><button id="queue-clear" hidden>Clear queue</button><span id="list-count"></span></div>
+            <ol id="list-tracks"></ol><button id="list-more" hidden>Show more</button>
         </div>
         <div id="album-detail" hidden>
             <button id="album-back">All albums</button>
@@ -140,6 +159,8 @@
     <script src="renderer.js"></script>
     <script src="library_view.js"></script>
     <script src="library_ui.js"></script>
+    <script src="playlist_ui.js"></script>
+    <script src="vinyl_ui.js"></script>
     <script src="local_audio.js"></script>
     <script src="radio_audio.js"></script>
     <script src="radio_verifier.js"></script>
