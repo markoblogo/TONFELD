@@ -80,9 +80,18 @@ async function run(window) {
     await waitFor(() => report?.positionSec >= 3, 'seek');
     await evaluate('document.getElementById("play-pause-btn").click()');
     await waitFor(() => report && !report.playing, 'pause');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const pausedFrames = await evaluate('document.getElementById("osc").dataset.frames');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(await evaluate('document.getElementById("osc").dataset.frames'), pausedFrames, 'paused oscilloscope stops continuous rendering');
     const first = report.id;
     await evaluate('document.getElementById("next-btn").click()');
     await waitFor(() => report?.id !== first && report?.playing, 'next');
+    await evaluate('window.electronAPI.hideWindow()'); await waitFor(() => !window.isVisible(), 'hidden compact player');
+    const hiddenFrames = await evaluate('document.getElementById("osc").dataset.frames'), hiddenPosition = report.positionSec;
+    await waitFor(() => report.positionSec > hiddenPosition + 0.3 && report.playing, 'hidden audio keeps playing');
+    assert.equal(await evaluate('document.getElementById("osc").dataset.frames'), hiddenFrames, 'hidden oscilloscope does not render');
+    window.show(); await waitFor(async () => Number(await evaluate('document.getElementById("osc").dataset.frames')) > Number(hiddenFrames), 'visible waveform resumes');
     await evaluate('window.electronAPI.setSource("ytm")');
     await waitFor(() => evaluate('document.getElementById("source-select").value === "ytm"'), 'YT source');
     await evaluate('window.electronAPI.setSource("local")');

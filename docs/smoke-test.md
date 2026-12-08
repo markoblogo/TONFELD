@@ -254,3 +254,28 @@ The extended Electron fixture has no legacy player bar: it uses the observed acc
 | [Windows test summary, 16183391661](https://github.com/markoblogo/TONFELD/actions/runs/48093779953/artifacts/16183391661) | `7e12ef0089b81e953e7e3f807bc31236f66d50df01daf3597664c0e41382f713` |
 
 Mac app/extracted ZIP strict signatures, microphone entitlement/usage description, native location helper and packaged metadata passed. The full bundle was verified in CI, not downloaded/installed on the owner's Mac in this pass; its digest is GitHub-reported. The small test summary archives were independently downloaded and hash-verified; their outputs confirm 125 + 13 passed. Changed source blobs were compared with the remote source tree. There is no new real-account acceptance claim for 0.11.2 controls, metadata, visualization or recording. Stream exposure remains service/content-dependent; unavailable analysis is reported rather than fabricated. Stop for [native re-test](test-0.11.2.md), retaining the confirmed 0.11.1 login/playback checkpoint. No public release or next feature block is included.
+
+## 8 December 2026: native 0.11.2 acceptance and updates authorisation
+
+After the controls/waveform preview the owner reported that it works, then explicitly authorised managed updates followed by audit/optimisation, refreshed documentation and a public release. The selected update route is in-app discovery/download/verification followed by the normal macOS installer; fully automatic signed replacement is deferred. This supersedes older release-deferred/stop wording for that agreed sequence. It is not evidence that the new updater has been installed or that an older-to-newer update was tested.
+
+## 0.11.3 managed updates and audit candidate, 8 December 2026
+
+Final preview code `55d4707e6e7faee5f2bb618ef3ed53cc3ddc0613`. [CI 48102627376](https://github.com/markoblogo/TONFELD/actions/runs/48102627376) passed macOS, Windows and Ubuntu: 142 tests plus 13 repeated integration checks, clean install, version/identity checks, unchanged high-severity audit gate, lint and packaging. Detailed audit: 11 moderate build-tool-chain findings, no high/critical findings.
+
+Ubuntu passed generated local/library/vinyl/playlists, internal music, synthetic sign-in navigation, update-window, radio and shared-recording checks. Local smoke additionally measured unchanged oscilloscope frame counts during pause/hide, continuing audio while hidden and resumed drawing after show. Update smoke uses inert malicious-note text, synthetic package/hash and intercepted installer execution/quit; it never installs a real package.
+
+Mac package checks passed strict bundle/extracted-ZIP signatures, location helper, microphone entitlement and packaged metadata. The separate production updater diagnostic downloaded the actual public 0.9.0 DMG (127,238,587 bytes), verified size/SHA-256 and retained macOS quarantine, then deleted it without execution or owner-profile access. This diagnostic deliberately simulates an older version; the actual 0.11.3 preview must not offer public 0.9.0 as an update.
+
+| Artifact | ID | GitHub SHA-256 |
+| --- | --- | --- |
+| Apple Silicon preview archive | 16186334984 | `afdad54106315d0bea01d66650c0b5d420e791c0cd2dd179049f0349651b96b8` |
+| Ubuntu UI/test summary | 16186908481 | `10c766c2ddc5affd8d59a6be40564539bc5921a622bd81644399ff1c3795de0c` |
+| Mac test/download summary | 16187182560 | `dd526c0f71fae2d435a9c6ddd550f2abe71eae5e7d9e807a7bd777a3e5870bef` |
+| Windows summary | 16186981638 | `62d7a89639abf85ca18b7c35511e610668fbbf6acf12e8d322e2977f3f450518` |
+
+The small Ubuntu/Mac evidence archives were downloaded and SHA-256 verified before extraction; the update-window screenshot was visually inspected. The full Mac bundle was verified in CI, not installed during this pass. Native 0.11.3 installation/profile retention and a real newer-version update remain separate checks in [test-0.11.3.md](test-0.11.3.md). No public 0.12.0 release is claimed here.
+
+Fresh optional radio diagnostics decoded Nantes 33/33 and Kyiv 29/35 (one unresolved counterpart); this is remote generated decoding, not local audible acceptance or permanent availability.
+
+Native owner checkpoint, 8 December 2026: after receiving the 0.11.3 artifact/checklist, the owner downloaded, installed and reported that everything works. This accepts the preview installation/profile/window/playback check; a real 0.11.3 → public 0.12.0 installer cycle remains a subsequent check, possible only after publication.

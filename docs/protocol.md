@@ -1,8 +1,8 @@
 # TONFELD local bridge protocol
 
-In the 0.11.0 review preview, YouTube Music defaults to an isolated internal browser session. Its bounded metadata, state and session-pinned PCM reports travel over sender/main-frame-checked Electron IPC, not this WebSocket protocol. The existing HTTP API reports the active internal source through the same v1 envelope. The browser companion remains an explicit compatibility backend; its inactive track/state/capture reports cannot overwrite internal playback. No new public integration command or arbitrary-site URL is added. Real account sign-in remains a separate acceptance check.
+Current development builds default YouTube Music to an isolated internal browser session. Its bounded metadata, state and session-pinned PCM reports travel over sender/main-frame-checked Electron IPC, not this WebSocket protocol. The existing HTTP API reports the active internal source through the same v1 envelope. The browser companion remains an explicit compatibility backend; its inactive track/state/capture reports cannot overwrite internal playback. No new public integration command or arbitrary-site URL is added. The owner accepted native login/playback and the corrected Next/real waveform on 0.11.1/0.11.2. Generated results and later native update checks remain separate.
 
-The 0.10.0 review preview adds local playlist/queue management through sender-checked desktop IPC only. It accepts known library track IDs and bounded names/lists; it exposes no file paths or new network commands. Vinyl uses the same local transport and does not add another audio stream. The authenticated companion wire protocol remains version 1.
+Local listening includes local playlist/queue management through sender-checked desktop IPC only. It accepts known library track IDs and bounded names/lists; it exposes no file paths or new network commands. Vinyl uses the same local transport and does not add another audio stream. The authenticated companion wire protocol remains version 1.
 
 TONFELD uses an authenticated WebSocket bridge between the Electron app and its Chromium extension.
 
@@ -24,7 +24,7 @@ A missing token produces `auth-request` followed by WebSocket close code `4003`.
 
 Renderer-to-extension commands are `playPause`, `next`, `prev`, `seek` (`valueSec`), `setVolume` (`value` from `0` to `1`), `like`, `dislike`, `shuffle`, and `repeat`.
 
-The local-player development branch also accepts `pause`, an idempotent media pause used when switching away from YouTube Music. Update the companion extension together with the desktop branch. LOCAL commands are handled inside the app and are not relayed to the extension. Protocol message version stays `1`; published v0.4.1 companions do not implement this new command.
+The current companion also accepts `pause`, an idempotent media pause used when switching away from YouTube Music. Update the companion extension together with the desktop branch. LOCAL commands are handled inside the app and are not relayed to the extension. Protocol message version stays `1`; published v0.4.1 companions do not implement this new command.
 
 Popup-to-app commands are `showWindow` and `hideWindow`.
 
@@ -43,3 +43,7 @@ The desktop sends `capture-request` with a random 32-hex session ID after a YT M
 Desktop `capture-control` messages report active/paused state; stop, source change and disconnect end capture. These messages are internal to the paired companion, not public integration API controls. Production authentication, loopback binding and renderer isolation remain enabled.
 
 Saved FM-city selection stays on trusted desktop IPC (`radio-action: place`, saved ID or empty ID for device mode); it is not exposed through the integration HTTP API. Only bundled or visited directory IDs are accepted. Device updates retain an explicit manual city, and returning to device mode uses the last actual device fix. Next/Prev SEEK tries alternate addresses and then advances past unavailable local channels, bounded to one traversal; pause cancels pending tuning. Offline reports do not blacklist or sweep stations.
+
+## Managed updates
+
+Updates use a separate sandboxed local-file window and its exact owned main frame. Download/check/cancel and system-installer handoff are not bridge/HTTP commands. Release notes are inert text; packages come only from the fixed official stable repository feed and are size/SHA-256 checked. No URL/path/command from a remote page can become an installer destination. See [updating](updating.md).

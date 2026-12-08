@@ -2,7 +2,7 @@
 
 The owner selected TONFELD and approved a strictly typographic identity on 17 November 2026. The compact symbol is an upright T and an F rotated 180 degrees: right stem, bottom long arm and middle short arm. No handwritten texture, added wave/radio illustration or ornamental strokes.
 
-The wordmark appears on the player; the compact symbol serves the app, companion and missing/broken station-art placeholder. Dark graphite and warm white remain legible at small sizes. The menu-bar icon is a transparent monochrome template, independent of the square app icon.
+The wordmark appears on the player; the compact symbol serves the app and companion. Missing/broken station artwork uses a centered full wordmark inside a square frame. Dark graphite and warm white remain legible at small sizes. The menu-bar icon is a transparent monochrome template, independent of the square app icon.
 
 Committed SVG paths/raster icons are font-derived artwork, with no runtime font download or embedded font file. The macOS regeneration script uses installed Arial Black; the font itself is not redistributed. The interface otherwise keeps its existing compact layout and scaling.
 

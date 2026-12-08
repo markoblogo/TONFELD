@@ -45,6 +45,11 @@ jobs:
         working-directory: app
         run: npm audit --audit-level=high
 
+      - name: Export dependency audit detail
+        continue-on-error: true
+        working-directory: app
+        run: npm audit --json > audit-report.json
+
       - name: Lint
         working-directory: app
         run: npm run lint
@@ -82,7 +87,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print com.apple.security.device.audio-input' "$RUNNER_TEMP/ytmamp-entitlements.plist"
           /usr/libexec/PlistBuddy -c 'Print NSMicrophoneUsageDescription' app/dist/mac-arm64/TONFELD.app/Contents/Info.plist
           app/dist/mac-arm64/TONFELD.app/Contents/Resources/native/ytmamp-location --check
-          ditto -x -k app/dist/TONFELD-0.11.2-mac.zip "$RUNNER_TEMP/ytmamp-preview-verify"
+          ditto -x -k app/dist/TONFELD-0.12.0-mac.zip "$RUNNER_TEMP/ytmamp-preview-verify"
           codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/ytmamp-preview-verify/TONFELD.app"
 
       - name: Test metadata in signed Apple Silicon package
@@ -94,17 +99,17 @@ jobs:
 
       - name: Bundle matching browser companion
         if: matrix.os == 'macos-latest'
-        run: zip -r app/dist/TONFELD-0.11.2-extension.zip extension
+        run: zip -r app/dist/TONFELD-0.12.0-extension.zip extension
 
       - name: Upload Apple Silicon preview
         if: matrix.os == 'macos-latest'
         uses: actions/upload-artifact@v7
         with:
-          name: TONFELD-0.11.2-macos-arm64
+          name: TONFELD-0.12.0-macos-arm64
           path: |
-            app/dist/TONFELD-0.11.2-mac.dmg
-            app/dist/TONFELD-0.11.2-mac.zip
-            app/dist/TONFELD-0.11.2-extension.zip
+            app/dist/TONFELD-0.12.0-mac.dmg
+            app/dist/TONFELD-0.12.0-mac.zip
+            app/dist/TONFELD-0.12.0-extension.zip
           if-no-files-found: error
 
       - name: Local playback desktop smoke
@@ -131,6 +136,18 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         working-directory: app
         run: xvfb-run -a ./node_modules/.bin/electron --no-sandbox scripts/smoke-ytm-signin-navigation.js
+
+      - name: Updates desktop smoke
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: app
+        run: xvfb-run -a ./node_modules/.bin/electron --no-sandbox scripts/smoke-updates.js
+
+      - name: Inspect public stable updater download
+        if: matrix.os == 'macos-latest'
+        timeout-minutes: 5
+        continue-on-error: true
+        working-directory: app
+        run: node scripts/smoke-updates-live.js
 
       - name: Radio desktop smoke
         if: matrix.os == 'ubuntu-latest'
@@ -167,6 +184,9 @@ jobs:
           name: smoke-summary-${{ matrix.os }}-${{ github.sha }}
           path: |
             app/ci-smoke-summary.md
+            app/audit-report.json
+            app/updates-smoke.png
+            app/update-live-check.json
             app/ci-smoke-output.log
             app/local-playback-smoke.png
             app/library-smoke.png

@@ -1,31 +1,17 @@
-# Browser support
+# YouTube Music support
 
-The public 0.9.0 release uses a Chromium extension to bridge YouTube Music with the desktop app. The 0.11.0 preview defaults to an internal isolated session and does not require an external browser/extension in that mode. The external-browser list below applies to the compatibility backend, not to verification of the new internal Google sign-in flow. See [the internal session checklist](test-0.11.0.md).
+Current previews default to the internal isolated YouTube Music session. No external Chrome or companion is needed. OPEN/LIBRARY shows the service for sign-in and selection; closing it hides the service window while listening. The owner accepted Google login/playback on 0.11.1 and corrected Next/real waveform on 0.11.2. This does not certify every account, protected stream or future site change.
 
-## Tested browsers
+The internal session has its own persistent profile partition, with no imported Chrome cookies. SOURCE changes pause it. Metadata uses bounded Media Session/DOM fallbacks. Visualization analyses the actual ordinary media stream; if unavailable it stays flat. Explicit REC uses the ordinary media capture API when supported, never microphone/system-wide capture.
 
-These Chromium-based browsers have been manually tested:
+## Optional browser companion
 
-- Chrome
-- Comet
-- Atlas
+Select YouTube Music connection / Browser companion in the TONFELD menu for the compatibility backend. Chrome, Comet and Atlas were manually tested for bridge/playback in earlier blocks. Other Chromium browsers need Manifest V3, unpacked extensions, tabs/storage and content scripts on music.youtube.com. Firefox/Safari companions are not provided.
 
-## Expected compatibility
+Extract the matching companion ZIP, enable Developer mode in chrome://extensions and load the folder. Paste TONFELD's Copy bridge token value into the popup and connect. Install per browser profile. Retain the same unpacked folder when updating to preserve its extension identity/preferences.
 
-Other Chromium-based browsers may work if they support:
+Browser-tab recording additionally requires Chromium 116+, tabCapture/offscreen support and active-tab permission. Press desktop REC, then explicitly START RECORDING in the companion on the active music.youtube.com tab; click the pinned extension icon if automatic popup opening is blocked. The earlier browser playback list does not certify tab recording in every browser. Source/session checks and the bounded desktop WAV writer apply.
 
-- Manifest V3 extensions
-- unpacked extension loading
-- `chrome.tabs`
-- `chrome.storage`
-- content scripts on `https://music.youtube.com/*`
+## Recovery
 
-Examples likely to work but not yet listed as tested: Brave, Edge, Arc-style Chromium browsers.
-
-## Install note
-
-Extensions are installed per browser profile. If you use more than one browser or profile, load the unpacked `extension/` folder in each one.
-
-## Tab recording
-
-The browser list above records existing playback/bridge testing, not acceptance of the new recorder. Tab recording additionally requires Chromium 116+ with `chrome.tabCapture`, `chrome.offscreen` and active-tab permission support. Update the unpacked companion from the same TONFELD build and accept its permission changes. Press REC in desktop YT MUSIC mode, then explicitly choose START RECORDING in the companion on the active music.youtube.com tab. A browser that blocks automatic popup opening may require clicking the pinned extension icon. Native Comet/Atlas/Chrome recording acceptance is still pending; no microphone or system-wide audio capture is used for YT MUSIC.
+If a service or sign-in page fails, use OPEN and the service's supported account steps. The menu can copy bounded connection diagnostics containing hosts/event names/status codes only, not full URLs, passwords, codes, cookies or account data. Never erase the profile or extract browser cookies as an update/login workaround. Browser companion remains an explicit alternative where supported. No account/DRM protection bypass is included.

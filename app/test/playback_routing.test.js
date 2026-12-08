@@ -15,6 +15,7 @@ async function appFixture(t) {
     const messages = [];
     const relayed = [];
     const opened = [];
+    let quitCount = 0;
     const handlers = new Map();
     let bridgeOptions;
     const bounds = { x: 1000, y: 600, width: 360, height: 116 };
@@ -28,7 +29,7 @@ async function appFixture(t) {
         webContents: { send: (name, value) => messages.push({ name, value }), setZoomFactor: (value) => { zoomFactor = value; } } };
     const electron = {
         shell: { openExternal: async (url) => { opened.push(url); } },
-        app: { getPath: () => dir, on() {}, whenReady: () => ({ then() {} }) },
+        app: { getPath: () => dir, on() {}, quit() { quitCount++; }, whenReady: () => ({ then() {} }) },
         protocol: { registerSchemesAsPrivileged() {}, handle() {} },
         screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1200, height: 700 } }) },
         Menu: { buildFromTemplate: (items) => items, setApplicationMenu() {} },
@@ -53,13 +54,14 @@ async function appFixture(t) {
     vm.runInContext('mainWindow = testWindow; settings.ytmMode = "companion"; setupLocalPlayback(); setupIpc(); setupWebSocket();', context);
     const event = { sender: window.webContents,
         senderFrame: { url: pathToFileURL(path.resolve(__dirname, '../src/renderer/index.html')).href } };
+    window.webContents.mainFrame = event.senderFrame;
     context.testLibrary = { root: dir, name: 'Music', tracks: [
         { id: 'a'.repeat(64), title: 'First', artist: 'Music', relativePath: 'first.wav', filePath: path.join(dir, 'first.wav') },
         { id: 'b'.repeat(64), title: 'Second', artist: 'Music', relativePath: 'second.wav', filePath: path.join(dir, 'second.wav') }
     ] };
     vm.runInContext('localPlayer.setLibrary(testLibrary);', context);
     return { context, messages, relayed, opened, handlers, event, bridgeOptions, bounds, zoom: () => zoomFactor, visible: () => visible, directory: dir,
-        snapshot: () => JSON.parse(vm.runInContext('JSON.stringify({ source: activeSource, ...createCanonicalPayload() })', context)) };
+        quits: () => quitCount, snapshot: () => JSON.parse(vm.runInContext('JSON.stringify({ source: activeSource, ...createCanonicalPayload() })', context)) };
 }
 
 test('playlist IPC rejects untrusted frames and inactive sources; queue edits retain playback', async (t) => {
@@ -145,6 +147,9 @@ test('untrusted renderer frames cannot select folders, switch source or control 
     fixture.handlers.get('set-source')(invalid, 'ytm');
     fixture.handlers.get('send-command')(invalid, { v: 1, type: 'cmd', cmd: 'next' });
     fixture.handlers.get('select-local-track')(invalid, 'b'.repeat(64));
+    fixture.handlers.get('quit-app')(invalid); assert.equal(fixture.quits(), 0);
+    fixture.handlers.get('quit-app')({ ...fixture.event, senderFrame: { url: fixture.event.senderFrame.url } }); assert.equal(fixture.quits(), 0);
+    fixture.handlers.get('quit-app')(fixture.event); assert.equal(fixture.quits(), 1);
     assert.equal(fixture.snapshot().source, 'local');
     assert.equal(fixture.snapshot().track.title, 'First');
 });

@@ -1,6 +1,9 @@
 const { app, BrowserWindow, clipboard, ipcMain, Tray, Menu, nativeImage, screen, dialog, protocol, shell, powerMonitor } = require('electron');
 const { createYtmLauncher } = require('./ytm_launcher');
 const { EmbeddedYtm } = require('./embedded_ytm');
+const { AppUpdates } = require('./app_updates');
+const { UpdatesWindow } = require('./update_ui');
+const { saveSettingsFile } = require('./settings_file');
 const { locateMac } = require('./device_location');
 const { pathToFileURL } = require('node:url');
 const { LocalCollection } = require('./local_collection');
@@ -51,6 +54,7 @@ let lastfmScrobbler;
 let activeSource = 'local';
 let ytmStatus = 'Need YTM Tab';
 let embeddedYtm;
+let appUpdates, updatesWindow;
 const internalYtm = () => settings.ytmMode !== 'companion';
 const ytmSnapshot = { track: null, state: null };
 let folderScan;
@@ -746,7 +750,9 @@ let settings = {
     localVolume: 0.5,
     playerScale: 100,
     radioVolume: 0.5,
-    ytmMode: 'embedded'
+    ytmMode: 'embedded',
+    checkForUpdates: true,
+    updateLastChecked: 0
 };
 
 function loadSettings() {
@@ -759,6 +765,8 @@ function loadSettings() {
             settings.bridgeAuthToken = (typeof settings.bridgeAuthToken === 'string' && settings.bridgeAuthToken.length <= 512) ? settings.bridgeAuthToken : '';
             settings.playerScale = [75, 100, 125, 150].includes(settings.playerScale) ? settings.playerScale : 100;
             settings.ytmMode = settings.ytmMode === 'companion' ? 'companion' : 'embedded';
+            settings.checkForUpdates = settings.checkForUpdates !== false;
+            settings.updateLastChecked = Number.isFinite(settings.updateLastChecked) && settings.updateLastChecked >= 0 ? settings.updateLastChecked : 0;
             if (settings.windowBounds && (typeof settings.windowBounds.x !== 'number' || typeof settings.windowBounds.y !== 'number')) {
                 settings.windowBounds = null;
             }
@@ -771,7 +779,7 @@ function loadSettings() {
 
 function saveSettings() {
     try {
-        fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+        saveSettingsFile(settingsPath, settings);
     } catch (e) {
         console.error('[Main] Failed to save settings:', e);
     }
@@ -838,12 +846,13 @@ function broadcastSettings() {
 }
 
 function broadcastVisibility() {
-    if (mainWindow) mainWindow.webContents.send('window-visibility', mainWindow.isVisible());
+    const visible = !!mainWindow && mainWindow.isVisible() && !mainWindow.isMinimized?.();
+    if (mainWindow) mainWindow.webContents.send('window-visibility', visible);
     if (!bridge || !mainWindow) return;
     bridge.broadcast({
         type: 'app',
         v: 1,
-        windowVisible: mainWindow.isVisible()
+        windowVisible: visible
     });
 }
 
@@ -1002,7 +1011,8 @@ function updateApplicationMenu() {
             { label: 'Actual size', accelerator: 'CommandOrControl+0', click: () => setPlayerSize(100) },
             { type: 'separator' }, { role: 'toggleDevTools' }
         ] },
-        { role: 'windowMenu' }
+        { role: 'windowMenu' },
+        { label: 'Help', submenu: [{ label: 'Check for updates...', click: () => updatesWindow?.open() }] }
     ]));
 }
 
@@ -1085,6 +1095,8 @@ function createWindow() {
         embeddedYtm?.setVisualizerVisible(false);
         broadcastVisibility();
     });
+    mainWindow.on('minimize', () => { embeddedYtm?.setVisualizerVisible(false); broadcastVisibility(); });
+    mainWindow.on('restore', () => { embeddedYtm?.setVisualizerVisible(mainWindow.isVisible()); broadcastVisibility(); });
 
     mainWindow.on('moved', saveWindowBounds);
     mainWindow.on('move', saveWindowBounds);
@@ -1102,6 +1114,7 @@ function updateTrayMenu() {
     if (!tray) return;
     const contextMenu = Menu.buildFromTemplate([
         { label: 'TONFELD', enabled: false },
+        { label: appUpdates?.release ? 'Update available: ' + appUpdates.release.latest : 'Check for updates...', click: () => updatesWindow?.open() },
         { type: 'separator' },
         { label: 'Show/Hide', click: () => toggleWindow() },
         { label: 'Player size', submenu: playerSizeItems() },
@@ -1474,6 +1487,7 @@ function setupLocalPlayback() {
 
 function isPlayerSender(event) {
     return !!mainWindow && event.sender === mainWindow.webContents &&
+        event.senderFrame === mainWindow.webContents.mainFrame &&
         event.senderFrame?.url === pathToFileURL(path.join(__dirname, '../renderer/index.html')).href;
 }
 
@@ -1682,7 +1696,8 @@ function setupIpc() {
         applyPlayerLayout();
     });
 
-    ipcMain.on('quit-app', () => {
+    ipcMain.on('quit-app', (event) => {
+        if (!isPlayerSender(event)) return;
         isQuitting = true;
         app.quit();
     });
@@ -1698,6 +1713,21 @@ app.whenReady().then(() => {
     setupPlugins();
     setupLastFmScrobbling();
     setupLocalPlayback();
+    appUpdates = new AppUpdates({ current: require('../../package.json').version, directory: path.join(app.getPath('userData'), 'updates'), portable: process.platform === 'linux' && !!process.env.APPIMAGE });
+    updatesWindow = new UpdatesWindow({ electron: require('electron'), updater: appUpdates,
+        isRecording: () => !!(recordingSession?.request || radioRecorder?.recording || radioRecorder?.pending),
+        getAutomatic: () => settings.checkForUpdates, setAutomatic: (value) => { settings.checkForUpdates = value; saveSettings(); } });
+    let updatePhase = '';
+    appUpdates.on('status', (state) => {
+        if (isQuitting) return;
+        if (state.phase !== updatePhase) {
+            if (updatePhase === 'checking' && ['available', 'current', 'unsupported'].includes(state.phase)) { settings.updateLastChecked = Date.now(); saveSettings(); }
+            updatePhase = state.phase; updateTrayMenu();
+        }
+    });
+    if (app.isPackaged && settings.checkForUpdates && Date.now() - settings.updateLastChecked > 86400000) {
+        const timer = setTimeout(() => { if (settings.checkForUpdates) appUpdates.check(); }, 15000); timer.unref?.();
+    }
     createWindow();
     createTray();
     updateApplicationMenu();
@@ -1746,6 +1776,7 @@ app.on('before-quit', (event) => {
         return;
     }
     isQuitting = true;
+    appUpdates?.cancel();
     embeddedYtm?.close();
     radioPlayer?.close();
     if (folderScan) folderScan.abort();
