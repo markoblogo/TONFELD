@@ -1,5 +1,7 @@
 # TONFELD local bridge protocol
 
+In the 0.11.0 review preview, YouTube Music defaults to an isolated internal browser session. Its bounded metadata, state and session-pinned PCM reports travel over sender/main-frame-checked Electron IPC, not this WebSocket protocol. The existing HTTP API reports the active internal source through the same v1 envelope. The browser companion remains an explicit compatibility backend; its inactive track/state/capture reports cannot overwrite internal playback. No new public integration command or arbitrary-site URL is added. Real account sign-in remains a separate acceptance check.
+
 The 0.10.0 review preview adds local playlist/queue management through sender-checked desktop IPC only. It accepts known library track IDs and bounded names/lists; it exposes no file paths or new network commands. Vinyl uses the same local transport and does not add another audio stream. The authenticated companion wire protocol remains version 1.
 
 TONFELD uses an authenticated WebSocket bridge between the Electron app and its Chromium extension.

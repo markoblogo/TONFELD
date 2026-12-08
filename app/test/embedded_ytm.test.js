@@ -68,3 +68,30 @@ test('OPEN retries after a renderer crash without replacing the persistent sessi
     assert.equal(f.player.failed, true); f.player.open(); assert.equal(f.loads.length, 2);
     assert.equal(f.partitions.length, 1);
 });
+test('full music-page navigation ends capture and rejects PCM from the old session', () => {
+    const f = fixture(); f.player.activate(); f.player.startCapture('a'.repeat(32));
+    let lost = false; f.player.on('lost', () => { lost = true; });
+    f.player.window.webContents.emit('did-navigate', {}, 'https://music.youtube.com/library');
+    assert.equal(lost, true); assert.equal(f.player.capture, '');
+    assert.equal(f.player.report(f.event(), { type: 'capture', action: 'chunk', session: 'a'.repeat(32), sequence: 0, data: new ArrayBuffer(16) }), false);
+});
+
+test('STOP during pending audio-context resume releases capture without a late ready report', async () => {
+    const vm = require('node:vm'), fs = require('node:fs');
+    const ipc = new EventEmitter(), sent = []; ipc.send = (_name, value) => sent.push(value);
+    let resumed, stopped = false, closed = false;
+    const stream = { getAudioTracks: () => [{}], getTracks: () => [{ stop() { stopped = true; } }] };
+    class Context {
+        constructor() { this.sampleRate = 48000; }
+        resume() { return new Promise((resolve) => { resumed = resolve; }); }
+        async close() { closed = true; }
+    }
+    const context = vm.createContext({ require: () => ({ ipcRenderer: ipc }), AudioContext: Context,
+        document: { querySelector: () => ({ paused: false, captureStream: () => stream }) }, window: { addEventListener() {} } });
+    vm.runInContext(fs.readFileSync(require.resolve('../src/main/ytm_preload'), 'utf8'), context);
+    const session = 'b'.repeat(32);
+    ipc.emit('ytm-internal-command', {}, { cmd: 'record', session });
+    ipc.emit('ytm-internal-capture', {}, { session, active: false }); resumed();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(stopped, true); assert.equal(closed, true); assert.equal(sent.length, 0);
+});

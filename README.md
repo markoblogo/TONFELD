@@ -4,9 +4,17 @@
 
 A compact retro music player for local collections, online radio and YouTube Music. Formerly **YTMamp**. Starts in LOCAL mode and keeps your music in its original folders.
 
-## 0.10.0 review preview
+## 0.11.0 internal YouTube Music preview
 
-Download the [0.10.0 Apple Silicon preview and matching companion](https://github.com/markoblogo/TONFELD/actions/runs/48072241785/artifacts/16173785424). This review branch adds an optional local **VINYL** deck, saved **Playlists**, an editable **Queue** and centered radio artwork. [Clean CI passed on three platforms](https://github.com/markoblogo/TONFELD/actions/runs/48072241785), with 110 tests plus 13 repeated integration checks and generated desktop checks. It is a test preview; the public release below remains 0.9.0. Follow [the 0.10.0 Mac checklist](docs/test-0.10.0.md); exact results and limits are in [the test log](docs/smoke-test.md) and [bounded review](docs/audit-0.10.0.md).
+The current review branch adds an **internal YouTube Music session**. Select YT MUSIC and use OPEN or LIBRARY to sign in and choose music inside TONFELD. Close the music window to hide it while listening; compact transport, seek, volume and metadata use that session. The account session is separate from Chrome and is retained in the app profile. Selecting another source pauses internal YouTube playback. Nothing loads from YouTube at app startup in LOCAL mode.
+
+No external browser or companion is needed in internal mode. The tray/menu-bar **YouTube Music connection** submenu retains Browser companion as a compatibility option. Internal REC uses the page's ordinary media capture API when available; STOP opens the existing WAV Save As dialog. It does not record the microphone or all system audio.
+
+**Real Google sign-in and account playback still require Mac acceptance.** Generated audio tests cannot establish service compatibility. Follow [the 0.11.0 checklist](docs/test-0.11.0.md). The owner has accepted 0.10.0 and deferred public release until several more updates; the public download below remains 0.9.0. The release-specific companion instructions below describe that public release and the optional compatibility backend.
+
+## Accepted 0.10.0 preview
+
+The owner accepted the [0.10.0 Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48072241785/artifacts/16173785424), which adds an optional local **VINYL** deck, saved **Playlists**, an editable **Queue** and centered radio artwork. [Clean CI passed on three platforms](https://github.com/markoblogo/TONFELD/actions/runs/48072241785), with 110 tests plus 13 repeated integration checks and generated desktop checks. These features remain in 0.11.0. Exact results and limits are in [the test log](docs/smoke-test.md) and [bounded review](docs/audit-0.10.0.md).
 
 Create/rename a playlist under LIBRARY / Playlists. In Tracks, choose a destination and add checked tracks or current search results. Play playlist copies it to Queue; queue edits affect the current traversal without restarting the current track. Unavailable files stay listed. Saved lists and queue survive restart, paused. Repeated additions of the same track are deduplicated.
 

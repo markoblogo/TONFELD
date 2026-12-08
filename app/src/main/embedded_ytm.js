@@ -33,11 +33,12 @@ class EmbeddedYtm extends EventEmitter {
         window.webContents.on('did-navigate', (_event, url) => {
             const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
             window.setTitle('TONFELD / ' + host);
+            if (this.capture && this.isMusic(url)) { this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music reloaded; recording stopped.'); }
             if (!this.isMusic(url)) { this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'Sign in to YouTube Music in OPEN.'); this.emit('status', 'WAITING / sign in with OPEN'); window.show(); }
         });
         window.webContents.on('page-title-updated', (e) => e.preventDefault());
         window.webContents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
-            if (isMainFrame && code !== -3) { this.failed = true; this.emit('notice', 'YouTube Music could not load. Check the connection and press OPEN.'); }
+            if (isMainFrame && code !== -3) { this.failed = true; this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music could not load. Check the connection and press OPEN.'); }
         });
         window.webContents.on('render-process-gone', () => { this.failed = true; this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music stopped. Press OPEN to reload.'); });
         window.webContents.on('did-finish-load', () => { this.failed = false; });

@@ -1,15 +1,17 @@
 // Sandboxed isolated world. No API is exposed to the remote page.
 const { ipcRenderer } = require('electron');
-let capture = null, lastTrack = '';
+let capture = null, pendingCapture = '', captureGeneration = 0, lastTrack = '';
 const media = () => document.querySelector('video') || document.querySelector('audio');
 const send = (value) => ipcRenderer.send('ytm-internal-report', value);
 function stopCapture() {
+    captureGeneration++; pendingCapture = '';
     if (!capture) return;
     const old = capture; capture = null; old.node.onaudioprocess = null; old.node.disconnect(); old.source.disconnect(); old.gain.disconnect();
     old.stream.getTracks().forEach((t) => t.stop()); old.context.close().catch(() => {});
 }
 async function record(session) {
     stopCapture();
+    const generation = captureGeneration; pendingCapture = session;
     const audio = media();
     let context, stream;
     try {
@@ -17,6 +19,8 @@ async function record(session) {
         stream = audio.captureStream();
         if (!stream.getAudioTracks().length) throw new Error('This track does not expose a recordable audio stream.');
         context = new AudioContext({ sampleRate: 48000 }); await context.resume();
+        if (generation !== captureGeneration) { stream.getTracks().forEach((t) => t.stop()); context.close().catch(() => {}); return; }
+        pendingCapture = '';
         if (context.sampleRate !== 48000) throw new Error('YouTube capture needs a 48 kHz audio context.');
         const source = context.createMediaStreamSource(stream), node = context.createScriptProcessor(4096, 2, 2), gain = context.createGain();
         gain.gain.value = 0; source.connect(node); node.connect(gain); gain.connect(context.destination);
@@ -32,12 +36,12 @@ async function record(session) {
         send({ type: 'capture', action: 'ready', session });
     } catch (error) {
         stream?.getTracks().forEach((t) => t.stop()); context?.close().catch(() => {});
-        send({ type: 'capture', action: 'error', session, message: error.message });
+        if (generation === captureGeneration) { pendingCapture = ''; send({ type: 'capture', action: 'error', session, message: error.message }); }
     }
 }
 ipcRenderer.on('ytm-internal-capture', (_event, state) => {
-    if (!capture || state.session !== capture.session) return;
-    if (!state.active) stopCapture(); else { capture.active = true; capture.paused = !!state.paused; }
+    if (state.session !== (capture?.session || pendingCapture)) return;
+    if (!state.active) stopCapture(); else if (capture) { capture.active = true; capture.paused = !!state.paused; }
 });
 ipcRenderer.on('ytm-internal-command', async (_event, command) => {
     const audio = media(), bar = document.querySelector('ytmusic-player-bar');
