@@ -8,7 +8,7 @@ A compact retro music player for local collections, online radio and YouTube Mus
 
 Download **[TONFELD 0.12.0](https://github.com/markoblogo/TONFELD/releases/tag/v0.12.0)**: Apple Silicon Mac DMG/ZIP, Windows x64 installer/ZIP, Linux x64 AppImage/DEB and the optional Chromium companion. SHA256SUMS covers the distributable packages.
 
-This release combines vinyl/playlists, internal YouTube Music and managed installer updates. Candidate and publication CI passed on all three platforms: 143 tests plus 13 repeated integration checks, generated desktop flows and Mac package checks. The owner accepted the preceding 0.11.3 updater preview on Mac. All published packages and a production 0.11.3-to-0.12.0 Mac download were verified; actual user-driven installer replacement remains a separate check. See [release verification](docs/releases/v0.12.0-verification.md).
+This release combines vinyl/playlists, internal YouTube Music and managed installer updates. Candidate and publication CI passed on all three platforms: 143 tests plus 13 repeated integration checks, generated desktop flows and Mac package checks. The owner accepted the preceding 0.11.3 updater preview on Mac. All published packages and a production 0.11.3-to-0.12.0 Mac download were verified; the owner subsequently confirmed that the real 0.11.3-to-0.12.0 update and retained-data check worked on Mac. See [release verification](docs/releases/v0.12.0-verification.md).
 
 Mac packages are ad-hoc signed, not Apple-notarized. Windows builds are unsigned. Existing 0.11.3 users can choose Help / Check for updates; older apps need a manual installation. The companion is optional for internal YouTube Music.
 

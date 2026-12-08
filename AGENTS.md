@@ -1,6 +1,6 @@
 # TONFELD agent guide
 
-Current public release: **v0.12.0**, published and verified on 8 December 2026. The owner accepted the 0.11.3 updater preview. Candidate/main/release and production Mac download checks passed; see docs/releases/v0.12.0-verification.md. The agreed updates/audit/documentation/release block is closed. A user-driven older-to-newer installer cycle remains a native follow-up; do not begin further features without the next agreed block.
+Current public release: **v0.12.0**, published and verified on 8 December 2026. The owner accepted the 0.11.3 updater preview. Candidate/main/release and production Mac download checks passed; see docs/releases/v0.12.0-verification.md. The agreed updates/audit/documentation/release block is closed. The owner also confirmed the real 0.11.3-to-0.12.0 update, installation/reopen and retained-data check; do not begin further features without the next agreed block.
 
 TONFELD is an Electron desktop mini-player for local collections, online radio and YouTube Music. The owner accepted 0.11.2 internal music controls/waveform and authorised updates, then a bounded comprehensive audit/optimisation, refreshed documentation and a public release. See `docs/workplan-0.12.md`. The selected updater downloads/verifies a package and opens the normal system installer; Apple-signed automatic replacement is deferred. Preserve native acceptance separately from generated tests. The Manifest V3 companion remains optional compatibility support. Do not start TV or transcription features in this block.
 

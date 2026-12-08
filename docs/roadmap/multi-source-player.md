@@ -19,7 +19,7 @@ Historical tests and incidents remain in [smoke-test.md](../smoke-test.md), the 
 
 ## Current release boundary
 
-[0.12.0 is published and verified](../releases/v0.12.0-verification.md). This agreed release block is closed; the next feature block requires a separate discussion. The user-driven in-app update/installer cycle remains a final native follow-up.
+[0.12.0 is published and verified](../releases/v0.12.0-verification.md). This agreed release block is closed; the next feature block requires a separate discussion. The owner also confirmed the real in-app 0.11.3-to-0.12.0 update/installer/reopen and retained-data check on Mac.
 
 Managed updates show versions/notes, optionally check once daily, explicitly download/verify and open the normal system installer. The first update-capable version needs one manual installation. Existing ad-hoc Mac builds do not support standard fully automatic signed replacement; Apple Developer signing/notarization is later setup.
 

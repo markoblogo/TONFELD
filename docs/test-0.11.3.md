@@ -18,3 +18,5 @@ Do not delete the profile to test installation. Report the exact visible error/s
 Generated tests cover synthetic download/integrity/installer handoff and isolated profiles, not an actual installed-account update. Live-download diagnostics fetch a public package but never execute it. The actual older-to-newer install is a separate native check.
 
 Owner checkpoint, 8 December 2026: the owner downloaded/installed this exact preview and reported that everything works. Items concerning a real newer public release follow after 0.12.0 publication.
+
+Native final checkpoint, 8 December 2026: after the published 0.12.0 update instructions (Help / Check for updates, download, normal Mac replacement, reopen and retained settings/playlists/internal-account check), the owner reported that everything worked. This closes the user-driven 0.11.3-to-0.12.0 update acceptance on the owner's Mac. It does not imply interactive Windows/Linux acceptance or independent observation of every negative test. The agreed updates/audit/documentation/release block is complete.

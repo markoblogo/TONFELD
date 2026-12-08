@@ -2,7 +2,7 @@
 
 ## Current status
 
-The requested block is released as [v0.12.0](releases/v0.12.0-verification.md). Candidate/main/release checks, all uploaded packages and the production Mac update download passed. The owner accepted the exact 0.11.3 preview. Actual user-driven 0.11.3-to-0.12 installer replacement remains a follow-up; no further features are started. Earlier paragraphs below retain the implementation checkpoints.
+The requested block is released as [v0.12.0](releases/v0.12.0-verification.md). Candidate/main/release checks, all uploaded packages and the production Mac update download passed. The owner accepted the exact 0.11.3 preview. The owner subsequently confirmed that the real 0.11.3-to-0.12.0 update/installer/reopen and retained-data check worked; no further features are started. Earlier paragraphs below retain the implementation checkpoints.
 
 The owner accepted 0.11.2 native internal music controls/waveform, then authorised the next sequence: convenient updates, followed by a comprehensive bounded project audit/optimisation, refreshed documentation and a public release. This supersedes older release-deferred/stop wording for those agreed tasks. It does not authorise TV/video services or the future transcription/calls workspace.
 
