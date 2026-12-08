@@ -57,6 +57,8 @@ The owner reports that 0.10.0 works. Retain the accepted vinyl, playlists and ar
 
 The 0.11.0 preview implementation and [CI 48080077132](https://github.com/markoblogo/TONFELD/actions/runs/48080077132) are complete. Stop at [Mac/account acceptance](../test-0.11.0.md) before further feature work. Generated fixtures have verified the embedded engine and existing paths; actual Google sign-in, library playback and persistent login remain unverified. Do not start the updater or TV block automatically.
 
+Native follow-up: the owner reached Google two-step security-code confirmation but Next stalled across offered methods. This was not a passkey diagnosis. The 0.11.1 patch fixes missing exact authentication hosts and adds redacted connection diagnostics; [CI 48087588177](https://github.com/markoblogo/TONFELD/actions/runs/48087588177) passed, including a synthetic form/redirect regression. Stop at the [0.11.1 native re-test](../test-0.11.1.md); actual login remains unaccepted. Public release and subsequent feature blocks remain deferred.
+
 ## Proposed release sequence
 
 Feature priorities above are owner decisions. The grouping/version labels below are a proposed implementation sequence, not promised dates or a commitment that an unverified service will be supported.

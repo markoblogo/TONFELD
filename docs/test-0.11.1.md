@@ -1,8 +1,10 @@
 # YouTube Music sign-in fix preview: 0.11.1
 
+[Download the Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48087588177/artifacts/16180343230). Final code `4cec210f9c0f98da0ba08635426a9db1594c1755`; [CI passed on macOS, Windows and Ubuntu](https://github.com/markoblogo/TONFELD/actions/runs/48087588177). The archive contains the DMG/app ZIP and optional matching companion. Exact test limits and archive digests are recorded in [smoke-test.md](smoke-test.md).
+
 The owner reached Google's password step and then reported that several two-step confirmation routes stopped advancing. The screenshot confirms a normal Google device security-code form, not a passkey challenge. The previous passkey explanation does not diagnose this failure.
 
-Code inspection found a concrete navigation defect: `accounts.youtube.com` was absent from the allowed first-party authentication hosts. A Google-to-YouTube session handoff to that host was silently cancelled by TONFELD. This patch permits that exact HTTPS host and the explicit French account host `accounts.google.fr`, also documented in Google’s regional sign-in hostname guidance and makes further blocked destinations visible. It is a relevant fix, not proof that the owner's particular request reached that redirect. [Google's hostname guidance](https://support.google.com/chrome/a/answer/6334001?hl=en) includes `accounts.youtube.com`.
+Code inspection found a concrete navigation defect: `accounts.youtube.com` was absent from the allowed first-party authentication hosts. A Google-to-YouTube session handoff to that host was silently cancelled by TONFELD. This patch permits that exact HTTPS host and the explicit French account host `accounts.google.fr`; further blocked destinations become visible. It is a relevant fix, not proof that the owner's particular request reached that redirect. [Google's hostname guidance](https://support.google.com/chrome/a/answer/6334001?hl=en) includes `accounts.youtube.com` and regional account hosts.
 
 ## Mac check
 

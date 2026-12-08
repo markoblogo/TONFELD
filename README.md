@@ -6,6 +6,8 @@ A compact retro music player for local collections, online radio and YouTube Mus
 
 ## 0.11.1 internal YouTube Music sign-in fix preview
 
+Download the [0.11.1 Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48087588177/artifacts/16180343230). [CI 48087588177](https://github.com/markoblogo/TONFELD/actions/runs/48087588177) passed on all three platforms: 120 tests plus 13 repeated integration checks, high-severity audit gate, packaging and generated Electron checks including a form-POST/authentication-host redirect regression. Actual Google login is still awaiting owner verification.
+
 The 0.11.1 patch permits the missing `accounts.youtube.com` authentication handoff and reports any further blocked destination. The tray/menu-bar **YouTube Music connection → Copy connection diagnostics** copies bounded host/status metadata without credentials, URL paths/queries or request contents. The owner's follow-up screenshot shows a standard Google security-code confirmation freezing at Next; the earlier passkey hypothesis did not diagnose that screen. Follow [the 0.11.1 Mac check](docs/test-0.11.1.md); real login remains pending.
 
 The preceding 0.11.0 engine checks passed in [CI 48080077132](https://github.com/markoblogo/TONFELD/actions/runs/48080077132) on macOS, Windows and Ubuntu: 118 tests plus 13 repeated integration checks, high-severity audit gate and packaging. Those generated checks cover internal playback/capture and existing local/library/vinyl/radio/recording paths, but did not exercise the missing authentication handoff fixed here. Package checks remain separate from Google account acceptance.

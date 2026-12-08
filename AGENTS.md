@@ -1,6 +1,6 @@
 # TONFELD agent guide
 
-TONFELD is an Electron desktop mini-player for local collections, online radio and YouTube Music. The 0.11.0 review branch adds an isolated internal YouTube Music session; the Manifest V3 Chromium extension remains an explicit compatibility backend. Real Google account acceptance is separate from generated desktop tests. Public release is deferred by the owner.
+TONFELD is an Electron desktop mini-player for local collections, online radio and YouTube Music. The 0.11.x review branch adds an isolated internal YouTube Music session; the Manifest V3 Chromium extension remains an explicit compatibility backend. Real Google account acceptance is separate from generated desktop tests. Public release is deferred by the owner.
 
 ## Start here
 
