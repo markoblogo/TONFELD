@@ -51,6 +51,7 @@ class UpdatesWindow {
             if (this.isRecording()) throw Error('Finish recording before installing.');
             // Recheck after the dialog as well; only this fixed, verified local package can be opened.
             const verified = await this.updater.verifiedFile();
+            if (this.isRecording()) throw Error('Finish recording before installing.');
             const error = await this.electron.shell.openPath(verified); if (error) throw Error('The system could not open the installer. Retry or use the releases page.');
             this.electron.app.quit(); return this.snapshot();
         } catch (error) { return { error: error.message }; }

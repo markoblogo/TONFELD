@@ -44,3 +44,9 @@ test('installer confirmation blocks concurrent check/download/install and rechec
     f.state.recording = true; answer({ response: 0 }); assert.ok((await pending).error);
     assert.deepEqual(f.calls, ['verify']); assert.equal(f.ui.installing, false);
 });
+test('recording started during the final asynchronous file hash blocks installer handoff', async () => {
+    const f = fixture(); f.state.response = 0; let hashes = 0;
+    const verify = f.updater.verifiedFile;
+    f.updater.verifiedFile = async () => { const file = await verify(); if (++hashes === 2) f.state.recording = true; return file; };
+    assert.ok((await f.ui.action(f.event, 'install')).error); assert.deepEqual(f.calls, ['verify', 'verify']);
+});
