@@ -1,5 +1,12 @@
 # TONFELD changelog
 
+## 0.11.3 managed updates preview
+
+- Add a separate Updates window with stable-version checks, release notes, optional once-daily startup discovery, progress and cancellation. Discovery uses only official TONFELD releases; downloading is explicit.
+- Stream the matching platform installer into a bounded private cache, checking declared size and SHA-256 against release checksums and the GitHub asset digest when available. Reserve disk space, remove failed partial downloads and reverify before system handoff.
+- Open the normal system installer only after explicit confirmation and outside recording; quit only when handoff succeeds. Preserve app/profile identity and collections. macOS still requires the normal installer replacement step with the current ad-hoc builds; fully automatic Apple-signed updates are deferred by owner choice.
+- This preview prepares the agreed audit/documentation/release sequence; it is not the final public 0.12.0 release.
+
 ## 0.11.2 internal music controls and real waveform preview
 
 - Support the modern accessible YouTube Music transport group, including Russian Next/Prev labels, while retaining the legacy player bar. Scope control lookup to the transport group and respect disabled buttons.

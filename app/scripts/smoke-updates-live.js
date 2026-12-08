@@ -1,0 +1,17 @@
+// Public stable release download diagnostic. Never opens/runs the installer or touches the owner's profile.
+const { AppUpdates } = require('../src/main/app_updates');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+(async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'tonfeld-live-update-'));
+    try {
+        const updater = new AppUpdates({ current: '0.8.0', directory, platform: 'darwin', arch: 'arm64' });
+        const found = await updater.check(); if (found.phase !== 'available') throw Error(found.message);
+        const done = await updater.download(); if (done.phase !== 'ready') throw Error(done.message);
+        await updater.verifiedFile();
+        const report = { checkedAt: new Date().toISOString(), fromVersion: '0.8.0', discoveredVersion: found.latest, package: found.name, bytes: found.size, checksumVerified: true, installerExecuted: false, ownerProfileAccessed: false };
+        await fs.writeFile(path.join(__dirname, '../update-live-check.json'), JSON.stringify(report, null, 2));
+        console.log('UPDATES_LIVE_CHECK PASS: ' + JSON.stringify(report));
+    } finally { await fs.rm(directory, { recursive: true, force: true }); }
+})().catch((error) => { console.error('UPDATES_LIVE_CHECK UNAVAILABLE: ' + error.message); process.exitCode = 1; });
