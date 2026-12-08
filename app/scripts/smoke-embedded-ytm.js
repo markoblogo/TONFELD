@@ -14,8 +14,16 @@ const audio = taggedWav({ title: 'Internal fixture', seconds: 40 });
 const html = `<!doctype html><meta charset="utf-8"><title>Generated internal-player fixture</title><ytmusic-player-bar><span class="title">First fixture</span><span class="byline">Generated audio</span><button class="next-button">Next</button><button class="previous-button">Prev</button></ytmusic-player-bar><audio src="/one.wav" crossorigin="anonymous"></audio><script>const a=document.querySelector('audio');document.querySelector('.next-button').onclick=()=>{document.querySelector('.title').textContent='Second fixture';a.src='/two.wav';a.play();};document.querySelector('.previous-button').onclick=()=>{document.querySelector('.title').textContent='First fixture';a.src='/one.wav';a.play();};</script>`;
 const server = http.createServer((req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Content-Type', req.url.endsWith('.wav') ? 'audio/wav' : 'text/html');
-    res.end(req.url.endsWith('.wav') ? audio : html);
+    if (!req.url.endsWith('.wav')) { res.setHeader('Content-Type', 'text/html'); res.end(html); return; }
+    res.setHeader('Content-Type', 'audio/wav'); res.setHeader('Accept-Ranges', 'bytes');
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+    if (range) {
+        const start = Number(range[1]), end = range[2] ? Math.min(Number(range[2]), audio.length - 1) : audio.length - 1;
+        if (start >= audio.length || end < start) { res.writeHead(416, { 'Content-Range': 'bytes */' + audio.length }); res.end(); return; }
+        res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${audio.length}`, 'Content-Length': end - start + 1 });
+        res.end(audio.subarray(start, end + 1)); return;
+    }
+    res.setHeader('Content-Length', audio.length); res.end(audio);
 });
 let player, recorder, state, track, failure, finished = false;
 const deadline = setTimeout(() => finish(Error('Embedded player smoke timed out')), 45000);
@@ -27,7 +35,7 @@ function finish(error) {
 }
 async function waitFor(predicate, label) {
     const start = Date.now(); while (Date.now() - start < 8000) { if (failure) throw failure; if (await predicate()) return; await new Promise((resolve) => setTimeout(resolve, 40)); }
-    throw Error('Timed out: ' + label);
+    throw Error('Timed out: ' + label + '; state=' + JSON.stringify(state));
 }
 app.whenReady().then(async () => {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

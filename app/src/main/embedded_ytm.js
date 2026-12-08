@@ -11,6 +11,7 @@ class EmbeddedYtm extends EventEmitter {
     constructor({ electron, entry = ENTRY, allowNavigation = allowed, isMusic = music } = {}) {
         super(); this.electron = electron; this.entry = entry; this.allowNavigation = allowNavigation; this.isMusic = isMusic;
         this.window = null; this.active = false; this.closed = false; this.track = null; this.state = null; this.capture = ''; this.captureSequence = -1;
+        this.failed = false;
     }
     ensure() {
         if (this.window && !this.window.isDestroyed()) return this.window;
@@ -36,16 +37,17 @@ class EmbeddedYtm extends EventEmitter {
         });
         window.webContents.on('page-title-updated', (e) => e.preventDefault());
         window.webContents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
-            if (isMainFrame && code !== -3) this.emit('notice', 'YouTube Music could not load. Check the connection and press OPEN.');
+            if (isMainFrame && code !== -3) { this.failed = true; this.emit('notice', 'YouTube Music could not load. Check the connection and press OPEN.'); }
         });
-        window.webContents.on('render-process-gone', () => { this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music stopped. Press OPEN to reload.'); });
+        window.webContents.on('render-process-gone', () => { this.failed = true; this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music stopped. Press OPEN to reload.'); });
+        window.webContents.on('did-finish-load', () => { this.failed = false; });
         window.on('close', (event) => { if (!this.closed) { event.preventDefault(); window.hide(); } });
         window.webContents.once('did-finish-load', () => { if (this.active && !this.track) window.show(); });
         window.webContents.loadURL(this.entry).catch(() => this.emit('notice', 'Could not load YouTube Music. Press OPEN to retry.'));
         return window;
     }
     activate() { this.active = true; this.ensure(); if (this.track) { this.emit('track', this.track); if (this.state) this.emit('state', this.state); } }
-    open() { const window = this.ensure(); if (!window.webContents.isLoading() && !this.allowNavigation(window.webContents.getURL())) window.webContents.loadURL(this.entry).catch(() => {}); window.show(); window.focus(); }
+    open() { const window = this.ensure(); if (!window.webContents.isLoading() && (this.failed || !this.allowNavigation(window.webContents.getURL()))) window.webContents.loadURL(this.entry).catch(() => {}); window.show(); window.focus(); }
     deactivate() { this.active = false; this.command({ cmd: 'pause' }); this.stopCapture(); this.window?.hide(); }
     command(command) {
         if (!this.window || this.window.isDestroyed() || !this.isMusic(this.window.webContents.getURL())) return false;

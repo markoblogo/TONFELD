@@ -60,3 +60,9 @@ test('source deactivation pauses audio and rejects stale recording chunks', () =
     assert.equal(f.player.report(f.event(), { ...value, sequence: 2 }), false);
     assert.ok(f.sent.some((m) => m.name === 'ytm-internal-command' && m.value.cmd === 'pause'));
 });
+test('OPEN retries after a renderer crash without replacing the persistent session', () => {
+    const f = fixture(); f.player.activate();
+    f.player.window.webContents.emit('render-process-gone');
+    assert.equal(f.player.failed, true); f.player.open(); assert.equal(f.loads.length, 2);
+    assert.equal(f.partitions.length, 1);
+});

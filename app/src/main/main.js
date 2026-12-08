@@ -1412,7 +1412,7 @@ function setupLocalPlayback() {
     embeddedYtm.on('state', (state) => { if (internalYtm() && activeSource === 'ytm') { ytmSnapshot.state = state; publishState(state); } });
     embeddedYtm.on('lost', (message) => { if (internalYtm()) {
         if (recordingSession?.source === 'ytm' && (recordingSession.request || radioRecorder?.recording)) { recordingSession.cancel(message); saveRadioRecording().catch(() => {}); }
-        ytmSnapshot.track = null; ytmSnapshot.state = null; if (activeSource === 'ytm') { publishState({ playing: false, positionSec: 0, durationSec: 0 }); mainWindow?.webContents.send('source-notice', message); }
+        ytmSnapshot.track = null; ytmSnapshot.state = null; if (activeSource === 'ytm') { publishPlayerEvent('track', null, { dedupeMs: 0 }); publishState({ playing: false, positionSec: 0, durationSec: 0 }); mainWindow?.webContents.send('source-notice', message); }
     } });
     embeddedYtm.on('capture', (value) => {
         if (!internalYtm() || activeSource !== 'ytm' || value.session !== recordingSession?.session) return;
