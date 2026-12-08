@@ -4,9 +4,11 @@
 
 A compact retro music player for local collections, online radio and YouTube Music. Formerly **YTMamp**. Starts in LOCAL mode and keeps your music in its original folders.
 
-## 0.11.0 internal YouTube Music preview
+## 0.11.1 internal YouTube Music sign-in fix preview
 
-Download the [0.11.0 Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48080077132/artifacts/16177152301). [CI 48080077132](https://github.com/markoblogo/TONFELD/actions/runs/48080077132) passed on macOS, Windows and Ubuntu: 118 tests plus 13 repeated integration checks, high-severity audit gate and packaging. Generated Electron checks include internal playback/capture and the existing local/library/vinyl/radio/recording paths. Package checks are separate from Google account acceptance.
+The 0.11.1 patch permits the missing `accounts.youtube.com` authentication handoff and reports any further blocked destination. The tray/menu-bar **YouTube Music connection → Copy connection diagnostics** copies bounded host/status metadata without credentials, URL paths/queries or request contents. The owner's follow-up screenshot shows a standard Google security-code confirmation freezing at Next; the earlier passkey hypothesis did not diagnose that screen. Follow [the 0.11.1 Mac check](docs/test-0.11.1.md); real login remains pending.
+
+The preceding 0.11.0 engine checks passed in [CI 48080077132](https://github.com/markoblogo/TONFELD/actions/runs/48080077132) on macOS, Windows and Ubuntu: 118 tests plus 13 repeated integration checks, high-severity audit gate and packaging. Those generated checks cover internal playback/capture and existing local/library/vinyl/radio/recording paths, but did not exercise the missing authentication handoff fixed here. Package checks remain separate from Google account acceptance.
 
 The current review branch adds an **internal YouTube Music session**. Select YT MUSIC and use OPEN or LIBRARY to sign in and choose music inside TONFELD. Close the music window to hide it while listening; compact transport, seek, volume and metadata use that session. The account session is separate from Chrome and is retained in the app profile. Selecting another source pauses internal YouTube playback. Nothing loads from YouTube at app startup in LOCAL mode.
 
@@ -14,7 +16,7 @@ No external browser or companion is needed in internal mode. The tray/menu-bar *
 
 **Real Google sign-in and account playback still require Mac acceptance.** Generated audio tests cannot establish service compatibility. Follow [the 0.11.0 checklist](docs/test-0.11.0.md). The owner has accepted 0.10.0 and deferred public release until several more updates; the public download below remains 0.9.0. The release-specific companion instructions below describe that public release and the optional compatibility backend.
 
-Current native finding: phone/key-access confirmation during Google login stalled or failed after password entry. This login path has not passed. If offered, use Google's **Try another way** with an existing alternative factor; passkey support is not established by this preview. See the checklist for the observed result and limits.
+Current native finding: Google two-step security-code confirmation stalls after password entry. The 0.11.1 handoff fix requires a fresh native verification; generated tests and the prior 0.11.0 package do not establish a successful account login.
 
 ## Accepted 0.10.0 preview
 

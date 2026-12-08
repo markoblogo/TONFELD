@@ -1113,7 +1113,8 @@ function updateTrayMenu() {
         { label: 'YouTube Music connection', submenu: [
             { label: 'Internal player', type: 'radio', checked: internalYtm(), click: () => setYtmMode('embedded') },
             { label: 'Browser companion (compatibility)', type: 'radio', checked: !internalYtm(), click: () => setYtmMode('companion') },
-            { label: 'Open YouTube Music', click: () => openYtmIfNeeded(true) }
+            { label: 'Open YouTube Music', click: () => openYtmIfNeeded(true) },
+            { label: 'Copy connection diagnostics', click: () => clipboard.writeText(JSON.stringify({ appVersion: app.getVersion(), electron: process.versions.electron, backend: settings.ytmMode, connection: embeddedYtm?.diagnostics() }, null, 2)) }
         ] },
         {
             label: 'Copy bridge token',

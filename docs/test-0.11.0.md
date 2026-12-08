@@ -6,6 +6,8 @@ The owner accepted the vinyl/playlist/artwork 0.10.0 preview, deferred public re
 
 ## First Mac check
 
+**Later clarification:** the screenshot shows Google's ordinary device security-code confirmation, and the owner reports stalling with several offered confirmation methods. The initial passkey hypothesis below is historical and does not diagnose this screen. The missing `accounts.youtube.com` navigation handoff is corrected in [0.11.1](test-0.11.1.md); real login remains pending.
+
 **Observed login issue, 8 December:** the owner entered the password, then a phone/key-access confirmation stalled or returned a generic error. The precise challenge type is not yet confirmed. Account sign-in has not passed acceptance. Cancel the stalled challenge and use Google's **Try another way** if offered, then choose an already configured Google prompt, SMS or authenticator method. Do not remove account security methods or repeatedly generate passkeys to test the player. Availability depends on the account; if Google offers only a passkey, report that constraint. A successful alternative login would validate that route only, not passkey support.
 
 1. Quit the old TONFELD and install the new preview over it, preserving the original profile. LOCAL still starts paused. Confirm music folders, saved local playlists, vinyl, radio favourites and cities remain.

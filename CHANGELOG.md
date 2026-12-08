@@ -1,5 +1,11 @@
 # TONFELD changelog
 
+## 0.11.1 sign-in navigation fix preview
+
+- Permit the exact `accounts.youtube.com` host needed for the Google-to-YouTube session handoff. Other navigation restrictions, renderer isolation and device-permission defaults remain enabled.
+- Report blocked destinations instead of silently cancelling them. Add opt-in copying of at most 20 in-memory connection events with hosts/status codes only, without URL paths/queries, request data, cookies or account values.
+- Add a synthetic Electron form-POST/302 handoff regression. Actual Google sign-in still requires owner verification; the reported screen is ordinary two-step security-code confirmation, not evidence of a passkey failure.
+
 ## 0.11.0 internal YouTube Music preview
 
 - Add a lazy, isolated persistent YouTube Music window, hidden during everyday listening and visible for sign-in/library selection.

@@ -18,6 +18,7 @@ function fixture() {
         destroy() { this.destroyed = true; }
     }
     const session = new EventEmitter(); session.setPermissionRequestHandler = (f) => { session.permission = f; }; session.setPermissionCheckHandler = (f) => { session.check = f; };
+    session.webRequest = { onErrorOccurred: (_filter, handler) => { session.networkError = handler; }, onCompleted: (_filter, handler) => { session.completed = handler; } };
     const player = new EmbeddedYtm({ electron: { BrowserWindow: Window, session: { fromPartition: (name, options) => { partitions.push({ name, options }); return session; } } } });
     const event = () => ({ sender: player.window.webContents, senderFrame: player.window.webContents.mainFrame });
     return { player, sent, loads, partitions, session, event };
@@ -34,12 +35,32 @@ test('embedded browser is lazy, persistent and sandboxed; close hides and explic
     f.player.close(); assert.equal(w.destroyed, true);
 });
 test('navigation allows music/account flow, rejects arbitrary origins, unsafe protocols and normal video pages', () => {
-    for (const url of ['https://music.youtube.com/library', 'https://accounts.google.com/ServiceLogin', 'https://www.youtube.com/signin?action_handle_signin=true']) assert.equal(allowed(url), true, url);
-    for (const url of ['file:///private/key', 'javascript:alert(1)', 'http://music.youtube.com/', 'https://music.youtube.com.evil.test/', 'https://music.youtube.com@evil.test/', 'https://x@music.youtube.com/', 'https://music.youtube.com:8443/', 'https://www.youtube.com/watch?v=other']) assert.equal(allowed(url), false, url);
+    for (const url of ['https://music.youtube.com/library', 'https://accounts.google.com/ServiceLogin', 'https://accounts.youtube.com/accounts/SetSID', 'https://www.youtube.com/signin?action_handle_signin=true']) assert.equal(allowed(url), true, url);
+    for (const url of ['file:///private/key', 'javascript:alert(1)', 'http://music.youtube.com/', 'https://music.youtube.com.evil.test/', 'https://accounts.youtube.com.evil.test/accounts/SetSID', 'https://music.youtube.com@evil.test/', 'https://x@music.youtube.com/', 'https://music.youtube.com:8443/', 'https://www.youtube.com/watch?v=other']) assert.equal(allowed(url), false, url);
     assert.equal(music('https://accounts.google.com/'), false);
     const f = fixture(); f.player.activate(); let prevented = false;
     f.player.window.webContents.emit('will-navigate', { preventDefault() { prevented = true; } }, 'file:///private/data'); assert.equal(prevented, true);
     assert.deepEqual(f.player.window.popup({ url: 'https://evil.test/' }), { action: 'deny' }); assert.equal(f.loads.length, 1);
+});
+test('Google-to-YouTube session handoff survives modern redirect events and blocked destinations are visible', () => {
+    const f = fixture(); f.player.activate(); const notices = []; f.player.on('notice', (value) => notices.push(value));
+    const redirect = (url) => { let blocked = false; f.player.window.webContents.emit('will-redirect', { url, isMainFrame: true, preventDefault() { blocked = true; } }); return blocked; };
+    assert.equal(redirect('https://accounts.youtube.com/accounts/SetSID?sidt=synthetic-secret'), false);
+    assert.equal(redirect('https://www.youtube.com/signin?action_handle_signin=true'), false);
+    assert.equal(redirect('https://music.youtube.com/'), false);
+    assert.equal(redirect('https://accounts.youtube.com.evil.test/accounts/SetSID?sidt=synthetic-secret'), true);
+    assert.ok(notices[0].includes('Navigation blocked'));
+    assert.equal(f.player.report({ ...f.event(), senderFrame: { url: 'https://accounts.youtube.com/' } }, { type: 'track', title: 'Untrusted', artist: 'Account' }), false);
+});
+test('connection diagnostics are bounded host/status metadata without URL secrets or request data', () => {
+    const f = fixture(); f.player.activate();
+    const url = 'https://accounts.google.com/private-account-path?code=synthetic-secret#private-fragment';
+    f.session.completed({ url, statusCode: 403, requestHeaders: { authorization: 'private-header' } });
+    assert.deepEqual(f.player.diagnostics().events, [{ event: 'http-error', host: 'accounts.google.com', code: 403 }]);
+    for (let i = 0; i < 30; i++) f.session.networkError({ url, resourceType: 'xhr', error: 'private-error', uploadData: 'private-body' });
+    const report = f.player.diagnostics(); assert.equal(report.events.length, 20);
+    assert.equal(/synthetic-secret|private-account-path|private-fragment|private-header|private-error|private-body/.test(JSON.stringify(report)), false);
+    report.events[0].host = 'mutated'; assert.equal(f.player.diagnostics().events[0].host, 'accounts.google.com');
 });
 test('only the internal music main frame can report bounded state and metadata', () => {
     const f = fixture(); f.player.activate(); const tracks = []; f.player.on('track', (t) => tracks.push(t));

@@ -2,16 +2,28 @@ const { EventEmitter } = require('node:events');
 const path = require('node:path');
 const ENTRY = 'https://music.youtube.com/';
 function allowed(url) {
-    try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password && !u.port && (u.hostname === 'www.youtube.com' ? u.pathname === '/signin' || u.pathname.startsWith('/signin/') : ['music.youtube.com', 'accounts.google.com', 'consent.youtube.com', 'consent.google.com', 'myaccount.google.com'].includes(u.hostname)); }
+    try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password && !u.port && (u.hostname === 'www.youtube.com' ? u.pathname === '/signin' || u.pathname.startsWith('/signin/') : ['music.youtube.com', 'accounts.google.com', 'accounts.youtube.com', 'consent.youtube.com', 'consent.google.com', 'myaccount.google.com'].includes(u.hostname)); }
     catch { return false; }
 }
 function music(url) { try { return new URL(url).origin === 'https://music.youtube.com'; } catch { return false; } }
+function safeHost(url) { try { const u = new URL(url); return ['https:', 'http:'].includes(u.protocol) ? u.hostname.slice(0, 120) : 'non-web destination'; } catch { return 'unknown destination'; } }
 
 class EmbeddedYtm extends EventEmitter {
     constructor({ electron, entry = ENTRY, allowNavigation = allowed, isMusic = music } = {}) {
         super(); this.electron = electron; this.entry = entry; this.allowNavigation = allowNavigation; this.isMusic = isMusic;
         this.window = null; this.active = false; this.closed = false; this.track = null; this.state = null; this.capture = ''; this.captureSequence = -1;
         this.failed = false;
+        this.connectionEvents = [];
+    }
+    note(event, url, code) {
+        const value = { event, host: safeHost(url) };
+        if (Number.isInteger(code)) value.code = code;
+        this.connectionEvents.push(value); this.connectionEvents = this.connectionEvents.slice(-20);
+    }
+    diagnostics() { return { v: 1, active: this.active, failed: this.failed, musicPage: !!this.window && !this.window.isDestroyed() && this.isMusic(this.window.webContents.getURL()), events: this.connectionEvents.map((e) => ({ ...e })) }; }
+    blocked(url, event) {
+        this.note(event, url);
+        this.emit('notice', 'Navigation blocked at ' + safeHost(url) + '. Copy YouTube connection diagnostics from the menu.');
     }
     ensure() {
         if (this.window && !this.window.isDestroyed()) return this.window;
@@ -20,25 +32,36 @@ class EmbeddedYtm extends EventEmitter {
         isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
         isolated.setPermissionCheckHandler(() => false);
         isolated.on('will-download', (event) => event.preventDefault());
+        // In-memory connection metadata only: never request bodies, headers, queries, paths or account values.
+        const filter = { urls: ['https://accounts.google.com/*', 'https://accounts.youtube.com/*', 'https://music.youtube.com/*', 'https://www.youtube.com/signin*'] };
+        isolated.webRequest.onErrorOccurred(filter, (details) => {
+            this.note('network-error', details.url);
+            if (this.active && details.resourceType === 'mainFrame') this.emit('notice', 'YouTube sign-in could not continue. Copy connection diagnostics from the menu.');
+        });
+        isolated.webRequest.onCompleted(filter, (details) => { if (details.statusCode >= 400) this.note('http-error', details.url, details.statusCode); });
         const window = this.window = new BrowserWindow({ width: 1040, height: 760, show: false, title: 'TONFELD / YouTube Music', autoHideMenuBar: true,
             webPreferences: { session: isolated, preload: path.join(__dirname, 'ytm_preload.js'), nodeIntegration: false, contextIsolation: true, sandbox: true,
                 webSecurity: true, allowRunningInsecureContent: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } });
         window.webContents.setWindowOpenHandler(({ url }) => {
             if (this.allowNavigation(url)) { window.show(); window.webContents.loadURL(url).catch(() => this.emit('notice', 'Could not open YouTube Music. Press OPEN to retry.')); }
+            else this.blocked(url, 'blocked-popup');
             return { action: 'deny' };
         });
         for (const event of ['will-navigate', 'will-redirect']) window.webContents.on(event, (e, url) => {
-            if (e.isMainFrame !== false && !this.allowNavigation(e.url || url)) e.preventDefault();
+            if (e.isMainFrame === false) return;
+            if (!this.allowNavigation(e.url || url)) { e.preventDefault(); this.blocked(e.url || url, 'blocked-navigation'); }
+            else this.note(event === 'will-redirect' ? 'redirect' : 'navigation', e.url || url);
         });
         window.webContents.on('did-navigate', (_event, url) => {
             const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
+            this.note('page-loaded', url);
             window.setTitle('TONFELD / ' + host);
             if (this.capture && this.isMusic(url)) { this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music reloaded; recording stopped.'); }
             if (!this.isMusic(url)) { this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'Sign in to YouTube Music in OPEN.'); this.emit('status', 'WAITING / sign in with OPEN'); window.show(); }
         });
         window.webContents.on('page-title-updated', (e) => e.preventDefault());
         window.webContents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
-            if (isMainFrame && code !== -3) { this.failed = true; this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music could not load. Check the connection and press OPEN.'); }
+            if (isMainFrame && code !== -3) { this.note('page-load-failed', _url, code); this.failed = true; this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music could not load. Check the connection and press OPEN.'); }
         });
         window.webContents.on('render-process-gone', () => { this.failed = true; this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music stopped. Press OPEN to reload.'); });
         window.webContents.on('did-finish-load', () => { this.failed = false; });
