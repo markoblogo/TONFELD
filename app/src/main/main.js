@@ -1,5 +1,6 @@
 const { app, BrowserWindow, clipboard, ipcMain, Tray, Menu, nativeImage, screen, dialog, protocol, shell, powerMonitor } = require('electron');
 const { createYtmLauncher } = require('./ytm_launcher');
+const { EmbeddedYtm } = require('./embedded_ytm');
 const { locateMac } = require('./device_location');
 const { pathToFileURL } = require('node:url');
 const { LocalCollection } = require('./local_collection');
@@ -49,6 +50,8 @@ let pluginRuntime;
 let lastfmScrobbler;
 let activeSource = 'local';
 let ytmStatus = 'Need YTM Tab';
+let embeddedYtm;
+const internalYtm = () => settings.ytmMode !== 'companion';
 const ytmSnapshot = { track: null, state: null };
 let folderScan;
 let libraryVisible = false;
@@ -742,7 +745,8 @@ let settings = {
     localTrackId: '',
     localVolume: 0.5,
     playerScale: 100,
-    radioVolume: 0.5
+    radioVolume: 0.5,
+    ytmMode: 'embedded'
 };
 
 function loadSettings() {
@@ -754,6 +758,7 @@ function loadSettings() {
             settings.autoShowOnPlay = typeof settings.autoShowOnPlay === 'boolean' ? settings.autoShowOnPlay : true;
             settings.bridgeAuthToken = (typeof settings.bridgeAuthToken === 'string' && settings.bridgeAuthToken.length <= 512) ? settings.bridgeAuthToken : '';
             settings.playerScale = [75, 100, 125, 150].includes(settings.playerScale) ? settings.playerScale : 100;
+            settings.ytmMode = settings.ytmMode === 'companion' ? 'companion' : 'embedded';
             if (settings.windowBounds && (typeof settings.windowBounds.x !== 'number' || typeof settings.windowBounds.y !== 'number')) {
                 settings.windowBounds = null;
             }
@@ -1041,6 +1046,7 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
 
     mainWindow.webContents.on('did-finish-load', () => {
+        mainWindow.webContents.send('ytm-mode', settings.ytmMode);
         mainWindow.webContents.send('source-change', activeSource);
         mainWindow.webContents.send('local-catalog', localPlayer.catalog());
         publishLocalLists();
@@ -1103,6 +1109,11 @@ function updateTrayMenu() {
             { label: 'Local files', type: 'radio', checked: activeSource === 'local', click: () => setPlaybackSource('local') },
             { label: 'YouTube Music', type: 'radio', checked: activeSource === 'ytm', click: () => setPlaybackSource('ytm') },
             { label: 'Radio', type: 'radio', checked: activeSource === 'radio', click: () => setPlaybackSource('radio') }
+        ] },
+        { label: 'YouTube Music connection', submenu: [
+            { label: 'Internal player', type: 'radio', checked: internalYtm(), click: () => setYtmMode('embedded') },
+            { label: 'Browser companion (compatibility)', type: 'radio', checked: !internalYtm(), click: () => setYtmMode('companion') },
+            { label: 'Open YouTube Music', click: () => openYtmIfNeeded(true) }
         ] },
         {
             label: 'Copy bridge token',
@@ -1189,6 +1200,7 @@ function setupWebSocket() {
         authTimeoutMs: 7000,
         onStatus: (status) => {
             if (status === 'listening') console.log('[WS] Server started on ws://127.0.0.1:18765');
+            if (internalYtm()) return;
             if (status !== 'listening') ytmStatus = status;
             if (activeSource === 'ytm') appStatus = ytmStatus;
         },
@@ -1211,6 +1223,7 @@ function setupWebSocket() {
             }
         },
         onMessage: (message, ws) => {
+            if (internalYtm() && !['ping', 'cmd'].includes(message.type)) return;
             if (message.type === 'ytm-record') {
                 handleYtmRecording(message, ws);
             } else if (message.type === 'ping') {
@@ -1268,6 +1281,7 @@ function setupWebSocket() {
 function sendPlayerCommand(command) {
     if (activeSource === 'local') return localPlayer.command(command);
     if (activeSource === 'radio') return radioPlayer.command(command);
+    if (internalYtm()) return !!embeddedYtm?.command(command);
     return !!(bridge && bridge.relayCommand(command));
 }
 
@@ -1278,6 +1292,8 @@ function setPlaybackSource(source) {
     if (activeSource === 'local') localPlayer.pause();
     else if (activeSource === 'radio') {
         radioPlayer.pause();
+    } else if (internalYtm()) {
+        embeddedYtm?.deactivate();
     } else if (ytmSnapshot.state?.playing && bridge) {
         bridge.relayCommand({ v: 1, type: 'cmd', cmd: 'pause', id: `source-${Date.now()}` });
     }
@@ -1288,6 +1304,7 @@ function setPlaybackSource(source) {
     if (source === 'local') publishLocalLists();
     appStatus = source === 'local' ? 'LOCAL' : source === 'radio' ? 'RADIO' : ytmStatus;
     if (mainWindow) {
+        mainWindow.webContents.send('ytm-mode', settings.ytmMode);
         mainWindow.webContents.send('source-change', source);
         mainWindow.webContents.send('status-change', appStatus);
         mainWindow.webContents.send('wave-update', { type: 'waveFallback', reason: 'Source changed' });
@@ -1303,8 +1320,25 @@ function setPlaybackSource(source) {
 }
 
 function openYtmIfNeeded(force = false) {
+    if (internalYtm()) {
+        if (force && activeSource !== 'ytm') setPlaybackSource('ytm');
+        if (force) embeddedYtm.open(); else embeddedYtm.activate();
+        return;
+    }
     const connected = /connected/i.test(ytmStatus) && !!ytmSnapshot.track;
     launchYtm({ connected, force }).catch((error) => mainWindow?.webContents.send('source-notice', error.message));
+}
+
+function setYtmMode(mode) {
+    if (!['embedded', 'companion'].includes(mode) || mode === settings.ytmMode) return;
+    if (recordingSession?.request || radioRecorder?.recording) { mainWindow?.webContents.send('source-notice', 'Stop recording before changing the YouTube connection.'); return; }
+    embeddedYtm?.deactivate();
+    if (!internalYtm()) bridge?.relayCommand({ v: 1, type: 'cmd', cmd: 'pause', id: 'backend-change' });
+    settings.ytmMode = mode; saveSettings();
+    mainWindow?.webContents.send('ytm-mode', mode);
+    ytmSnapshot.track = null; ytmSnapshot.state = null; ytmStatus = 'WAITING / ' + (mode === 'embedded' ? 'internal YouTube Music' : 'browser companion');
+    if (activeSource === 'ytm') { publishPlayerEvent('track', null, { dedupeMs: 0 }); publishState({ playing: false, positionSec: 0, durationSec: 0 }); openYtmIfNeeded(); }
+    updateTrayMenu();
 }
 
 function sendFolderNotice(message, busy = false) {
@@ -1370,6 +1404,24 @@ async function chooseMusicFolder() {
 }
 
 function setupLocalPlayback() {
+    if (internalYtm()) ytmStatus = 'WAITING / internal YouTube Music';
+    embeddedYtm = new EmbeddedYtm({ electron: require('electron') });
+    embeddedYtm.on('status', (status) => { if (!internalYtm()) return; ytmStatus = status; if (activeSource === 'ytm') mainWindow?.webContents.send('status-change', status); });
+    embeddedYtm.on('notice', (message) => { if (internalYtm() && activeSource === 'ytm') mainWindow?.webContents.send('source-notice', message); });
+    embeddedYtm.on('track', (track) => { if (internalYtm() && activeSource === 'ytm') { ytmSnapshot.track = track; publishTrack(track); } });
+    embeddedYtm.on('state', (state) => { if (internalYtm() && activeSource === 'ytm') { ytmSnapshot.state = state; publishState(state); } });
+    embeddedYtm.on('lost', (message) => { if (internalYtm()) {
+        if (recordingSession?.source === 'ytm' && (recordingSession.request || radioRecorder?.recording)) { recordingSession.cancel(message); saveRadioRecording().catch(() => {}); }
+        ytmSnapshot.track = null; ytmSnapshot.state = null; if (activeSource === 'ytm') { publishState({ playing: false, positionSec: 0, durationSec: 0 }); mainWindow?.webContents.send('source-notice', message); }
+    } });
+    embeddedYtm.on('capture', (value) => {
+        if (!internalYtm() || activeSource !== 'ytm' || value.session !== recordingSession?.session) return;
+        try {
+            if (value.action === 'ready') { recordingSession.begin('ytm', value.session); embeddedYtm.captureControl({ active: true, paused: false, session: value.session }); }
+            else if (value.action === 'chunk') acceptRecordingChunk('ytm', value.session, value.data);
+            else { recordingSession.cancel(value.action === 'error' ? String(value.message || 'This track cannot be recorded.').slice(0, 180) : 'YouTube audio capture ended.'); saveRadioRecording().catch(() => radioRecorder.publish('Unsaved recording. Press SAVE.')); }
+        } catch (error) { recordingSession.cancel(error.message); }
+    });
     collection = new LocalCollection({ directory: app.getPath('userData') });
     localLists = new LocalPlaylists({ directory: app.getPath('userData') });
     if (localLists.data.queue !== null) {
@@ -1385,7 +1437,7 @@ function setupLocalPlayback() {
     radioPlayer.on('volume', (volume) => { settings.radioVolume = volume; saveSettings(); });
     recordingSession = new RecordingSession(radioRecorder);
     recordingSession.on('status', (state) => mainWindow?.webContents.send('radio-recording', state));
-    recordingSession.on('control', (state) => { if (captureClient?.readyState === 1) captureClient.send(JSON.stringify({ v: 1, type: 'capture-control', ...state })); });
+    recordingSession.on('control', (state) => { if (internalYtm()) { embeddedYtm.captureControl(state); if (!state.active) embeddedYtm.stopCapture(); } else if (captureClient?.readyState === 1) captureClient.send(JSON.stringify({ v: 1, type: 'capture-control', ...state })); });
     localPlayer.volume = Number.isFinite(settings.localVolume) ? Math.max(0, Math.min(1, settings.localVolume)) : 0.5;
     const localMedia = createLocalMediaHandler((id, kind) => {
         if (kind === 'art') return collection.artwork(id);
@@ -1487,10 +1539,12 @@ async function recordingAction(event, action, data = {}) {
                 if (!radioPlayer.state.playing) throw new Error('Start radio playback before recording.');
                 const id = recordingSession.prepare('radio', radioPlayer.current?.name); recordingSession.begin('radio', id);
             } else {
-                if (!bridge?.activeClient || !ytmSnapshot.track) throw new Error('Connect the browser companion and start YouTube Music first.');
+                if (!ytmSnapshot.track || internalYtm() && !ytmSnapshot.state?.playing || !internalYtm() && !bridge?.activeClient) throw new Error('Open YouTube Music and start a track before recording.');
                 const session = recordingSession.prepare('ytm', ytmSnapshot.track.title || 'YouTube Music');
-                captureClient = bridge.activeClient;
-                captureClient.send(JSON.stringify({ v: 1, type: 'capture-request', session }));
+                if (internalYtm()) {
+                    radioRecorder.publish('Preparing internal YouTube audio capture...');
+                    if (!embeddedYtm.startCapture(session)) { recordingSession.cancel(); throw new Error('Open YouTube Music and retry recording.'); }
+                } else { captureClient = bridge.activeClient; captureClient.send(JSON.stringify({ v: 1, type: 'capture-request', session })); }
             }
         } else if (action === 'pause') recordingSession.pause();
         else if (action === 'stop') { recordingSession.cancel(); microphonePermissionUntil = 0; await saveRadioRecording(); }
@@ -1589,6 +1643,7 @@ function setupIpc() {
     });
 
     ipcMain.on('set-source', (event, source) => { if (isPlayerSender(event)) setPlaybackSource(source); });
+    ipcMain.on('ytm-internal-report', (event, value) => embeddedYtm?.report(event, value));
     ipcMain.handle('local-list-action', (event, action, input) => {
         if (!isPlayerSender(event) || activeSource !== 'local' || typeof action !== 'string') return { error: 'Select LOCAL to manage playlists.' };
         try { return localListAction(action, input); } catch (error) { return { error: error.message }; }
@@ -1686,6 +1741,7 @@ app.on('before-quit', (event) => {
         return;
     }
     isQuitting = true;
+    embeddedYtm?.close();
     radioPlayer?.close();
     if (folderScan) folderScan.abort();
     collection?.close();

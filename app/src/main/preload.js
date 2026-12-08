@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onStateUpdate: (callback) => ipcRenderer.on('state-update', (event, value) => callback(value)),
     sendCommand: (command) => ipcRenderer.send('send-command', command),
     onSourceChange: (callback) => ipcRenderer.on('source-change', (_event, value) => callback(value)),
+    onYtmMode: (callback) => ipcRenderer.on('ytm-mode', (_event, value) => callback(value)),
     onLocalAudioCommand: (callback) => ipcRenderer.on('local-audio-command', (_event, value) => callback(value)),
     onLocalCatalog: (callback) => ipcRenderer.on('local-catalog', (_event, value) => callback(value)),
     onLocalSelection: (callback) => ipcRenderer.on('local-selection', (_event, value) => callback(value)),

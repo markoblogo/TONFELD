@@ -1,0 +1,62 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const { EmbeddedYtm, allowed, music } = require('../src/main/embedded_ytm');
+function fixture() {
+    const sent = [], loads = [], partitions = [];
+    class Window extends EventEmitter {
+        constructor(options) {
+            super(); this.options = options; this.visible = false; this.destroyed = false;
+            const contents = this.webContents = new EventEmitter(); contents.mainFrame = { url: 'https://music.youtube.com/' };
+            contents.getURL = () => contents.mainFrame.url;
+            contents.loadURL = async (url) => { loads.push(url); contents.mainFrame.url = url; };
+            contents.setWindowOpenHandler = (handler) => { this.popup = handler; };
+            contents.isLoading = () => false; contents.send = (name, value) => sent.push({ name, value });
+        }
+        isDestroyed() { return this.destroyed; }
+        show() { this.visible = true; } hide() { this.visible = false; } focus() {} setTitle() {}
+        destroy() { this.destroyed = true; }
+    }
+    const session = new EventEmitter(); session.setPermissionRequestHandler = (f) => { session.permission = f; }; session.setPermissionCheckHandler = (f) => { session.check = f; };
+    const player = new EmbeddedYtm({ electron: { BrowserWindow: Window, session: { fromPartition: (name, options) => { partitions.push({ name, options }); return session; } } } });
+    const event = () => ({ sender: player.window.webContents, senderFrame: player.window.webContents.mainFrame });
+    return { player, sent, loads, partitions, session, event };
+}
+test('embedded browser is lazy, persistent and sandboxed; close hides and explicit shutdown destroys', () => {
+    const f = fixture(); assert.equal(f.player.window, null);
+    f.player.activate(); const w = f.player.window;
+    f.player.activate(); assert.equal(f.loads.length, 1);
+    assert.deepEqual(f.partitions, [{ name: 'persist:tonfeld-ytm', options: { cache: false } }]);
+    assert.equal(w.options.webPreferences.sandbox, true); assert.equal(w.options.webPreferences.contextIsolation, true); assert.equal(w.options.webPreferences.nodeIntegration, false);
+    assert.equal(f.session.check(), false);
+    let prevented = false; w.emit('close', { preventDefault() { prevented = true; } });
+    assert.equal(prevented, true); assert.equal(w.destroyed, false);
+    f.player.close(); assert.equal(w.destroyed, true);
+});
+test('navigation allows music/account flow, rejects arbitrary origins, unsafe protocols and normal video pages', () => {
+    for (const url of ['https://music.youtube.com/library', 'https://accounts.google.com/ServiceLogin', 'https://www.youtube.com/signin?action_handle_signin=true']) assert.equal(allowed(url), true, url);
+    for (const url of ['file:///private/key', 'javascript:alert(1)', 'http://music.youtube.com/', 'https://music.youtube.com.evil.test/', 'https://music.youtube.com@evil.test/', 'https://x@music.youtube.com/', 'https://music.youtube.com:8443/', 'https://www.youtube.com/watch?v=other']) assert.equal(allowed(url), false, url);
+    assert.equal(music('https://accounts.google.com/'), false);
+    const f = fixture(); f.player.activate(); let prevented = false;
+    f.player.window.webContents.emit('will-navigate', { preventDefault() { prevented = true; } }, 'file:///private/data'); assert.equal(prevented, true);
+    assert.deepEqual(f.player.window.popup({ url: 'https://evil.test/' }), { action: 'deny' }); assert.equal(f.loads.length, 1);
+});
+test('only the internal music main frame can report bounded state and metadata', () => {
+    const f = fixture(); f.player.activate(); const tracks = []; f.player.on('track', (t) => tracks.push(t));
+    const payload = { type: 'track', title: 'a'.repeat(500), artist: 'Artist' };
+    assert.equal(f.player.report({ ...f.event(), sender: {} }, payload), false);
+    assert.equal(f.player.report({ ...f.event(), senderFrame: { url: 'https://music.youtube.com/' } }, payload), false);
+    assert.equal(f.player.report(f.event(), payload), true); assert.equal(tracks[0].title.length, 300);
+    assert.equal(f.player.report(f.event(), { type: 'state', playing: true, positionSec: Infinity, durationSec: 20 }), false);
+    f.player.window.webContents.mainFrame.url = 'https://accounts.google.com/';
+    assert.equal(f.player.report(f.event(), payload), false);
+});
+test('source deactivation pauses audio and rejects stale recording chunks', () => {
+    const f = fixture(); f.player.activate(); f.player.startCapture('a'.repeat(32));
+    const value = { type: 'capture', action: 'chunk', session: 'a'.repeat(32), sequence: 0, data: new ArrayBuffer(16) };
+    assert.equal(f.player.report(f.event(), value), true); assert.equal(f.player.report(f.event(), value), false);
+    assert.equal(f.player.report(f.event(), { ...value, sequence: 1, data: new ArrayBuffer(7) }), false);
+    f.player.deactivate(); assert.equal(f.player.command({ cmd: 'playPause' }), false);
+    assert.equal(f.player.report(f.event(), { ...value, sequence: 2 }), false);
+    assert.ok(f.sent.some((m) => m.name === 'ytm-internal-command' && m.value.cmd === 'pause'));
+});

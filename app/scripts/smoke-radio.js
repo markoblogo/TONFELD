@@ -151,4 +151,5 @@ async function run(window) {
     finish();
 }
 app.on('browser-window-created', (_event, window) => window.webContents.once('did-finish-load', () => setTimeout(() => run(window).catch(finish), 80)));
+fs.writeFileSync(path.join(app.getPath('userData'), 'settings.json'), JSON.stringify({ytmMode:'companion'}));
 require('../src/main/main');

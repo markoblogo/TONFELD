@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TONFELD",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "YouTube Music companion for the TONFELD desktop music player.",
   "background": {
     "service_worker": "src/background.js"

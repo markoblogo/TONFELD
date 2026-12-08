@@ -50,7 +50,7 @@ async function appFixture(t) {
         }
     });
     vm.runInContext(await fs.readFile(filename, 'utf8'), context, { filename });
-    vm.runInContext('mainWindow = testWindow; setupLocalPlayback(); setupIpc(); setupWebSocket();', context);
+    vm.runInContext('mainWindow = testWindow; settings.ytmMode = "companion"; setupLocalPlayback(); setupIpc(); setupWebSocket();', context);
     const event = { sender: window.webContents,
         senderFrame: { url: pathToFileURL(path.resolve(__dirname, '../src/renderer/index.html')).href } };
     context.testLibrary = { root: dir, name: 'Music', tracks: [
@@ -95,6 +95,17 @@ test('desktop starts local, routes controls locally and ignores inactive YouTube
     assert.equal(fixture.snapshot().track.title, 'Second');
     assert.equal(fixture.relayed.length, 0);
     assert.equal(fixture.messages.filter((message) => message.name === 'local-audio-command').at(-1).value.autoplay, true);
+});
+test('internal YouTube routes independently of external Chrome and ignores companion track updates', async (t) => {
+    const f = await appFixture(t); f.context.internalCommands = [];
+    vm.runInContext('settings.ytmMode="embedded"; embeddedYtm.activate=()=>{embeddedYtm.active=true;}; embeddedYtm.command=(command)=>{internalCommands.push(command);return true;};', f.context);
+    f.handlers.get('set-source')(f.event, 'ytm'); assert.equal(f.opened.length, 0);
+    vm.runInContext('embeddedYtm.emit("track",{v:1,type:"track",title:"Internal song",artist:"Artist"}); embeddedYtm.emit("state",{playing:true,positionSec:5,durationSec:30});', f.context);
+    f.bridgeOptions.onMessage({ v: 1, type: 'track', title: 'External song', artist: 'Inactive browser' });
+    assert.equal(f.snapshot().track.title, 'Internal song');
+    f.handlers.get('send-command')(f.event, { v: 1, type: 'cmd', cmd: 'next' });
+    assert.equal(f.context.internalCommands.at(-1).cmd, 'next'); assert.equal(f.relayed.length, 0);
+    f.handlers.get('set-source')(f.event, 'local'); assert.equal(f.context.internalCommands.at(-1).cmd, 'pause');
 });
 
 test('YouTube source opens the default browser when absent, but never duplicates a connected session', async (t) => {

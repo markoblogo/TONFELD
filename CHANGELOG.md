@@ -1,5 +1,12 @@
 # TONFELD changelog
 
+## 0.11.0 internal YouTube Music preview
+
+- Add a lazy, isolated persistent YouTube Music window, hidden during everyday listening and visible for sign-in/library selection.
+- Route compact controls/metadata and explicit media-stream recording to the internal session. Preserve the browser companion as an explicit compatibility backend.
+- Preserve the owner-accepted vinyl/playlist/artwork block. Public release and updater work are deferred by owner priority.
+- Generated tests do not establish Google account sign-in or actual subscribed-service playback; native acceptance remains required.
+
 ## 0.10.0 test candidate
 
 - Add persistent local playlists and an editable playback queue, including saved ordering, unavailable-track labels and restart without autoplay.

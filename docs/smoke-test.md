@@ -188,3 +188,5 @@ Mac artifact: DMG, app ZIP and matching 0.10.0 companion. Mac app and extracted 
 Separate live service diagnostics: Nantes 33/33 streams decoded, Kyiv 31/35 with one unresolved counterpart; Rennes refreshed/cached 29 FM entries. These are time-dependent remote muted checks, not listening/RF coverage claims and not new radio-provider work.
 
 Owner testing follows [test-0.10.0.md](test-0.10.0.md). The previous 0.9.0 acceptance remains historical; native 0.10.0 acceptance is pending. This branch is a draft preview, not merged or publicly tagged/released. Stop here for review before updates, internal YouTube browsing, video or other feature blocks.
+
+8 December owner acceptance: the owner reports that the 0.10.0 preview works. No new instrumented native check was performed for this statement. The owner explicitly defers public release until several more substantial updates and prioritises internal YouTube Music ahead of the updater. The accepted 0.10.0 block remains intact; the next preview uses its development branch as a base.
