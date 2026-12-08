@@ -63,6 +63,7 @@ async function run(window) {
     assert.equal(report?.playing === true, false, 'muted catalog checks must not start the main player');
     assert.equal(await evaluate('document.getElementById("radio-grid").textContent.includes("Broken station")'), false);
     await waitFor(()=>evaluate('document.querySelector("#radio-grid .radio-brand-placeholder img")?.naturalWidth>0'),'missing station art uses TF');
+    assert.equal(await evaluate('(() => {const a=document.querySelector(".radio-brand-placeholder").getBoundingClientRect(),b=document.querySelector(".radio-brand-placeholder img").getBoundingClientRect();return Math.abs(a.width-a.height)<1&&Math.abs(a.x+a.width/2-b.x-b.width/2)<1&&Math.abs(a.y+a.height/2-b.y-b.height/2)<1;})()'),true,'wordmark centered in square station artwork');
     assert.equal(await evaluate('document.querySelector("#brand-wordmark")?.naturalWidth>0'),true,'TONFELD wordmark loads');
     await evaluate('document.querySelector("#radio-grid .radio-card-actions button").click()');
     await evaluate('document.getElementById("radio-favorites").click()');

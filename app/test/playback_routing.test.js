@@ -62,6 +62,29 @@ async function appFixture(t) {
         snapshot: () => JSON.parse(vm.runInContext('JSON.stringify({ source: activeSource, track: playerState.track, state: playerState.state })', context)) };
 }
 
+test('playlist IPC rejects untrusted frames and inactive sources; queue edits retain playback', async (t) => {
+    const f = await appFixture(t), action = f.handlers.get('local-list-action');
+    const invalid = { ...f.event, senderFrame: { url: 'https://example.com' } };
+    assert.ok((await action(invalid, 'create', { name: 'Bad' })).error);
+    const created = await action(f.event, 'create', { name: 'My set' }); assert.ok(created.id);
+    assert.equal((await action(f.event, 'add', { id: created.id, ids: ['b'.repeat(64), 'a'.repeat(64)] })).ok, true);
+    await action(f.event, 'playlist-play', { id: created.id }); assert.equal(f.snapshot().track.title, 'Second');
+    const before = f.messages.filter((m) => m.name === 'local-audio-command').length;
+    await action(f.event, 'queue-move', { trackId: 'b'.repeat(64), direction: 1 });
+    assert.equal(f.messages.filter((m) => m.name === 'local-audio-command').length, before);
+    f.handlers.get('set-source')(f.event, 'ytm');
+    assert.ok((await action(f.event, 'queue-play')).error);
+});
+
+test('vinyl panel layout combines with library and closes on a different source', async (t) => {
+    const f = await appFixture(t), handler = f.handlers.get('set-vinyl-visible');
+    handler(f.event, true); assert.equal(f.bounds.height, 446);
+    f.handlers.get('set-queue-visible')(f.event, true); assert.equal(f.bounds.height, 700, 'clamped to available display height');
+    f.handlers.get('set-source')(f.event, 'ytm'); assert.ok(f.messages.some((m) => m.name === 'vinyl-visible' && m.value === false));
+    f.handlers.get('set-queue-visible')(f.event, false); assert.equal(f.bounds.height, 116);
+    handler({ ...f.event, sender: {} }, true); assert.equal(f.bounds.height, 116);
+});
+
 test('desktop starts local, routes controls locally and ignores inactive YouTube metadata', async (t) => {
     const fixture = await appFixture(t);
     assert.equal(fixture.snapshot().source, 'local');

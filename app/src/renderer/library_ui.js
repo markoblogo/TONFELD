@@ -36,6 +36,15 @@
         if (value) $(source === 'radio' ? 'radio-search' : 'library-search').focus();
     }
     window.setLibraryVisible = setVisible;
+    window.getLocalLibraryResults = () => results.filter((item) => item.id && mode === 'tracks');
+    window.setLocalLibraryView = (value) => {
+        const lists = value === 'playlists' || value === 'queue';
+        $('library-results').hidden = lists; $('list-manager').hidden = !lists;
+        $('list-actions').hidden = lists; $('album-detail').hidden = lists || !albumId;
+        $('view-playlists').setAttribute('aria-pressed', String(value === 'playlists'));
+        $('view-queue').setAttribute('aria-pressed', String(value === 'queue'));
+        if (lists) { $('view-tracks').setAttribute('aria-pressed', 'false'); $('view-albums').setAttribute('aria-pressed', 'false'); }
+    };
     function updateSelection() {
         for (const button of $('queue-tracks').querySelectorAll('button')) {
             button.setAttribute('aria-current', String(button.dataset.id === selection));
@@ -72,12 +81,15 @@
                 button.setAttribute('aria-current', String(result.id === selection));
                 button.addEventListener('click', () => api.selectLocalTrack(result.id, albumId));
                 item.appendChild(button); fragment.appendChild(item);
+                const check = document.createElement('input'); check.type = 'checkbox'; check.className = 'track-check'; check.dataset.id = result.id;
+                check.setAttribute('aria-label', 'Select ' + result.title); item.prepend(check);
             }
         }
         (mode === 'albums' ? $('album-grid') : $('queue-tracks')).appendChild(fragment);
         $('queue-more').hidden = rendered >= results.length;
     }
     function render() {
+        window.setLocalLibraryView(window.localSpecialView || mode);
         const filtered = view.filterTracks(tracks, { query: $('library-search').value, rootId: $('library-folder-filter').value, albumId });
         results = mode === 'albums' ? view.albums(filtered) : filtered;
         rendered = 0;
@@ -89,7 +101,7 @@
         $('library-empty').hidden = results.length > 0;
         $('library-empty').textContent = tracks.length ? 'No music matches this search.' : 'Add your music folders to build the library.';
         const selectedAlbum = view.albums(tracks).find((album) => album.id === albumId);
-        $('album-detail').hidden = !selectedAlbum;
+        $('album-detail').hidden = !!window.localSpecialView || !selectedAlbum;
         $('album-title').textContent = selectedAlbum ? selectedAlbum.title + ' / ' + selectedAlbum.artist : '';
         appendResults(); updateSelection();
         $('library-results').scrollTop = 0;

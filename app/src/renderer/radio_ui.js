@@ -24,7 +24,7 @@
         const dial = $('radio-dial'); dial.setAttribute('aria-valuetext', item ? item.name + ', ' + item.frequency + ' MHz' : 'Local FM stations');
     }
     function span(text, className) { const element = document.createElement('span'); element.textContent = text; element.className = className; return element; }
-    function brandPlaceholder() { const box=span('', 'album-placeholder radio-brand-placeholder');const image=document.createElement('img');image.src='assets/tonfeld-mark.svg';image.alt='';image.width=58;image.height=40;box.append(image);return box; }
+    function brandPlaceholder() { const box=span('', 'album-placeholder radio-brand-placeholder');const image=document.createElement('img');image.src='assets/tonfeld-wordmark.svg';image.alt='TONFELD';image.width=68;image.height=11;box.append(image);return box; }
     function render() {
         const fragment = document.createDocumentFragment();
         for (const station of rows) {
