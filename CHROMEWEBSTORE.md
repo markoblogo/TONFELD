@@ -1,6 +1,6 @@
 # TONFELD companion distribution notes
 
-Last updated: 2026-11-17. Version 0.8.0 is an unpacked test companion, not a submitted Chrome Web Store release.
+Last updated: 2026-12-08. Version 0.12.0 is distributed as an unpacked companion ZIP, not a submitted Chrome Web Store release. It is an optional compatibility backend; internal YouTube Music needs no companion.
 
 ## Listing
 
@@ -38,3 +38,4 @@ Existing manifest icon files are retained. Store screenshots, publisher contact 
 | Version | Date | Change | Status |
 | --- | --- | --- | --- |
 | 0.8.0 | 2026-11-17 | Explicit YT Music tab recording to the paired desktop recorder; activeTab/tabCapture/offscreen permissions. | Test preview, not submitted |
+| 0.12.0 | 2026-12-08 | Companion packaged alongside the public desktop release; internal session is the default. | GitHub ZIP, no store submission |

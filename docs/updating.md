@@ -1,6 +1,6 @@
 # Updating TONFELD
 
-The first update-capable preview is 0.11.3 and must be installed manually over the existing app. The planned next public version is 0.12.0. Earlier apps have no built-in updater. Thereafter use Help → Check for updates or the TONFELD tray/menu-bar update entry.
+The first update-capable preview is 0.11.3 and must be installed manually over the existing app. The public update target is now [0.12.0](releases/v0.12.0-verification.md); its production Mac download/checksum/quarantine check from a simulated 0.11.3 client passed without installer execution. Earlier apps have no built-in updater. Thereafter use Help → Check for updates or the TONFELD tray/menu-bar update entry.
 
 The separate Updates window shows the installed/public versions and plain-text release notes. Manual checking is always available. Optional startup discovery is enabled by default, waits 15 seconds and checks at most once per 24 hours after a successful check. It contacts the public GitHub release API, without a personal token, account/cookie access or profile upload. A background result updates the tray entry; it does not open a window or interrupt playback. Disable startup checks in the update window if preferred. Development previews can be newer than the latest stable public release; this is reported as up to date, never offered as a downgrade.
 

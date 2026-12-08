@@ -13,11 +13,13 @@ Complete an agreed block, verify it, report what changed and stop for review bef
 | 0.9: local/radio/brand | Public release accepted on Mac. Multi-folder tagged library, albums/search, global radio/saved stations, local FM SEEK/saved cities, shared WAV recording, scaling/hide and TONFELD identity. |
 | 0.10: local listening | Owner accepted vinyl, playlists/editable queue and centered station-art wordmark. Missing files remain listed; lists and queue restore paused. |
 | 0.11: internal YT MUSIC | Owner accepted real login/playback and then corrected Next/Prev/real waveform in 0.11.2. Internal session is default; companion remains optional. |
-| 0.11.3 candidate / planned 0.12 release | Managed installer updates plus audited profile/IPC/resource fixes. Exact automated/native status is in the test log. Publication follows the agreed release checks. |
+| 0.12: updates and maintenance | Public release published and verified. Native 0.11.3 preview accepted; managed updates, profile/IPC/resource fixes, current documentation and checked public assets are included. See release verification. |
 
 Historical tests and incidents remain in [smoke-test.md](../smoke-test.md), the changelog and prior reviews. Earlier instructions to stop before the updater or defer all releases were superseded by the owner's explicit request for this combined block.
 
 ## Current release boundary
+
+[0.12.0 is published and verified](../releases/v0.12.0-verification.md). This agreed release block is closed; the next feature block requires a separate discussion. The user-driven in-app update/installer cycle remains a final native follow-up.
 
 Managed updates show versions/notes, optionally check once daily, explicitly download/verify and open the normal system installer. The first update-capable version needs one manual installation. Existing ad-hoc Mac builds do not support standard fully automatic signed replacement; Apple Developer signing/notarization is later setup.
 

@@ -279,3 +279,11 @@ The small Ubuntu/Mac evidence archives were downloaded and SHA-256 verified befo
 Fresh optional radio diagnostics decoded Nantes 33/33 and Kyiv 29/35 (one unresolved counterpart); this is remote generated decoding, not local audible acceptance or permanent availability.
 
 Native owner checkpoint, 8 December 2026: after receiving the 0.11.3 artifact/checklist, the owner downloaded, installed and reported that everything works. This accepts the preview installation/profile/window/playback check; a real 0.11.3 → public 0.12.0 installer cycle remains a subsequent check, possible only after publication.
+
+## Public 0.12.0 release completion
+
+Final code a39c2f09035a6eb0e49532000f3722e3577c690f passed CI 48105378323 on macOS, Windows and Ubuntu: 143 tests plus 13 repeated integration checks, audit, packaging and generated desktop paths. The added regression starts recording during the final async hash and confirms no installer/quit. Forty changed file hashes/modes matched the remote tree.
+
+PRs #21/#22/#23 are merged. Main merge d4f0a6da68054174bd4ccf3dad10a6de6fafb97d exactly matched the candidate tree. Release source 998ca0efe789d705e1dfac8a00d6854e5be99e76 only changes the explicit request. Main CI 48106332873 and release workflow 48106332865 passed all jobs. The public stable/latest v0.12.0 has eight assets; seven uploaded packages were re-downloaded and checksum-verified before publication. The post-publication Mac job discovered 0.12.0 from simulated 0.11.3, downloaded 127,256,973 bytes and verified hash/quarantine without execution or owner-profile access. See the [complete verification/digests](releases/v0.12.0-verification.md).
+
+Final optional service diagnostic decoded Nantes 33/33 and Kyiv 28/35 with one unresolved counterpart. The preceding preview diagnostic was 29/35; availability varies. These are remote decoding results, not native listening guarantees. Native 0.11.3 preview was accepted by the owner; the actual 0.11.3-to-0.12.0 in-app installer cycle remains a final follow-up. No TV/transcription or further feature work is started.

@@ -4,11 +4,13 @@
 
 A compact retro music player for local collections, online radio and YouTube Music. Formerly **YTMamp**. Starts paused in LOCAL mode and plays music from its original folders.
 
-## Download and current development
+## Download
 
-The latest public release is **[0.9.0](https://github.com/markoblogo/TONFELD/releases/tag/v0.9.0)**. The accepted 0.10/0.11 previews add vinyl, playlists and internal YouTube Music; the 0.11.3 candidate adds managed installer updates and audit fixes. These are being combined for the planned 0.12.0 public release. The [0.11.3 Apple Silicon updater preview](https://github.com/markoblogo/TONFELD/actions/runs/48102627376/artifacts/16186334984) passed [CI 48102627376](https://github.com/markoblogo/TONFELD/actions/runs/48102627376) on three platforms: 142 tests plus 13 repeated integration checks and generated desktop flows. The source now prepares the combined 0.12.0 candidate. See [the current checklist](docs/test-0.11.3.md) and [verification record](docs/smoke-test.md) for exact artifacts and automated/native results.
+Download **[TONFELD 0.12.0](https://github.com/markoblogo/TONFELD/releases/tag/v0.12.0)**: Apple Silicon Mac DMG/ZIP, Windows x64 installer/ZIP, Linux x64 AppImage/DEB and the optional Chromium companion. SHA256SUMS covers the distributable packages.
 
-Packages: Apple Silicon Mac DMG/ZIP, Windows x64 installer/ZIP and Linux x64 AppImage/DEB. Mac packages are ad-hoc signed, not Apple-notarized. Windows builds are unsigned. The optional Chromium companion is distributed separately.
+This release combines vinyl/playlists, internal YouTube Music and managed installer updates. Candidate and publication CI passed on all three platforms: 143 tests plus 13 repeated integration checks, generated desktop flows and Mac package checks. The owner accepted the preceding 0.11.3 updater preview on Mac. All published packages and a production 0.11.3-to-0.12.0 Mac download were verified; actual user-driven installer replacement remains a separate check. See [release verification](docs/releases/v0.12.0-verification.md).
+
+Mac packages are ad-hoc signed, not Apple-notarized. Windows builds are unsigned. Existing 0.11.3 users can choose Help / Check for updates; older apps need a manual installation. The companion is optional for internal YouTube Music.
 
 ## Listen
 

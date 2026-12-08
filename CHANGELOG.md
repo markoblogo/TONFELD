@@ -1,8 +1,8 @@
 # TONFELD changelog
 
-## 0.12.0 release candidate
+## 0.12.0
 
-- Combine the accepted vinyl/playlists and internal YouTube Music blocks with managed installer updates and audit fixes. See docs/releases/v0.12.0.md. Publication and native older-to-newer installation remain separate verification steps.
+- Combine the accepted vinyl/playlists and internal YouTube Music blocks with managed installer updates and audit fixes. See docs/releases/v0.12.0.md. Public assets and the production update download are verified in docs/releases/v0.12.0-verification.md; user-driven installer replacement remains a separate native check.
 - Consolidate current installation, browser/recording, security/privacy, platform, recovery and roadmap documentation. Retain historical results in the test log.
 
 ## 0.11.3 managed updates preview

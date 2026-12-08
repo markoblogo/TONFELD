@@ -1,5 +1,9 @@
 # Updates, audit and public release: 8 December 2026
 
+## Current status
+
+The requested block is released as [v0.12.0](releases/v0.12.0-verification.md). Candidate/main/release checks, all uploaded packages and the production Mac update download passed. The owner accepted the exact 0.11.3 preview. Actual user-driven 0.11.3-to-0.12 installer replacement remains a follow-up; no further features are started. Earlier paragraphs below retain the implementation checkpoints.
+
 The owner accepted 0.11.2 native internal music controls/waveform, then authorised the next sequence: convenient updates, followed by a comprehensive bounded project audit/optimisation, refreshed documentation and a public release. This supersedes older release-deferred/stop wording for those agreed tasks. It does not authorise TV/video services or the future transcription/calls workspace.
 
 The owner explicitly selected managed installer updates for now: discovery, release notes, download and integrity verification inside TONFELD, followed by the normal macOS installer step. Current ad-hoc builds do not qualify for standard Squirrel.Mac automatic replacement. Apple Developer signing/notarisation and fully automatic installation remain a separate future setup; no protection or account-warning bypass is part of this block.

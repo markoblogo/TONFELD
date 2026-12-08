@@ -1,6 +1,6 @@
 # YouTube Music support
 
-Current previews default to the internal isolated YouTube Music session. No external Chrome or companion is needed. OPEN/LIBRARY shows the service for sign-in and selection; closing it hides the service window while listening. The owner accepted Google login/playback on 0.11.1 and corrected Next/real waveform on 0.11.2. This does not certify every account, protected stream or future site change.
+TONFELD 0.12 defaults to the internal isolated YouTube Music session. No external Chrome or companion is needed. OPEN/LIBRARY shows the service for sign-in and selection; closing it hides the service window while listening. The owner accepted Google login/playback on 0.11.1 and corrected Next/real waveform on 0.11.2. This does not certify every account, protected stream or future site change.
 
 The internal session has its own persistent profile partition, with no imported Chrome cookies. SOURCE changes pause it. Metadata uses bounded Media Session/DOM fallbacks. Visualization analyses the actual ordinary media stream; if unavailable it stays flat. Explicit REC uses the ordinary media capture API when supported, never microphone/system-wide capture.
 
