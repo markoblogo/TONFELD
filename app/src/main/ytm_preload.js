@@ -36,6 +36,7 @@ function clickControl(cmd) {
     button.click(); return true;
 }
 let visualEnabled = false, visual = null, visualPending = null, visualGeneration = 0, visualRetryAt = 0, lastFallback = '';
+const watchedMedia = new WeakSet();
 function waveFallback(reason) { if (lastFallback !== reason) { lastFallback = reason; send({ type: 'waveFallback', reason }); } }
 function stopVisual(reason = 'No audio signal') {
     visualGeneration++; visualPending = null;
@@ -45,8 +46,16 @@ function stopVisual(reason = 'No audio signal') {
 }
 async function updateVisual(audio) {
     if (!visualEnabled || !audio || audio.paused || audio.ended) { if (visual || visualPending) stopVisual('Playback paused'); return; }
-    if (visual?.media === audio || visualPending === audio || Date.now() < visualRetryAt) return;
-    stopVisual('Preparing audio signal'); const generation = visualGeneration; visualPending = audio;
+    if (!watchedMedia.has(audio)) {
+        watchedMedia.add(audio);
+        for (const event of ['emptied', 'loadedmetadata']) audio.addEventListener(event, () => {
+            visualRetryAt = 0;
+            if (visual?.media === audio || visualPending?.media === audio) stopVisual('Audio source changed');
+        });
+    }
+    const sourceURL = audio.currentSrc;
+    if ((visual?.media === audio && visual.sourceURL === sourceURL) || (visualPending?.media === audio && visualPending.sourceURL === sourceURL) || Date.now() < visualRetryAt) return;
+    stopVisual('Preparing audio signal'); const generation = visualGeneration; visualPending = { media: audio, sourceURL };
     let context, stream;
     try {
         if (typeof audio.captureStream !== 'function') throw Error('Audio analysis unavailable');
@@ -57,7 +66,7 @@ async function updateVisual(audio) {
         const source = context.createMediaStreamSource(stream), analyser = context.createAnalyser();
         analyser.fftSize = 256; source.connect(analyser); // No speaker connection: the site's original audio is untouched.
         const data = new Uint8Array(256);
-        const state = visual = { media: audio, context, stream, source, analyser, timer: null }; visualPending = null; visualRetryAt = 0;
+        const state = visual = { media: audio, sourceURL, context, stream, source, analyser, timer: null }; visualPending = null; visualRetryAt = 0;
         state.timer = setInterval(() => {
             if (visual !== state || !visualEnabled) return;
             analyser.getByteTimeDomainData(data); lastFallback = ''; send({ type: 'wave', data: Array.from(data) });

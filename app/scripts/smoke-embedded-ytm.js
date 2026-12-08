@@ -38,7 +38,7 @@ function finish(error) {
 }
 async function waitFor(predicate, label) {
     const start = Date.now(); while (Date.now() - start < 8000) { if (failure) throw failure; if (await predicate()) return; await new Promise((resolve) => setTimeout(resolve, 40)); }
-    throw Error('Timed out: ' + label + '; state=' + JSON.stringify(state));
+    throw Error('Timed out: ' + label + '; state=' + JSON.stringify(state) + '; track=' + track?.title + '; wave=' + JSON.stringify(wave?.type === 'wave' ? { type: 'wave', min: Math.min(...wave.data), max: Math.max(...wave.data) } : wave));
 }
 app.whenReady().then(async () => {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
