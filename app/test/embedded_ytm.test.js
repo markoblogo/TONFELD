@@ -47,6 +47,8 @@ test('only the internal music main frame can report bounded state and metadata',
     assert.equal(f.player.report({ ...f.event(), sender: {} }, payload), false);
     assert.equal(f.player.report({ ...f.event(), senderFrame: { url: 'https://music.youtube.com/' } }, payload), false);
     assert.equal(f.player.report(f.event(), payload), true); assert.equal(tracks[0].title.length, 300);
+    const statuses = []; f.player.on('status', (value) => statuses.push(value));
+    f.player.deactivate(); f.player.activate(); assert.equal(statuses.at(-1), 'Connected / internal YT Music');
     assert.equal(f.player.report(f.event(), { type: 'state', playing: true, positionSec: Infinity, durationSec: 20 }), false);
     f.player.window.webContents.mainFrame.url = 'https://accounts.google.com/';
     assert.equal(f.player.report(f.event(), payload), false);

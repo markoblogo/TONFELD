@@ -46,7 +46,7 @@ class EmbeddedYtm extends EventEmitter {
         window.webContents.loadURL(this.entry).catch(() => this.emit('notice', 'Could not load YouTube Music. Press OPEN to retry.'));
         return window;
     }
-    activate() { this.active = true; this.ensure(); if (this.track) { this.emit('track', this.track); if (this.state) this.emit('state', this.state); } }
+    activate() { this.active = true; this.ensure(); if (this.track) { this.emit('track', this.track); if (this.state) this.emit('state', this.state); this.emit('status', 'Connected / internal YT Music'); } }
     open() { const window = this.ensure(); if (!window.webContents.isLoading() && (this.failed || !this.allowNavigation(window.webContents.getURL()))) window.webContents.loadURL(this.entry).catch(() => {}); window.show(); window.focus(); }
     deactivate() { this.active = false; this.command({ cmd: 'pause' }); this.stopCapture(); this.window?.hide(); }
     command(command) {
