@@ -82,7 +82,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print com.apple.security.device.audio-input' "$RUNNER_TEMP/ytmamp-entitlements.plist"
           /usr/libexec/PlistBuddy -c 'Print NSMicrophoneUsageDescription' app/dist/mac-arm64/TONFELD.app/Contents/Info.plist
           app/dist/mac-arm64/TONFELD.app/Contents/Resources/native/ytmamp-location --check
-          ditto -x -k app/dist/TONFELD-0.10.0-mac.zip "$RUNNER_TEMP/ytmamp-preview-verify"
+          ditto -x -k app/dist/TONFELD-0.11.2-mac.zip "$RUNNER_TEMP/ytmamp-preview-verify"
           codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/ytmamp-preview-verify/TONFELD.app"
 
       - name: Test metadata in signed Apple Silicon package
@@ -94,17 +94,17 @@ jobs:
 
       - name: Bundle matching browser companion
         if: matrix.os == 'macos-latest'
-        run: zip -r app/dist/TONFELD-0.10.0-extension.zip extension
+        run: zip -r app/dist/TONFELD-0.11.2-extension.zip extension
 
       - name: Upload Apple Silicon preview
         if: matrix.os == 'macos-latest'
         uses: actions/upload-artifact@v7
         with:
-          name: TONFELD-0.10.0-macos-arm64
+          name: TONFELD-0.11.2-macos-arm64
           path: |
-            app/dist/TONFELD-0.10.0-mac.dmg
-            app/dist/TONFELD-0.10.0-mac.zip
-            app/dist/TONFELD-0.10.0-extension.zip
+            app/dist/TONFELD-0.11.2-mac.dmg
+            app/dist/TONFELD-0.11.2-mac.zip
+            app/dist/TONFELD-0.11.2-extension.zip
           if-no-files-found: error
 
       - name: Local playback desktop smoke
@@ -121,6 +121,16 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         working-directory: app
         run: xvfb-run -a ./node_modules/.bin/electron --no-sandbox scripts/smoke-vinyl-playlists.js
+
+      - name: Internal YouTube engine desktop smoke
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: app
+        run: xvfb-run -a ./node_modules/.bin/electron --no-sandbox scripts/smoke-embedded-ytm.js
+
+      - name: Synthetic YouTube sign-in navigation regression
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: app
+        run: xvfb-run -a ./node_modules/.bin/electron --no-sandbox scripts/smoke-ytm-signin-navigation.js
 
       - name: Radio desktop smoke
         if: matrix.os == 'ubuntu-latest'

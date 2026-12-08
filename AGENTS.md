@@ -1,6 +1,6 @@
 # TONFELD agent guide
 
-TONFELD combines an Electron desktop mini-player with a Manifest V3 Chromium extension for YouTube Music.
+TONFELD is an Electron desktop mini-player for local collections, online radio and YouTube Music. The 0.11.x review branch adds an isolated internal YouTube Music session; the Manifest V3 Chromium extension remains an explicit compatibility backend. Real Google account acceptance is separate from generated desktop tests. Public release is deferred by the owner.
 
 ## Start here
 
@@ -13,6 +13,7 @@ Read `README.md`, `docs/protocol.md`, `docs/integration-api.md`, and `app/packag
 - Never reflect arbitrary browser origins. Use the explicit OBS and cast origin allowlists.
 - Keep bridge authentication enabled in production; `LOCAL_TRUST=true` is development-only.
 - Keep Electron renderer isolation, sandboxing, navigation blocking, and CSP intact.
+- Keep internal music in its own persistent partition with no page-exposed application API. Accept internal playback/capture reports only from that window's music main frame. Do not import external browser cookies or bypass account warnings. Preserve lazy loading and source-switch pause behavior.
 
 ## Verification
 

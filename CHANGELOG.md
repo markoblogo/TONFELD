@@ -1,5 +1,25 @@
 # TONFELD changelog
 
+## 0.11.2 internal music controls and real waveform preview
+
+- Support the modern accessible YouTube Music transport group, including Russian Next/Prev labels, while retaining the legacy player bar. Scope control lookup to the transport group and respect disabled buttons.
+- Read title/artist/album from Media Session with bounded DOM/title fallbacks, fixing missing track metadata on the modern page.
+- Analyse the ordinary media capture stream for a real waveform at 20 Hz, without rerouting or duplicating speaker audio. Suspend analysis when the compact player is hidden, paused or in another source. Keep visualization separate from explicit recording.
+- Show a flat missing-signal indicator instead of an artificial sine wave. Generated checks cover modern controls, metadata, actual waveform, silence, visibility suspension and recording coexistence; native re-test remains required.
+
+## 0.11.1 sign-in navigation fix preview
+
+- Permit the exact `accounts.youtube.com` host needed for the Google-to-YouTube session handoff, plus the explicit French account host `accounts.google.fr`. Other navigation restrictions, renderer isolation and device-permission defaults remain enabled.
+- Report blocked destinations instead of silently cancelling them. Add opt-in copying of at most 20 in-memory connection events with hosts/status codes only, without URL paths/queries, request data, cookies or account values.
+- Add a synthetic Electron form-POST/302 handoff regression. Actual Google sign-in still requires owner verification; the reported screen is ordinary two-step security-code confirmation, not evidence of a passkey failure.
+
+## 0.11.0 internal YouTube Music preview
+
+- Add a lazy, isolated persistent YouTube Music window, hidden during everyday listening and visible for sign-in/library selection.
+- Route compact controls/metadata and explicit media-stream recording to the internal session. Preserve the browser companion as an explicit compatibility backend.
+- Preserve the owner-accepted vinyl/playlist/artwork block. Public release and updater work are deferred by owner priority.
+- Generated tests do not establish Google account sign-in or actual subscribed-service playback; native acceptance remains required.
+
 ## 0.10.0 test candidate
 
 - Add persistent local playlists and an editable playback queue, including saved ordering, unavailable-track labels and restart without autoplay.

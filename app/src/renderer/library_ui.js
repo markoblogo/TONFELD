@@ -5,6 +5,8 @@
     let tracks = [];
     let roots = [];
     let source = 'local';
+    let internalYtm = true;
+    api.onYtmMode((value) => { internalYtm = value !== 'companion'; if (source === 'ytm') $('queue-toggle').disabled = !internalYtm; });
     let selection = '';
     let albumId = '';
     let mode = 'tracks';
@@ -26,6 +28,7 @@
         const node = document.createElement('span'); node.textContent = text; node.className = className; return node;
     }
     function setVisible(value) {
+        if (value && source === 'ytm') { api.openYtm(); return; }
         visible = value;
         $('local-queue').hidden = !value || source !== 'local';
         $('radio-library').hidden = !value || source !== 'radio';
@@ -137,7 +140,7 @@
     $('library-refresh').addEventListener('click', () => api.refreshLibrary());
     $('queue-more').addEventListener('click', appendResults);
     $('cancel-scan').addEventListener('click', () => api.cancelFolderScan());
-    api.onSourceChange((value) => { source = value; $('source-select').value = value; $('queue-toggle').disabled = value === 'ytm'; $('open-folder').hidden = value !== 'local'; $('open-ytm').hidden = value !== 'ytm'; setVisible(visible && value !== 'ytm'); updateSelection(); });
+    api.onSourceChange((value) => { source = value; $('source-select').value = value; $('queue-toggle').disabled = value === 'ytm' && !internalYtm; $('open-folder').hidden = value !== 'local'; $('open-ytm').hidden = value !== 'ytm'; setVisible(visible && value !== 'ytm'); updateSelection(); });
     api.onLocalCatalog((catalog) => {
         tracks = catalog.tracks; roots = catalog.roots || [];
         if (albumId && !tracks.some((track) => track.albumId === albumId)) albumId = '';

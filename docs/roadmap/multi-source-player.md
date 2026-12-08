@@ -37,7 +37,7 @@ Owner acceptance: everything works; the station-art placeholder needs cosmetic a
 
 - Proceed with local vinyl and local playlist workflows.
 - Develop YT MUSIC around an internal browser session, independent of external Chrome and its companion in everyday use. The browser UI should stay out of the way during playback; explicit visible sign-in/account recovery remains necessary when required.
-- Convenient application updating is a priority, before expanding the embedded service surface significantly.
+- Convenient application updating remains planned, but the owner now prioritises internal YT MUSIC before the updater.
 - Add a retro television/monitor video mode: YouTube first, then Netflix and a reviewed list of other preset services when actual playback compatibility is established.
 - Show artist/title where radio metadata supplies them; otherwise keep the station identity as the fallback.
 - Deprioritize travel-radio expansion. Existing local FM and saved directories continue to work; do not expand countries/providers in the next blocks.
@@ -51,6 +51,14 @@ No new feature implementation is started by this planning update. Agree each blo
 
 The owner authorized one bounded pass: local vinyl deck, playlists/editable queue and station-art cosmetics, followed by a test build and a stop for Mac acceptance. These features are implemented on `codex/vinyl-playlists-stage4-20261208`. [CI 48072241785](https://github.com/markoblogo/TONFELD/actions/runs/48072241785) passed on three platforms; [the preview/checklist](../test-0.10.0.md) is ready for owner testing. Actual build/security/desktop evidence remains separate from native acceptance in the test log. The renderer is original Canvas code; no upstream physical simulation or media assets are bundled. Do not merge/tag/publish without the next owner review. Expanded radio artist metadata remains outside this specific pass.
 
+## Priority correction after 0.10.0 acceptance, 8 December 2026
+
+The owner reports that 0.10.0 works. Retain the accepted vinyl, playlists and artwork block. Defer public release until several more substantial updates; do not merge/tag/publish merely because the preview passed. Internal YouTube Music is the next development block, ahead of the updater. The new 0.11.0 preview is stacked on the accepted 0.10.0 branch and is tested separately; real Google sign-in and native playback remain required. See [test-0.11.0.md](../test-0.11.0.md).
+
+The 0.11.0 preview implementation and [CI 48080077132](https://github.com/markoblogo/TONFELD/actions/runs/48080077132) are complete. Stop at [Mac/account acceptance](../test-0.11.0.md) before further feature work. Generated fixtures have verified the embedded engine and existing paths; actual Google sign-in, library playback and persistent login remain unverified. Do not start the updater or TV block automatically.
+
+Native follow-up: the owner reached Google two-step security-code confirmation but Next stalled across offered methods. This was not a passkey diagnosis. The 0.11.1 patch fixes missing exact authentication hosts and adds redacted connection diagnostics; [CI 48087588177](https://github.com/markoblogo/TONFELD/actions/runs/48087588177) passed, including a synthetic form/redirect regression. Stop at the [0.11.1 native re-test](../test-0.11.1.md); actual login remains unaccepted. Public release and subsequent feature blocks remain deferred.
+
 ## Proposed release sequence
 
 Feature priorities above are owner decisions. The grouping/version labels below are a proposed implementation sequence, not promised dates or a commitment that an unverified service will be supported.
@@ -58,8 +66,8 @@ Feature priorities above are owner decisions. The grouping/version labels below 
 | Block | Scope | Exit / review |
 | --- | --- | --- |
 | 0.10: local listening | Local playlists and editable queue; a collapsible local vinyl deck using the existing audio path; station-art cosmetics. Add radio artist/title if obtainable within a bounded metadata pass. | Playlists survive restart and unavailable external-drive files; normal transport and vinyl stay synchronized; collapsed visualization stops rendering; compact player remains usable. |
-| 0.11: updates | In-app update discovery, release notes, explicit download/install/restart and preservation of profiles/collections. Define platform-specific package verification and recovery. Review the documented build-tool audit findings as technical maintenance. | Test a real older-to-newer installation, cancellation/failure, retained data and a viable recovery path. The first update-capable version needs a one-time manual installation. |
-| 0.12: internal YT MUSIC | First validate real account sign-in, persistent session, playback and background behavior on the Mac. Then connect mini-player transport, track metadata, playlist selection and an explicitly controlled recording path to that session. | Everyday listening works without external Chrome/companion; restart retains the session, source switching stops the old source, and resources remain bounded. Report any sign-in requirement instead of promising an entirely invisible login. |
+| 0.11: internal YT MUSIC | First validate real account sign-in, persistent session, playback and background behavior on the Mac. Then connect mini-player transport, track metadata, playlist selection and an explicitly controlled recording path to that session. | Everyday listening works without external Chrome/companion; restart retains the session, source switching stops the old source, and resources remain bounded. Report any sign-in requirement instead of promising an entirely invisible login. |
+| 0.12: updates | In-app update discovery, release notes, explicit download/install/restart and preservation of profiles/collections. Define platform-specific package verification and recovery. Review the documented build-tool audit findings as technical maintenance. | Test a real older-to-newer installation, cancellation/failure, retained data and a viable recovery path. The first update-capable version needs a one-time manual installation. |
 | 0.13: retro TV / YouTube | Reuse the internal browser foundation for a visible collapsible/resizable retro monitor, YouTube viewing, navigation and fullscreen. Keep cosmetic CRT effects optional. | Real video, account flow, keyboard/fullscreen controls and mode switching work without leaving background audio playing unexpectedly. |
 | Following TV block: preset video services | Start with a separate feasibility check for Netflix and candidate services; only then implement verified presets. Validate protected video on the packaged Mac app, not merely page loading or a DRM test page. | A compatibility table records service, platform, sign-in, actual playback, limits and update requirements. Assign a release version after the compatibility result; do not promise Netflix from browser embedding alone. |
 
@@ -103,8 +111,12 @@ The future workspace joins microphone dictation, meeting/call capture, a recordi
 | [Museeks](https://github.com/martpie/museeks) | Local library and playlist workflows | Architecture/product reference, not a Tauri/Electron drop-in |
 | [Radio Browser](https://docs.radio-browser.info/) | Stream directory, metadata and health hints | Integrated; device decoder checks remain authoritative for current availability |
 | [Radiola](https://github.com/SokoloffA/radiola) | Native radio UX | MIT reference |
-| [Pear Desktop](https://github.com/pear-devs/pear-desktop) | Future YouTube session integration | Later reference, not bundled wholesale |
+| [Pear Desktop](https://github.com/pear-devs/pear-desktop) | Internal YouTube session architecture | Reviewed for 0.11.0; no donor source bundled |
 | [vinyl](https://github.com/rauchg/vinyl) | WebGL deck | Deferred; preserve code attribution and review separate media licenses |
 | [Musicat](https://github.com/basharovV/musicat) | Rich library UX | GPL product reference; no GPL code copied into this MIT project |
 
 Historical checkpoints are retained in git and the test log. The current plan supersedes earlier staged notes that described now-implemented features as pending.
+
+8 December 0.11.1 native checkpoint: Google login and initial audible real-track playback are confirmed on the owner’s Mac. The service library and advancing playback were observed in the native UI, and the owner confirmed sound. Remaining native controls/hidden-listening/source-switch/restart/capture checks are in [test-0.11.1.md](../test-0.11.1.md). Do not treat this partial acceptance as permission to publish or begin the next feature block.
+
+8 December 0.11.2 follow-up: after confirming initial native playback, the owner requested a real audio waveform and reported non-working compact Next. This patch updates modern transport/metadata lookup, actual stream analysis and source-change reconnection. [CI 48093779953](https://github.com/markoblogo/TONFELD/actions/runs/48093779953) passed all three platforms and generated control/waveform/silence/recording checks. Stop at [0.11.2 native re-test](../test-0.11.2.md); no next feature block or public release is included.

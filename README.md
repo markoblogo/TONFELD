@@ -4,9 +4,23 @@
 
 A compact retro music player for local collections, online radio and YouTube Music. Formerly **YTMamp**. Starts in LOCAL mode and keeps your music in its original folders.
 
-## 0.10.0 review preview
+## 0.11.2 internal music controls and real waveform preview
 
-Download the [0.10.0 Apple Silicon preview and matching companion](https://github.com/markoblogo/TONFELD/actions/runs/48072241785/artifacts/16173785424). This review branch adds an optional local **VINYL** deck, saved **Playlists**, an editable **Queue** and centered radio artwork. [Clean CI passed on three platforms](https://github.com/markoblogo/TONFELD/actions/runs/48072241785), with 110 tests plus 13 repeated integration checks and generated desktop checks. It is a test preview; the public release below remains 0.9.0. Follow [the 0.10.0 Mac checklist](docs/test-0.10.0.md); exact results and limits are in [the test log](docs/smoke-test.md) and [bounded review](docs/audit-0.10.0.md).
+Download the [0.11.2 Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48093779953/artifacts/16183276359). [CI 48093779953](https://github.com/markoblogo/TONFELD/actions/runs/48093779953) passed on macOS, Windows and Ubuntu: 125 tests plus 13 repeated integration checks, high-severity audit gate, packaging and generated Electron checks.
+
+This patch supports the modern YouTube Music transport group, including Russian Next/Prev labels, while retaining the legacy player bar. Title/artist/album use Media Session metadata with bounded DOM/title fallbacks. The waveform now analyses the actual ordinary media stream at 20 Hz and reconnects when the source changes. Analysis stops when paused, in another source or when the compact player is hidden; it does not reroute speaker audio or write a recording. Missing signal shows a flat NO WAVE line, never an artificial sine.
+
+The owner confirmed real Google login and audible playback on 0.11.1, then reported missing real visualization and non-working compact Next. Native UI also showed missing track metadata on the modern page. The new generated checks cover modern controls, metadata, actual waveform, silence, hide/resume, source changes and recording coexistence. **Native verification of these fixes is still required:** follow [test-0.11.2.md](docs/test-0.11.2.md). The previous login handoff fix and redacted connection diagnostics remain included.
+
+The internal YouTube Music session loads only when requested. OPEN/LIBRARY show the site for sign-in and playlist selection; closing that service window hides it while listening. First login at the home page does not choose a playlist automatically. The account session stays in its own app profile, separate from Chrome. Switching sources pauses internal YouTube, and normal startup remains LOCAL.
+
+No external browser or companion is needed in internal mode. The tray/menu-bar **YouTube Music connection** submenu retains Browser companion as a compatibility option. Explicit REC uses the ordinary media capture API when available and the existing WAV Save As workflow. It remains separate from visualization and does not record all system audio or microphone input in YT MUSIC mode.
+
+The public release below remains 0.9.0. The owner deferred public release until several more updates; later companion installation instructions describe that public release and the optional compatibility backend. Exact automated/native boundaries and artifact digests are recorded in [the test log](docs/smoke-test.md).
+
+## Accepted 0.10.0 preview
+
+The owner accepted the [0.10.0 Apple Silicon preview](https://github.com/markoblogo/TONFELD/actions/runs/48072241785/artifacts/16173785424), which adds an optional local **VINYL** deck, saved **Playlists**, an editable **Queue** and centered radio artwork. [Clean CI passed on three platforms](https://github.com/markoblogo/TONFELD/actions/runs/48072241785), with 110 tests plus 13 repeated integration checks and generated desktop checks. These features remain in 0.11.0. Exact results and limits are in [the test log](docs/smoke-test.md) and [bounded review](docs/audit-0.10.0.md).
 
 Create/rename a playlist under LIBRARY / Playlists. In Tracks, choose a destination and add checked tracks or current search results. Play playlist copies it to Queue; queue edits affect the current traversal without restarting the current track. Unavailable files stay listed. Saved lists and queue survive restart, paused. Repeated additions of the same track are deduplicated.
 

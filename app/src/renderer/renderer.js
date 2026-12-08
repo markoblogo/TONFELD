@@ -41,7 +41,7 @@ window.electronAPI.onStatusChange((status) => {
         led.title = statusUpper.includes('NEED') ? 'No YouTube Music tab' : 'Reconnecting / Need Tab';
         if (statusUpper.includes('NEED')) {
             document.getElementById('title').innerText = 'YouTube Music';
-            document.getElementById('artist').innerText = 'Connect companion in browser / OPEN';
+            document.getElementById('artist').innerText = 'OPEN: choose music or sign in';
             document.getElementById('timer').innerText = '--:-- / --:--';
             document.getElementById('progress-bar').value = 0;
             document.getElementById('progress-fill').style.width = '0%';
@@ -58,7 +58,6 @@ const ctx = canvas.getContext('2d');
 let lastWaveData = null;
 let lastWaveTime = 0;
 let useFallback = false;
-let fallbackOffset = 0;
 const pluginPanels = new Map();
 const pluginPanelHost = document.getElementById('plugin-panels');
 
@@ -151,13 +150,9 @@ function draw() {
     ctx.beginPath();
 
     if (useFallback) {
-        // Fake wave animation
-        for (let x = 0; x < canvas.width; x++) {
-            const y = (canvas.height / 2) + Math.sin((x + fallbackOffset) * 0.1) * 8;
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-        }
-        fallbackOffset += 2;
+        // A missing signal is a flat line, never synthetic music activity.
+        ctx.moveTo(0, canvas.height / 2);
+        ctx.lineTo(canvas.width, canvas.height / 2);
 
         // NO WAVE indicator
         ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
@@ -196,7 +191,7 @@ window.electronAPI.onVolStatus((status) => {
 window.electronAPI.onTrackUpdate((track) => {
     if (!track) {
         document.getElementById('title').innerText = playbackSource === 'radio' ? 'Radio' : playbackSource === 'ytm' ? 'YouTube Music' : 'TONFELD';
-        document.getElementById('artist').innerText = playbackSource === 'radio' ? 'Open LIBRARY to choose a station' : playbackSource === 'ytm' ? 'Connect companion in your browser' : 'Choose a music folder';
+        document.getElementById('artist').innerText = playbackSource === 'radio' ? 'Open LIBRARY to choose a station' : playbackSource === 'ytm' ? 'OPEN: choose music or sign in' : 'Choose a music folder';
         return;
     }
     document.getElementById('title').innerText = track.title;
@@ -264,6 +259,7 @@ document.getElementById('play-pause-btn').onclick = () => {
     console.log('[DEBUG] CLICK play-pause');
     sendCommand('cmd', 'playPause');
 };
+window.electronAPI.onYtmMode((mode) => { document.getElementById('open-ytm').title = mode === 'companion' ? 'Open YouTube Music in your browser and connect the companion' : 'Open the internal YouTube Music library and sign in'; });
 document.getElementById('open-ytm').onclick = () => window.electronAPI.openYtm();
 window.electronAPI.onSourceNotice((message) => { document.getElementById('artist').textContent = message; });
 document.getElementById('next-btn').onclick = () => {

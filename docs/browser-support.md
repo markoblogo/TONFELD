@@ -1,6 +1,6 @@
 # Browser support
 
-TONFELD uses a Chromium extension to bridge YouTube Music with the desktop app.
+The public 0.9.0 release uses a Chromium extension to bridge YouTube Music with the desktop app. The 0.11.0 preview defaults to an internal isolated session and does not require an external browser/extension in that mode. The external-browser list below applies to the compatibility backend, not to verification of the new internal Google sign-in flow. See [the internal session checklist](test-0.11.0.md).
 
 ## Tested browsers
 
