@@ -57,6 +57,15 @@ test('custom queue edits preserve current playback and revision; Next follows th
     player.command({ cmd: 'prev' }); assert.equal(player.current.id, tracks[1].id, 'removed current item: Prev chooses queue tail');
     player.setQueue([]); assert.equal(player.command({ cmd: 'next' }), false);
 });
+test('a manifest beyond the total reference budget cannot install partial saved state', (t) => {
+    const { directory, lists } = fixture(t);
+    const ids = Array.from({ length: 10000 }, (_, i) => i.toString(16).padStart(64, '0'));
+    const raw = JSON.stringify({ schema: 1, queue: [], labels: {}, playlists: [1, 2, 3].map((i) => ({ id: i.toString(16).padStart(32, '0'), name: 'Large list', ids })) });
+    fs.writeFileSync(lists.file, raw);
+    const restored = new LocalPlaylists({ directory });
+    assert.ok(restored.warning); assert.deepEqual(restored.data.playlists, []); assert.equal(restored.data.queue, null);
+    assert.equal(fs.readFileSync(lists.file, 'utf8'), raw);
+});
 test('custom queue survives indexing and skips offline tracks without deleting references', () => {
     const player = new LocalPlayer(); player.setLibrary({ tracks, roots: [] }); player.setQueue(tracks.map((t) => t.id));
     player.playQueueTrack();

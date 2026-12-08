@@ -4,6 +4,14 @@
 
 A compact retro music player for local collections, online radio and YouTube Music. Formerly **YTMamp**. Starts in LOCAL mode and keeps your music in its original folders.
 
+## 0.10.0 review preview
+
+The next review branch adds an optional local **VINYL** deck, saved **Playlists**, an editable **Queue** and centered radio artwork. It is a test preview; the public release below remains 0.9.0. Follow [the 0.10.0 Mac checklist](docs/test-0.10.0.md); exact build/check results belong in [the test log](docs/smoke-test.md).
+
+Create/rename a playlist under LIBRARY / Playlists. In Tracks, choose a destination and add checked tracks or current search results. Play playlist copies it to Queue; queue edits affect the current traversal without restarting the current track. Unavailable files stay listed. Saved lists and queue survive restart, paused. Repeated additions of the same track are deduplicated.
+
+VINYL can open beside LIBRARY or alone, with shared play/pause, Next/Prev and seek. Artwork labels the record; tonearm follows progress. Rendering stops while collapsed/hidden, paused or in another source. It uses the existing local audio, without preprocessing the collection or simulating a physical groove.
+
 ## Download
 
 Download **[TONFELD 0.9.0](https://github.com/markoblogo/TONFELD/releases/tag/v0.9.0)**: Apple Silicon Mac DMG/ZIP, Windows x64 installer/ZIP, Linux x64 AppImage/DEB and the matching Chromium companion. Release assets include SHA256SUMS. Older YTMamp releases do not include the full local-library/radio player.

@@ -15,27 +15,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  dependency-lock-refresh:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - name: Resolve reviewed dependency patches without install scripts
-        working-directory: app
-        run: |
-          npm pkg set overrides.tar=8.1.5
-          npm install --package-lock-only --ignore-scripts --save-exact ws@8.23.1
-          npm audit fix --package-lock-only --ignore-scripts --audit-level=high
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: dependency-lock-review
-          path: |
-            app/package.json
-            app/package-lock.json
-
   app-checks:
     strategy:
       fail-fast: false
@@ -164,7 +143,7 @@ jobs:
 
       - name: Nantes/Kyiv live streams and saved-place directory diagnostic
         timeout-minutes: 5
-        if: always() && matrix.os == 'ubuntu-latest'
+        if: success() && matrix.os == 'ubuntu-latest'
         continue-on-error: true
         working-directory: app
         run: |

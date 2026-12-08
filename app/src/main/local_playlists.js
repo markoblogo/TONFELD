@@ -35,8 +35,8 @@ class LocalPlaylists {
             for (const [id, label] of Object.entries(saved.labels || {}).slice(0, MAX_ITEMS)) {
                 if (trackId(id) && label && typeof label === 'object') labels[id] = this.label(label);
             }
-            this.data = { schema: 1, playlists, queue: saved.queue === null ? null : ids(saved.queue), labels };
-            this.check(this.data);
+            const next = { schema: 1, playlists, queue: saved.queue === null ? null : ids(saved.queue), labels };
+            this.check(next); this.data = next;
         } catch { this.warning = 'Saved playlists could not be read. The original file is retained until you change a list.'; }
     }
     label(track) {
