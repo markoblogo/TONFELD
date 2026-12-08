@@ -58,7 +58,6 @@ const ctx = canvas.getContext('2d');
 let lastWaveData = null;
 let lastWaveTime = 0;
 let useFallback = false;
-let fallbackOffset = 0;
 const pluginPanels = new Map();
 const pluginPanelHost = document.getElementById('plugin-panels');
 
@@ -151,13 +150,9 @@ function draw() {
     ctx.beginPath();
 
     if (useFallback) {
-        // Fake wave animation
-        for (let x = 0; x < canvas.width; x++) {
-            const y = (canvas.height / 2) + Math.sin((x + fallbackOffset) * 0.1) * 8;
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-        }
-        fallbackOffset += 2;
+        // A missing signal is a flat line, never synthetic music activity.
+        ctx.moveTo(0, canvas.height / 2);
+        ctx.lineTo(canvas.width, canvas.height / 2);
 
         // NO WAVE indicator
         ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';

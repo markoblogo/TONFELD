@@ -1,5 +1,12 @@
 # TONFELD changelog
 
+## 0.11.2 internal music controls and real waveform preview
+
+- Support the modern accessible YouTube Music transport group, including Russian Next/Prev labels, while retaining the legacy player bar. Scope control lookup to the transport group and respect disabled buttons.
+- Read title/artist/album from Media Session with bounded DOM/title fallbacks, fixing missing track metadata on the modern page.
+- Analyse the ordinary media capture stream for a real waveform at 20 Hz, without rerouting or duplicating speaker audio. Suspend analysis when the compact player is hidden, paused or in another source. Keep visualization separate from explicit recording.
+- Show a flat missing-signal indicator instead of an artificial sine wave. Generated checks cover modern controls, metadata, actual waveform, silence, visibility suspension and recording coexistence; native re-test remains required.
+
 ## 0.11.1 sign-in navigation fix preview
 
 - Permit the exact `accounts.youtube.com` host needed for the Google-to-YouTube session handoff, plus the explicit French account host `accounts.google.fr`. Other navigation restrictions, renderer isolation and device-permission defaults remain enabled.

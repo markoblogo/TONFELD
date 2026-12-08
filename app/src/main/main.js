@@ -1077,10 +1077,12 @@ function createWindow() {
     });
 
     mainWindow.on('show', () => {
+        embeddedYtm?.setVisualizerVisible(true);
         broadcastVisibility();
     });
 
     mainWindow.on('hide', () => {
+        embeddedYtm?.setVisualizerVisible(false);
         broadcastVisibility();
     });
 
@@ -1322,6 +1324,7 @@ function setPlaybackSource(source) {
 
 function openYtmIfNeeded(force = false) {
     if (internalYtm()) {
+        embeddedYtm?.setVisualizerVisible(!!mainWindow?.isVisible());
         if (force && activeSource !== 'ytm') setPlaybackSource('ytm');
         if (force) embeddedYtm.open(); else embeddedYtm.activate();
         return;
@@ -1411,6 +1414,7 @@ function setupLocalPlayback() {
     embeddedYtm.on('notice', (message) => { if (internalYtm() && activeSource === 'ytm') mainWindow?.webContents.send('source-notice', message); });
     embeddedYtm.on('track', (track) => { if (internalYtm() && activeSource === 'ytm') { ytmSnapshot.track = track; publishTrack(track); } });
     embeddedYtm.on('state', (state) => { if (internalYtm() && activeSource === 'ytm') { ytmSnapshot.state = state; publishState(state); } });
+    embeddedYtm.on('wave', (value) => { if (internalYtm() && activeSource === 'ytm' && mainWindow?.isVisible()) mainWindow.webContents.send('wave-update', value); });
     embeddedYtm.on('lost', (message) => { if (internalYtm()) {
         if (recordingSession?.source === 'ytm' && (recordingSession.request || radioRecorder?.recording)) { recordingSession.cancel(message); saveRadioRecording().catch(() => {}); }
         ytmSnapshot.track = null; ytmSnapshot.state = null; ytmStatus = 'WAITING / internal YouTube Music'; if (activeSource === 'ytm') { appStatus = ytmStatus; mainWindow?.webContents.send('status-change', appStatus); publishPlayerEvent('track', null, { dedupeMs: 0 }); publishState({ playing: false, positionSec: 0, durationSec: 0 }); mainWindow?.webContents.send('source-notice', message); }

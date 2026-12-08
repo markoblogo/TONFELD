@@ -14,6 +14,7 @@ class EmbeddedYtm extends EventEmitter {
         this.window = null; this.active = false; this.closed = false; this.track = null; this.state = null; this.capture = ''; this.captureSequence = -1;
         this.failed = false;
         this.connectionEvents = [];
+        this.visualizerVisible = true; this.lastWaveAt = 0;
     }
     note(event, url, code) {
         const value = { event, host: safeHost(url) };
@@ -64,15 +65,17 @@ class EmbeddedYtm extends EventEmitter {
             if (isMainFrame && code !== -3) { this.note('page-load-failed', _url, code); this.failed = true; this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music could not load. Check the connection and press OPEN.'); }
         });
         window.webContents.on('render-process-gone', () => { this.failed = true; this.track = null; this.state = null; this.stopCapture(); this.emit('lost', 'YouTube Music stopped. Press OPEN to reload.'); });
-        window.webContents.on('did-finish-load', () => { this.failed = false; });
+        window.webContents.on('did-finish-load', () => { this.failed = false; this.syncVisualizer(); });
         window.on('close', (event) => { if (!this.closed) { event.preventDefault(); window.hide(); } });
         window.webContents.once('did-finish-load', () => { if (this.active && !this.track) window.show(); });
         window.webContents.loadURL(this.entry).catch(() => this.emit('notice', 'Could not load YouTube Music. Press OPEN to retry.'));
         return window;
     }
-    activate() { this.active = true; this.ensure(); if (this.track) { this.emit('track', this.track); if (this.state) this.emit('state', this.state); this.emit('status', 'Connected / internal YT Music'); } }
+    setVisualizerVisible(visible) { this.visualizerVisible = !!visible; this.syncVisualizer(); }
+    syncVisualizer() { if (this.window && !this.window.isDestroyed() && this.isMusic(this.window.webContents.getURL())) this.window.webContents.send('ytm-internal-visualizer', { enabled: this.active && this.visualizerVisible }); }
+    activate() { this.active = true; this.ensure(); this.syncVisualizer(); if (this.track) { this.emit('track', this.track); if (this.state) this.emit('state', this.state); this.emit('status', 'Connected / internal YT Music'); } }
     open() { const window = this.ensure(); if (!window.webContents.isLoading() && (this.failed || !this.allowNavigation(window.webContents.getURL()))) window.webContents.loadURL(this.entry).catch(() => {}); window.show(); window.focus(); }
-    deactivate() { this.active = false; this.command({ cmd: 'pause' }); this.stopCapture(); this.window?.hide(); }
+    deactivate() { this.active = false; this.syncVisualizer(); this.command({ cmd: 'pause' }); this.stopCapture(); this.window?.hide(); }
     command(command) {
         if (!this.window || this.window.isDestroyed() || !this.isMusic(this.window.webContents.getURL())) return false;
         if (!this.active && command.cmd !== 'pause') return false;
@@ -94,6 +97,13 @@ class EmbeddedYtm extends EventEmitter {
             this.state = { playing: value.playing, positionSec: value.positionSec, durationSec: value.durationSec };
             if (!this.active && value.playing) this.command({ cmd: 'pause' });
             if (this.active) this.emit('state', this.state);
+        } else if (value.type === 'wave' || value.type === 'waveFallback') {
+            if (!this.active || !this.visualizerVisible) return false;
+            if (value.type === 'wave') {
+                if (!Array.isArray(value.data) || value.data.length < 32 || value.data.length > 512 || !value.data.every((x) => Number.isInteger(x) && x >= 0 && x <= 255)) return false;
+                const now = Date.now(); if (now - this.lastWaveAt < 40) return false; this.lastWaveAt = now;
+                this.emit('wave', { type: 'wave', data: value.data });
+            } else this.emit('wave', { type: 'waveFallback', reason: typeof value.reason === 'string' ? value.reason.slice(0, 120) : 'Audio analysis unavailable' });
         } else if (value.type === 'capture') {
             if (!this.active || !this.capture || value.session !== this.capture) return false;
             if (value.action === 'chunk') {

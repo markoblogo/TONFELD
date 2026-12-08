@@ -109,11 +109,24 @@ test('STOP during pending audio-context resume releases capture without a late r
         async close() { closed = true; }
     }
     const context = vm.createContext({ require: () => ({ ipcRenderer: ipc }), AudioContext: Context,
-        document: { querySelector: () => ({ paused: false, captureStream: () => stream }) }, window: { addEventListener() {} } });
+        document: { querySelectorAll: () => [{ paused: false, captureStream: () => stream }] }, window: { addEventListener() {} } });
     vm.runInContext(fs.readFileSync(require.resolve('../src/main/ytm_preload'), 'utf8'), context);
     const session = 'b'.repeat(32);
     ipc.emit('ytm-internal-command', {}, { cmd: 'record', session });
     ipc.emit('ytm-internal-capture', {}, { session, active: false }); resumed();
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(stopped, true); assert.equal(closed, true); assert.equal(sent.length, 0);
+});
+test('wave reports require active owned music frame, bounded byte samples and visible visualizer', () => {
+    const f = fixture(); f.player.activate(); const waves = []; f.player.on('wave', (value) => waves.push(value));
+    const wave = { type: 'wave', data: Array(256).fill(128) };
+    assert.equal(f.player.report({ ...f.event(), senderFrame: {} }, wave), false);
+    assert.equal(f.player.report(f.event(), { ...wave, data: [Infinity] }), false);
+    assert.equal(f.player.report(f.event(), { ...wave, data: Array(513).fill(128) }), false);
+    assert.equal(f.player.report(f.event(), wave), true); assert.equal(waves.length, 1);
+    assert.equal(f.player.report(f.event(), wave), false, 'rate limit');
+    f.player.setVisualizerVisible(false); assert.equal(f.player.report(f.event(), wave), false);
+    assert.deepEqual(f.sent.at(-1), { name: 'ytm-internal-visualizer', value: { enabled: false } });
+    f.player.setVisualizerVisible(true); f.player.deactivate();
+    assert.equal(f.player.report(f.event(), { type: 'waveFallback', reason: 'Paused' }), false);
 });
