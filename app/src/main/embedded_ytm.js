@@ -2,7 +2,7 @@ const { EventEmitter } = require('node:events');
 const path = require('node:path');
 const ENTRY = 'https://music.youtube.com/';
 function allowed(url) {
-    try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password && !u.port && (u.hostname === 'www.youtube.com' ? u.pathname === '/signin' || u.pathname.startsWith('/signin/') : ['music.youtube.com', 'accounts.google.com', 'accounts.youtube.com', 'consent.youtube.com', 'consent.google.com', 'myaccount.google.com'].includes(u.hostname)); }
+    try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password && !u.port && (u.hostname === 'www.youtube.com' ? u.pathname === '/signin' || u.pathname.startsWith('/signin/') : ['music.youtube.com', 'accounts.google.com', 'accounts.google.fr', 'accounts.youtube.com', 'consent.youtube.com', 'consent.google.com', 'myaccount.google.com'].includes(u.hostname)); }
     catch { return false; }
 }
 function music(url) { try { return new URL(url).origin === 'https://music.youtube.com'; } catch { return false; } }
@@ -33,7 +33,7 @@ class EmbeddedYtm extends EventEmitter {
         isolated.setPermissionCheckHandler(() => false);
         isolated.on('will-download', (event) => event.preventDefault());
         // In-memory connection metadata only: never request bodies, headers, queries, paths or account values.
-        const filter = { urls: ['https://accounts.google.com/*', 'https://accounts.youtube.com/*', 'https://music.youtube.com/*', 'https://www.youtube.com/signin*'] };
+        const filter = { urls: ['https://accounts.google.com/*', 'https://accounts.google.fr/*', 'https://accounts.youtube.com/*', 'https://music.youtube.com/*', 'https://www.youtube.com/signin*'] };
         isolated.webRequest.onErrorOccurred(filter, (details) => {
             this.note('network-error', details.url);
             if (this.active && details.resourceType === 'mainFrame') this.emit('notice', 'YouTube sign-in could not continue. Copy connection diagnostics from the menu.');

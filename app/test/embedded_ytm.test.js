@@ -35,7 +35,7 @@ test('embedded browser is lazy, persistent and sandboxed; close hides and explic
     f.player.close(); assert.equal(w.destroyed, true);
 });
 test('navigation allows music/account flow, rejects arbitrary origins, unsafe protocols and normal video pages', () => {
-    for (const url of ['https://music.youtube.com/library', 'https://accounts.google.com/ServiceLogin', 'https://accounts.youtube.com/accounts/SetSID', 'https://www.youtube.com/signin?action_handle_signin=true']) assert.equal(allowed(url), true, url);
+    for (const url of ['https://music.youtube.com/library', 'https://accounts.google.com/ServiceLogin', 'https://accounts.google.fr/accounts/SetSID', 'https://accounts.youtube.com/accounts/SetSID', 'https://www.youtube.com/signin?action_handle_signin=true']) assert.equal(allowed(url), true, url);
     for (const url of ['file:///private/key', 'javascript:alert(1)', 'http://music.youtube.com/', 'https://music.youtube.com.evil.test/', 'https://accounts.youtube.com.evil.test/accounts/SetSID', 'https://music.youtube.com@evil.test/', 'https://x@music.youtube.com/', 'https://music.youtube.com:8443/', 'https://www.youtube.com/watch?v=other']) assert.equal(allowed(url), false, url);
     assert.equal(music('https://accounts.google.com/'), false);
     const f = fixture(); f.player.activate(); let prevented = false;
@@ -46,6 +46,7 @@ test('Google-to-YouTube session handoff survives modern redirect events and bloc
     const f = fixture(); f.player.activate(); const notices = []; f.player.on('notice', (value) => notices.push(value));
     const redirect = (url) => { let blocked = false; f.player.window.webContents.emit('will-redirect', { url, isMainFrame: true, preventDefault() { blocked = true; } }); return blocked; };
     assert.equal(redirect('https://accounts.youtube.com/accounts/SetSID?sidt=synthetic-secret'), false);
+    assert.equal(redirect('https://accounts.google.fr/accounts/SetSID?sidt=synthetic-secret'), false);
     assert.equal(redirect('https://www.youtube.com/signin?action_handle_signin=true'), false);
     assert.equal(redirect('https://music.youtube.com/'), false);
     assert.equal(redirect('https://accounts.youtube.com.evil.test/accounts/SetSID?sidt=synthetic-secret'), true);

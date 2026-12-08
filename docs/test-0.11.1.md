@@ -2,7 +2,7 @@
 
 The owner reached Google's password step and then reported that several two-step confirmation routes stopped advancing. The screenshot confirms a normal Google device security-code form, not a passkey challenge. The previous passkey explanation does not diagnose this failure.
 
-Code inspection found a concrete navigation defect: `accounts.youtube.com` was absent from the allowed first-party authentication hosts. A Google-to-YouTube session handoff to that host was silently cancelled by TONFELD. This patch permits that exact HTTPS host and makes further blocked destinations visible. It is a relevant fix, not proof that the owner's particular request reached that redirect. [Google's hostname guidance](https://support.google.com/chrome/a/answer/6334001?hl=en) includes `accounts.youtube.com`.
+Code inspection found a concrete navigation defect: `accounts.youtube.com` was absent from the allowed first-party authentication hosts. A Google-to-YouTube session handoff to that host was silently cancelled by TONFELD. This patch permits that exact HTTPS host and the explicit French account host `accounts.google.fr`, also documented in Google’s regional sign-in hostname guidance and makes further blocked destinations visible. It is a relevant fix, not proof that the owner's particular request reached that redirect. [Google's hostname guidance](https://support.google.com/chrome/a/answer/6334001?hl=en) includes `accounts.youtube.com`.
 
 ## Mac check
 
