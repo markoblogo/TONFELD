@@ -52,7 +52,7 @@ function finish(error) {
     clearTimeout(deadline);
     console.log(error ? `LOCAL_DESKTOP_SMOKE FAIL: ${error.stack || error}` : 'LOCAL_DESKTOP_SMOKE PASS: folder, decoding, waveform, seek, pause, next, source switch, invalid file, saved folder');
     if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(temporary, { recursive: true, force: true });
-    app.exit(error ? 1 : 0);
+    if (error) app.exit(1); else setImmediate(() => app.quit());
 }
 
 async function waitFor(predicate, label) {

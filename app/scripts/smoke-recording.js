@@ -6,7 +6,7 @@ process.env.BRIDGE_TOKEN='recording-fixture';process.env.INTEGRATION_PORT='24884
 for(const key of ['INTEGRATION_HOST','LASTFM_ENABLED','LASTFM_API_KEY','LASTFM_API_SECRET','LASTFM_SESSION_KEY'])delete process.env[key];
 dialog.showSaveDialog=async()=>({canceled:false,filePath:output});
 let finished=false;const timeout=setTimeout(()=>finish(Error('Recording smoke timed out')),30000);
-function finish(error){if(finished)return;finished=true;clearTimeout(timeout);console.log(error?'RECORDING_DESKTOP_SMOKE FAIL: '+error.stack:'RECORDING_DESKTOP_SMOKE PASS: generated microphone, PCM worklet, pause/resume, source cancellation, saved WAV and compact controls');try { if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(directory,{recursive:true,force:true}); } catch {} finally { app.exit(error?1:0); }}
+function finish(error){if(finished)return;finished=true;clearTimeout(timeout);console.log(error?'RECORDING_DESKTOP_SMOKE FAIL: '+error.stack:'RECORDING_DESKTOP_SMOKE PASS: generated microphone, PCM worklet, pause/resume, source cancellation, saved WAV and compact controls');try { if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(directory,{recursive:true,force:true}); } catch {} finally { if (error) app.exit(1); else setImmediate(() => app.quit()); }}
 async function wait(fn,label){const until=Date.now()+7000;while(Date.now()<until){if(await fn())return;await new Promise(r=>setTimeout(r,40));}throw Error('Timed out: '+label);}
 app.on('browser-window-created',(_e,window)=>window.webContents.once('did-finish-load',()=>setTimeout(async()=>{
  const evaluate=(code)=>window.webContents.executeJavaScript(code,true);console.log('MIC_CHECK renderer-ready');

@@ -34,7 +34,7 @@ function finish(error) {
     if (finished) return; finished = true; clearTimeout(deadline);
     player?.close(); if (recorder?.recording) recorder.stop(); server.close();
     console.log(error ? 'EMBEDDED_YTM_SMOKE FAIL: ' + (error.stack || error) : 'EMBEDDED_YTM_SMOKE PASS: isolated embedded playback, metadata, transport, hidden audio, native-window hide, capture PCM/pause/save and source pause. Generated fixture only; Google sign-in untested.');
-    if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(temporary, { recursive: true, force: true }); app.exit(error ? 1 : 0);
+    if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(temporary, { recursive: true, force: true }); if (error) app.exit(1); else setImmediate(() => app.quit());
 }
 async function waitFor(predicate, label) {
     const start = Date.now(); while (Date.now() - start < 8000) { if (failure) throw failure; if (await predicate()) return; await new Promise((resolve) => setTimeout(resolve, 40)); }

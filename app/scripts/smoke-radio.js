@@ -44,7 +44,7 @@ const deadline = setTimeout(() => finish(new Error('Radio desktop smoke timed ou
 function finish(error) {
     if (finished) return; finished = true; clearTimeout(deadline);
     console.log(error ? 'RADIO_DESKTOP_SMOKE FAIL: ' + (error.stack || error) : 'RADIO_DESKTOP_SMOKE PASS: source, cards/search, local-only frequency queue, waveform, hide, recording pause/resume, PCM WAV save and source exclusivity');
-    if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(temporary, { recursive: true, force: true }); app.exit(error ? 1 : 0);
+    if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(temporary, { recursive: true, force: true }); if (error) app.exit(1); else setImmediate(() => app.quit());
 }
 async function waitFor(predicate, label) {
     const started = Date.now();
