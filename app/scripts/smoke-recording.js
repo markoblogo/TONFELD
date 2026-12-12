@@ -23,7 +23,8 @@ app.on('browser-window-created',(_e,window)=>window.webContents.once('did-finish
   for(const zoom of [0.75,1,1.25,1.5]){window.webContents.setZoomFactor(zoom);window.setContentSize(Math.round(360*zoom),Math.round(116*zoom));await new Promise(r=>setTimeout(r,40));assert.equal(await evaluate(`(()=>{const box=document.getElementById('container').getBoundingClientRect();return ['radio-record-pause','radio-record-stop','volume-slider'].every(id=>{const r=document.getElementById(id).getBoundingClientRect();return r.width>0&&r.right<=box.right+1&&r.bottom<=box.bottom+1;});})()`),true);}
   console.log('MIC_CHECK scales-fit');
   // A source change must stop microphone capture, finalize the recording and save it.
-  await evaluate('window.electronAPI.setSource("ytm")');await wait(()=>fs.existsSync(output),'save on source change');
+  await evaluate('window.electronAPI.setSource("ytm")');// RadioRecorder removes the temporary file only after copyFile resolves.
+  await wait(()=>!fs.existsSync(path.join(directory,file))&&fs.existsSync(output),'completed save on source change');
   const bytes=fs.readFileSync(output);assert.equal(bytes.readUInt32LE(24),48000);assert.equal(bytes.readUInt32LE(40),bytes.length-44);assert.ok(bytes.subarray(44).some(v=>v!==0));
   assert.equal(await evaluate('fixtureOutput.stream.getTracks().every(t=>t.readyState==="ended")'),true);
   finish();
