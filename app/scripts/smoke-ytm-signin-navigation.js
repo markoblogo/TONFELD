@@ -14,7 +14,7 @@ const deadline = setTimeout(() => finish(Error('Synthetic sign-in navigation tim
 function finish(error) {
     if (finished) return; finished = true; clearTimeout(deadline); player?.close();
     console.log(error ? 'SIGNIN_NAVIGATION_SMOKE FAIL: ' + (error.stack || error) : 'SIGNIN_NAVIGATION_SMOKE PASS: synthetic form POST, Google-account to YouTube-account 302 handoff including the French account host, signin return, music-only IPC and visible blocked destination. No real Google authentication tested.');
-    fs.rmSync(temporary, { recursive: true, force: true }); app.exit(error ? 1 : 0);
+    if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(temporary, { recursive: true, force: true }); app.exit(error ? 1 : 0);
 }
 async function waitFor(predicate, label) {
     const start = Date.now(); while (Date.now() - start < 6000) { if (await predicate()) return; await new Promise((resolve) => setTimeout(resolve, 40)); }

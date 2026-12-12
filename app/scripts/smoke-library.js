@@ -31,7 +31,7 @@ function finish(error) {
     if (finished) return;
     finished = true; clearTimeout(deadline);
     console.log(error ? 'LIBRARY_DESKTOP_SMOKE FAIL: ' + (error.stack || error) : 'LIBRARY_DESKTOP_SMOKE PASS: multiple folders, tags, images, search, albums, queue, offline/reconnect, removal and original files');
-    fs.rmSync(temporary, { recursive: true, force: true });
+    if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(temporary, { recursive: true, force: true });
     app.exit(error ? 1 : 0);
 }
 async function waitFor(predicate, label) {

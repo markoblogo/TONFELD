@@ -20,7 +20,7 @@ const deadline = setTimeout(() => finish(new Error('Vinyl/playlist desktop smoke
 function finish(error) {
     if (finished) return; finished = true; clearTimeout(deadline);
     console.log(error ? 'VINYL_PLAYLISTS_SMOKE FAIL: ' + (error.stack || error) : 'VINYL_PLAYLISTS_SMOKE PASS: playlist CRUD, ordered queue, seek/pause, cover, collapsed/hidden frame suspension, scales, offline entries, source isolation and saved reload');
-    fs.rmSync(temporary, { recursive: true, force: true }); app.exit(error ? 1 : 0);
+    if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(temporary, { recursive: true, force: true }); app.exit(error ? 1 : 0);
 }
 async function waitFor(predicate, label) {
     const start = Date.now();

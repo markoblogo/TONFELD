@@ -17,7 +17,7 @@ app.quit = () => { quit = true; }; shell.openPath = async (file) => { opened = f
 dialog.showMessageBox = async () => { dialogCount++; return { response }; };
 const deadline = setTimeout(() => finish(Error('Update UI smoke timed out')), 20000);
 function finish(error) {
-    if (finished) return; finished = true; clearTimeout(deadline); window?.destroy(); fs.rmSync(temporary, { recursive: true, force: true });
+    if (finished) return; finished = true; clearTimeout(deadline); window?.destroy(); if (!process.env.TONFELD_SMOKE_PARENT_CLEANUP) fs.rmSync(temporary, { recursive: true, force: true });
     console.log(error ? 'UPDATES_DESKTOP_SMOKE FAIL: ' + (error.stack || error) : 'UPDATES_DESKTOP_SMOKE PASS: stable release discovery, inert release-note text, download/hash verification, cancellation, installer handoff/quit, preference and retained profile. Generated package only; no installer executed.');
     app.exit(error ? 1 : 0);
 }
