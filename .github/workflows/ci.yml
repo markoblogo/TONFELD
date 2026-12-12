@@ -28,7 +28,9 @@ jobs:
         working-directory: app
         run: |-
           brew install mpv ffmpeg pkg-config
-          npm run build:media
+          node_root="$(node -p "require('path').dirname(require('path').dirname(process.execPath))")"
+          test -f "$node_root/include/node/node.h"
+          npm_package_config_node_gyp_nodedir="$node_root" npm run build:media
       - name: Verify candidate identity and versions
         run: node app/scripts/check-release-version.js
       - name: Resolve artifact version
