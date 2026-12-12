@@ -1,0 +1,96 @@
+{
+  "extends": null,
+  "appId": "com.antonbiletskiy.tonfeld.studiopreview.time0261",
+  "productName": "TONFELD MEDIA Preview 0.26.1",
+  "extraMetadata": {
+    "name": "tonfeld-time-preview-0261",
+    "productName": "TONFELD MEDIA Preview 0.26.1",
+    "studioPreview": true,
+    "version": "0.26.1",
+    "studioPreviewBlock": "PLAYER-LIBRARY"
+  },
+  "directories": {
+    "output": "studio-preview-dist",
+    "buildResources": "assets"
+  },
+  "files": [
+    "src/**/*",
+    "renderer/**/*",
+    "plugins/**/*",
+    "package.json",
+    "assets/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "native/bin/ytmamp-location",
+      "to": "native/ytmamp-location"
+    },
+    {
+      "from": "licenses",
+      "to": "licenses"
+    },
+    {
+      "from": "node_modules/mediabunny",
+      "to": "licenses/mediabunny-1.66.7",
+      "filter": [
+        "LICENSE",
+        "package.json",
+        "src/**/*"
+      ]
+    },
+    {
+      "from": "native/runtime/darwin-arm64",
+      "to": "media"
+    },
+    {
+      "from": "native/bin/tonfeld-contact-sheets",
+      "to": "native/tonfeld-contact-sheets"
+    }
+  ],
+  "mac": {
+    "identity": "-",
+    "category": "public.app-category.video",
+    "icon": "assets/icon.png",
+    "entitlements": "native/macos/Entitlements.plist",
+    "entitlementsInherit": "native/macos/Entitlements.plist",
+    "extendInfo": {
+      "NSLocationUsageDescription": "Find nearby radio stations when requested.",
+      "NSMicrophoneUsageDescription": "Record audio only when requested."
+    },
+    "minimumSystemVersion": "27.2"
+  },
+  "asar": true,
+  "asarUnpack": [
+    "src/studio/framewright_bridge.py",
+    "src/studio/inspection_sheets.py",
+    "src/main/native/*.node"
+  ],
+  "fileAssociations": [
+    {
+      "ext": [
+        "mp3",
+        "wav",
+        "flac",
+        "m4a",
+        "aac",
+        "ogg",
+        "opus",
+        "aiff",
+        "aif",
+        "mp4",
+        "m4v",
+        "mov",
+        "mkv",
+        "webm",
+        "avi",
+        "ts",
+        "mts",
+        "m2ts",
+        "gif"
+      ],
+      "name": "TONFELD media",
+      "role": "Viewer",
+      "rank": "Alternate"
+    }
+  ]
+}

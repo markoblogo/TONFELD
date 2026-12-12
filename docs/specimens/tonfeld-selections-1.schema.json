@@ -1,0 +1,374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tonfeld:selections:1",
+  "title": "TONFELD selections 1",
+  "description": "Structural shape only. Also verify canonical hashes, NFC/sorting, unique identities, references, ranges and local binding coverage per companion contract. No filesystem grant or media acceptance.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "tonfeld-selections/1"
+    },
+    "packetId": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/imageSource"
+          },
+          {
+            "$ref": "#/$defs/videoSource"
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 256
+    },
+    "selections": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/imageChoice"
+          },
+          {
+            "$ref": "#/$defs/videoChoice"
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 256
+    },
+    "local": {
+      "$ref": "#/$defs/local"
+    }
+  },
+  "required": [
+    "schema",
+    "packetId",
+    "sources",
+    "selections"
+  ],
+  "$defs": {
+    "imageSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "kind": {
+          "const": "image"
+        }
+      },
+      "required": [
+        "sourceId",
+        "sha256",
+        "bytes",
+        "kind"
+      ]
+    },
+    "videoSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "kind": {
+          "const": "video"
+        },
+        "video": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "streamIndex": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "timeBase": {
+              "type": "string",
+              "pattern": "^[0-9]+/[1-9][0-9]*$",
+              "description": "Positive numerator and denominator; same exact spelling as source stream."
+            },
+            "timelineOrigin": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "unit": {
+                  "const": "seconds"
+                },
+                "numerator": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "denominator": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "unit",
+                "numerator",
+                "denominator"
+              ]
+            }
+          },
+          "required": [
+            "streamIndex",
+            "timeBase"
+          ]
+        }
+      },
+      "required": [
+        "sourceId",
+        "sha256",
+        "bytes",
+        "kind",
+        "video"
+      ]
+    },
+    "imageChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "selectionId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^\\u0000-\\u001f]+$"
+          },
+          "minItems": 0,
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "kind": {
+          "const": "image"
+        }
+      },
+      "required": [
+        "sourceId",
+        "selectionId",
+        "labels",
+        "kind"
+      ]
+    },
+    "videoChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "selectionId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^\\u0000-\\u001f]+$"
+          },
+          "minItems": 0,
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "kind": {
+          "const": "video-range"
+        },
+        "streamIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "time": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "unit": {
+              "const": "source-pts"
+            },
+            "timeBase": {
+              "type": "string",
+              "pattern": "^[0-9]+/[1-9][0-9]*$",
+              "description": "Positive numerator and denominator; same exact spelling as source stream."
+            },
+            "in": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "out": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "bounds": {
+              "const": "[in,out)"
+            }
+          },
+          "required": [
+            "unit",
+            "timeBase",
+            "in",
+            "out",
+            "bounds"
+          ]
+        },
+        "frames": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inFrame": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "outFrameExclusive": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "inFrame",
+            "outFrameExclusive"
+          ]
+        }
+      },
+      "required": [
+        "sourceId",
+        "selectionId",
+        "labels",
+        "kind",
+        "streamIndex",
+        "time",
+        "frames"
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selectionId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "sourceId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "locationId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/[^\\u0000]*$"
+        },
+        "root": {
+          "type": "string",
+          "pattern": "^/[^\\u0000]*$"
+        },
+        "witness": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "dev": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "ino": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "size": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "mtimeNs": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          },
+          "required": [
+            "dev",
+            "ino",
+            "size",
+            "mtimeNs"
+          ]
+        }
+      },
+      "required": [
+        "selectionId",
+        "sourceId",
+        "locationId",
+        "path",
+        "root",
+        "witness"
+      ]
+    },
+    "local": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "tonfeld-selections-local/1"
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/binding"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        }
+      },
+      "required": [
+        "schema",
+        "bindings"
+      ]
+    }
+  }
+}

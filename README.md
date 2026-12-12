@@ -1,16 +1,17 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="app/src/renderer/assets/tonfeld-wordmark.svg"><img alt="TONFELD" src="docs/branding/tonfeld-wordmark.svg" width="360"></picture>
 
+**Mac only / Apple Silicon (arm64).** A personal media player, shared on GitHub. Current development and future releases target macOS only; the bundled media core currently requires macOS 27.2+. [Platform policy](docs/cross-platform.md).
+
+
 [![CI](https://github.com/markoblogo/TONFELD/actions/workflows/ci.yml/badge.svg)](https://github.com/markoblogo/TONFELD/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/markoblogo/TONFELD)](LICENSE)
 
-A compact retro music player for local collections, online radio and YouTube Music. Formerly **YTMamp**. Starts paused in LOCAL mode and plays music from its original folders.
+A compact retro media player for local audio/video, collections, online radio and YouTube Music. Formerly **YTMamp**. Without an incoming file, starts paused in LOCAL mode. Play files directly or from their original music folders.
 
 ## Download
 
-Download **[TONFELD 0.12.0](https://github.com/markoblogo/TONFELD/releases/tag/v0.12.0)**: Apple Silicon Mac DMG/ZIP, Windows x64 installer/ZIP, Linux x64 AppImage/DEB and the optional Chromium companion. SHA256SUMS covers the distributable packages.
+[TONFELD 0.27.0 for Apple Silicon](https://github.com/markoblogo/TONFELD/releases/tag/v0.27.0) requires macOS 27.2+. Choose the DMG or app ZIP. The [release notes](docs/releases/v0.27.0.md) describe ad hoc signing, installation and the separate matching media sources.
 
-This release combines vinyl/playlists, internal YouTube Music and managed installer updates. Candidate and publication CI passed on all three platforms: 143 tests plus 13 repeated integration checks, generated desktop flows and Mac package checks. The owner accepted the preceding 0.11.3 updater preview on Mac. All published packages and a production 0.11.3-to-0.12.0 Mac download were verified; the owner subsequently confirmed that the real 0.11.3-to-0.12.0 update and retained-data check worked on Mac. See [release verification](docs/releases/v0.12.0-verification.md).
-
-Mac packages are ad-hoc signed, not Apple-notarized. Windows builds are unsigned. Existing 0.11.3 users can choose Help / Check for updates; older apps need a manual installation. The companion is optional for internal YouTube Music.
+Open files directly, drop them on the window or Dock, use the timeline and media keys, switch tracks and subtitles, and save bookmarks. The mixed queue, recents, favourites and playlists work alongside radio and YouTube Music.
 
 ## Listen
 
@@ -43,7 +44,7 @@ Internal YT recording needs no companion and captures neither microphone nor all
 
 ## Install and update
 
-Quit the older player. On Mac, open the DMG and drag TONFELD into Applications, replacing the app, then reopen. Windows uses the normal installer; Linux uses DEB or a manually replaced AppImage. Keep the existing app profile: it holds settings, collections, playlists, saved stations/cities and the internal music session. The legacy application ID and profile paths remain compatible.
+Quit the older player. On Mac, open the DMG and drag TONFELD into Applications, replacing the app, then reopen. Keep the existing app profile: it holds settings, collections, playlists, saved stations/cities and the internal music session. The legacy application ID and profile paths remain compatible.
 
 The first update-capable version needs one manual installation. Thereafter use **Help / Check for updates** or the tray/menu-bar entry. Review the version and changes, explicitly download, then open the verified system installer. Optional once-daily startup checks do not download or interrupt music. A recording must be saved/discarded before installation. See [updating, integrity checks and recovery](docs/updating.md).
 
@@ -67,19 +68,29 @@ HTTP/WebSocket bind to loopback by default; LAN exposure requires authentication
 
 Node.js 22.12+; CI uses Node.js 24.
 
+Select [STUDIO](docs/studio.md) in the same window for saved sessions, timed notes, [A/B comparisons](docs/studio-ab.md), [inspection packs](docs/studio-inspection.md) and [Framewright selections](docs/fw-local-4-selection-contract.md).
+
+The owner-selected development direction is one local audio/video player, suitable
+for opening files directly and eventually acting as the Mac default media app.
+The [unified implementation order](docs/roadmap/multi-source-player.md) connects
+playback, files, library, review, online sources and recording on one foundation.
+This is the development plan, not a claim that the current preview handles all formats.
+
 ```sh
 git clone https://github.com/markoblogo/TONFELD.git
 cd TONFELD/app
+brew install mpv ffmpeg pkg-config
 npm ci
+npm run build:media
 npm run check
 npm audit --audit-level=high
 npm run pack
 npm start
 ```
 
-[Contributing](CONTRIBUTING.md) explains the generated Electron checks and native-test boundaries. Mac packaging needs Xcode command-line tools for the location helper. Brand vectors/raster assets need no runtime font download. No new runtime dependency was added for vinyl, internal music or managed updates.
+[Contributing](CONTRIBUTING.md) explains the generated Electron checks and native-test boundaries. Building needs an Apple Silicon Mac, Xcode command-line tools and the documented Homebrew SDK; the packaged player carries its runtime. Brand vectors/raster assets need no runtime font download. No new runtime dependency was added for vinyl, internal music or managed updates.
 
-See [roadmap](docs/roadmap/multi-source-player.md), [changelog](CHANGELOG.md), [platform support](docs/cross-platform.md) and [license](LICENSE). TONFELD is independent of Google, YouTube and the vintage electronics brands that inspired its visual direction.
+See [roadmap](docs/roadmap/multi-source-player.md), [changelog](CHANGELOG.md), [Mac platform policy](docs/cross-platform.md) and [license](LICENSE). TONFELD is independent of Google, YouTube and the vintage electronics brands that inspired its visual direction.
 
 <!-- ABVX:ECOSYSTEM:BEGIN -->
 ## ABVX ecosystem

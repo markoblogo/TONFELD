@@ -1,13 +1,10 @@
 // --- State & Handlers ---
-let isSeeking = false;
-let seekThrottleTimer = null;
-let lastDuration = 0;
 let commandCounter = 0;
 let isDraggingVolume = false;
 let volumeCooldownTimer = null;
 let uiVolume = 0.5;
 let playbackSource = 'local';
-window.electronAPI.onSourceChange((value) => { playbackSource = value; wavePlaying = false; lastWaveData = null; useFallback = true; refreshWave(); });
+window.electronAPI.onSourceChange((value) => { if (value !== playbackSource) timeline.update({}); playbackSource = value; wavePlaying = false; lastWaveData = null; useFallback = true; refreshWave(); });
 const DEBUG_OVERLAY = false;
 const DEBUG_UI = false;
 
@@ -18,12 +15,11 @@ function sendCommand(type, cmd, extra = {}) {
     window.electronAPI.sendCommand(msg);
 }
 
-function formatTime(sec) {
-    if (isNaN(sec) || sec === null || sec < 0) return '--:--';
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-}
+const timeline = PlayerTimeline.attach(document, window, valueSec => sendCommand('cmd', 'seek', { valueSec }));
+let timelineTrack;
+window.electronAPI.onDirectMediaCommand(command => {
+    if (command.action === 'load' || command.action === 'unload') timeline.cancel();
+});
 
 window.electronAPI.onStatusChange((status) => {
     const led = document.getElementById('status-led');
@@ -42,9 +38,7 @@ window.electronAPI.onStatusChange((status) => {
         if (statusUpper.includes('NEED')) {
             document.getElementById('title').innerText = 'YouTube Music';
             document.getElementById('artist').innerText = 'OPEN: choose music or sign in';
-            document.getElementById('timer').innerText = '--:-- / --:--';
-            document.getElementById('progress-bar').value = 0;
-            document.getElementById('progress-fill').style.width = '0%';
+            timeline.update({});
         }
     } else {
         led.classList.add('offline');
@@ -200,9 +194,12 @@ window.electronAPI.onVolStatus((status) => {
 // (Declarations moved to top)
 
 window.electronAPI.onTrackUpdate((track) => {
+    const identity = track?.mediaId || track?.title;
+    if (!track || identity !== timelineTrack) timeline.update({});
+    timelineTrack = identity;
     if (!track) {
         document.getElementById('title').innerText = playbackSource === 'radio' ? 'Radio' : playbackSource === 'ytm' ? 'YouTube Music' : 'TONFELD';
-        document.getElementById('artist').innerText = playbackSource === 'radio' ? 'Open LIBRARY to choose a station' : playbackSource === 'ytm' ? 'OPEN: choose music or sign in' : 'Choose a music folder';
+        document.getElementById('artist').innerText = playbackSource === 'radio' ? 'Open LIBRARY to choose a station' : playbackSource === 'ytm' ? 'OPEN: choose music or sign in' : 'Cmd+O: file · ADD: music folders';
         return;
     }
     document.getElementById('title').innerText = track.title;
@@ -291,36 +288,6 @@ document.getElementById('repeat-btn').onclick = () => {
     sendCommand('cmd', 'repeat');
 };
 
-// --- Progress Bar ---
-const progressBar = document.getElementById('progress-bar');
-
-progressBar.addEventListener('pointerdown', (e) => {
-    console.log(`[DEBUG] CLICK progress pointerdown at x=${e.offsetX}`);
-    if (!isNaN(lastDuration) && lastDuration > 0) isSeeking = true;
-});
-
-progressBar.onmousedown = () => {
-    if (!isNaN(lastDuration) && lastDuration > 0) isSeeking = true;
-};
-
-progressBar.oninput = (e) => {
-    if (isNaN(lastDuration) || lastDuration <= 0) return;
-
-    const percent = e.target.value / 100;
-    document.getElementById('progress-fill').style.width = (percent * 100) + '%';
-    const seekSec = percent * lastDuration;
-
-    // Throttle seek commands
-    if (!seekThrottleTimer) {
-        sendCommand('cmd', 'seek', { valueSec: seekSec });
-        seekThrottleTimer = setTimeout(() => {
-            seekThrottleTimer = null;
-        }, 100);
-    }
-};
-
-// (Moved to top)
-
 function logStats() {
     const root = document.getElementById('container').getBoundingClientRect();
     const controls = document.getElementById('bottom-bar').getBoundingClientRect();
@@ -339,36 +306,10 @@ function logStats() {
 
 window.electronAPI.onStateUpdate((state) => {
     if (wavePlaying !== !!state.playing) { wavePlaying = !!state.playing; refreshWave(); }
+    document.getElementById('play-pause-btn').dataset.playing = String(!!state.playing);
     document.getElementById('play-pause-btn').textContent = state.playing ? 'Pause' : 'Play';
     document.getElementById('play-pause-btn').setAttribute('aria-label', state.playing ? 'Pause playback' : 'Start playback');
-    lastDuration = state.durationSec;
-    if (isSeeking) return;
-
-    const timerEl = document.getElementById('timer');
-    const progressEl = document.getElementById('progress-bar');
-    const progressFill = document.getElementById('progress-fill');
-
-    if (!state.durationSec || isNaN(state.durationSec) || state.durationSec <= 0) {
-        timerEl.innerText = `${formatTime(state.positionSec)} / --:--`;
-        progressEl.value = 0;
-        progressFill.style.width = '0%';
-        progressEl.classList.add('disabled');
-        console.log(`[Renderer] State received: duration unknown/NaN. Reseting bar.`);
-    } else {
-        timerEl.innerText = `${formatTime(state.positionSec)} / ${formatTime(state.durationSec)}`;
-        const percent = (state.positionSec / state.durationSec) * 100;
-        progressEl.value = percent;
-        progressFill.style.width = percent + '%';
-        progressEl.classList.remove('disabled');
-        lastDuration = state.durationSec;
-        console.log(`[Renderer] State received: ${Math.round(state.positionSec)}s / ${Math.round(state.durationSec)}s. Bar updated: ${Math.round(percent)}%`);
-    }
-    logStats();
-});
-
-// (Shadowing removed to fix SyntaxError)
-window.addEventListener('mouseup', () => {
-    isSeeking = false;
+    timeline.update(state);
 });
 
 // --- Initialization ---

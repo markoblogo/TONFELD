@@ -16,8 +16,6 @@ function newer(a, b) { const aa = version(a), bb = version(b); for (let i = 0; i
 function assetName(v, platform, arch, portable = false) {
     version(v);
     if (platform === 'darwin' && arch === 'arm64') return `TONFELD-${v}-mac.dmg`;
-    if (platform === 'win32' && arch === 'x64') return `TONFELD-${v}-win.exe`;
-    if (platform === 'linux' && arch === 'x64') return `TONFELD-${v}-linux.${portable ? 'AppImage' : 'deb'}`;
     return '';
 }
 function checkedURL(value) {

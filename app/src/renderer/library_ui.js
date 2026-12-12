@@ -36,12 +36,16 @@
         $('queue-toggle').setAttribute('aria-label', value ? 'Collapse library' : 'Open library');
         $('queue-toggle').setAttribute('aria-controls', source === 'radio' ? 'radio-library' : 'local-queue');
         api.setQueueVisible(value);
-        if (value) $(source === 'radio' ? 'radio-search' : 'library-search').focus();
+        if (value && source==='local' && !window.localSpecialView && !$('file-video-panel').hidden) $('view-queue').click();
+        if (value && (!window.localSpecialView || source!=='local')) $(source === 'radio' ? 'radio-search' : 'library-search').focus();
     }
     window.setLibraryVisible = setVisible;
     window.getLocalLibraryResults = () => results.filter((item) => item.id && mode === 'tracks');
     window.setLocalLibraryView = (value) => {
-        const lists = value === 'playlists' || value === 'queue';
+        $('view-media').setAttribute('aria-pressed',String(value==='media'));
+        const lists = value==='media' || value === 'playlists' || value === 'queue' || value === 'recent';
+        $('view-recent').setAttribute('aria-pressed',String(value==='recent'));
+        $('local-queue').classList.toggle('show-lists',lists);
         $('library-results').hidden = lists; $('list-manager').hidden = !lists;
         $('list-actions').hidden = lists; $('album-detail').hidden = lists || !albumId;
         $('view-playlists').setAttribute('aria-pressed', String(value === 'playlists'));
@@ -98,8 +102,8 @@
         rendered = 0;
         $('queue-tracks').replaceChildren(); $('album-grid').replaceChildren();
         $('queue-tracks').hidden = mode !== 'tracks'; $('album-grid').hidden = mode !== 'albums';
-        $('view-tracks').setAttribute('aria-pressed', String(mode === 'tracks'));
-        $('view-albums').setAttribute('aria-pressed', String(mode === 'albums'));
+        $('view-tracks').setAttribute('aria-pressed', String(!window.localSpecialView && mode === 'tracks'));
+        $('view-albums').setAttribute('aria-pressed', String(!window.localSpecialView && mode === 'albums'));
         $('library-count').textContent = filtered.length + ' / ' + tracks.length + ' tracks';
         $('library-empty').hidden = results.length > 0;
         $('library-empty').textContent = tracks.length ? 'No music matches this search.' : 'Add your music folders to build the library.';

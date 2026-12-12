@@ -289,3 +289,399 @@ PRs #21/#22/#23 are merged. Main merge d4f0a6da68054174bd4ccf3dad10a6de6fafb97d 
 Final optional service diagnostic decoded Nantes 33/33 and Kyiv 28/35 with one unresolved counterpart. The preceding preview diagnostic was 29/35; availability varies. These are remote decoding results, not native listening guarantees. Native 0.11.3 preview was accepted by the owner; the actual 0.11.3-to-0.12.0 in-app installer cycle remains a final follow-up. No TV/transcription or further feature work is started.
 
 Native final checkpoint, 8 December 2026: after the published 0.12.0 update instructions (Help / Check for updates, download, normal Mac replacement, reopen and retained settings/playlists/internal-account check), the owner reported that everything worked. This closes the user-driven 0.11.3-to-0.12.0 update acceptance on the owner's Mac. It does not imply interactive Windows/Linux acceptance or independent observation of every negative test. The agreed updates/audit/documentation/release block is complete.
+
+## STUDIO technical prototype — 11 December 2026
+
+The separately authorised prototype passed local qualification on Apple M4 / 16 GiB,
+Electron 44.11.1 / Chromium 152. Five generated 1080p H.264 cases cover fractional
+FPS, VFR, nonzero timeline/audio offsets, no audio, and missing color tags.
+The real renderer confirmed source-frame PTS; FFmpeg PNGs matched the selected
+source frame's decoded pixels. WAV duration, initial silence and later source-tone
+presence were checked separately. No owner listening or model audio analysis occurred.
+
+Native checks passed token/origin enforcement, permitted roots, stale/overlapping
+commands, cancellation/partial cleanup, missing/changed sources and browser preview
+followed by exact paused presentation. A 20-minute 320x180 source passed late seek
+and export; long 1080p/4K performance is not qualified. The maximum sampled sum of
+Electron working sets was about 507 MiB, excluding FFmpeg and not a continuous peak.
+
+The actual ad-hoc-signed standalone .app passed startup, bundled Mediabunny decode,
+seek and PNG/WAV/MP4 export, with covered source/license files present.
+The ordinary PLAYER also passed its generated native local-playback smoke test.
+Local checks: 147 Node tests + 13 repeated API checks; 7 separate FFmpeg tests;
+high-level audit passed with the existing 11 moderate findings; both package
+configurations built. No CI, public release or owner acceptance is asserted.
+
+Untagged sources visibly warn about unqualified preview color. See
+[prototype runbook and limitations](studio-prototype.md) and the
+retained qualification summary (private QA).
+The UI reference research is retained in
+[private Lazyweb Agentic Search](https://www.lazyweb.com/agentic-search/1e9149b3-73f5-4475-9479-edd8bedd00cc).
+
+## Integrated STUDIO reviews — 11 December 2026
+
+The authorised session/note/Framewright block passed on the same Apple M4 / 16 GiB
+Mac. In a real Electron run, PLAYER continued playing a generated local track
+while STUDIO used its own persistent partition and transport. Two review sessions
+kept their own positions, ranges, notes and text/status history. UI note entry,
+resolve/reopen/edit and jump-to-frame passed. Closing/reopening STUDIO restored
+the selected review, confirmed frame, notes, range and project binding.
+
+The installed Framewright project library was exercised against generated private
+schema-2 projects. Import grants only the selected retained source file. Exchange
+registered the packet plus PNG/WAV/MP4/receipt under one project lock, with a
+technical/pending observation and source dependency. Repeated exchange was
+idempotent. A changed project source pin was rejected without mutating the project.
+No creative/listening approval or production step completion was asserted.
+
+The actual ad-hoc-signed TONFELD STUDIO Preview 0.13.0 .app passed decode, export,
+five-artifact exchange and two hard process restarts. Completed reviews recovered;
+an in-flight export recovered as interrupted, with no registered final directory.
+Dead-writer lock recovery and idempotent exchange after restart passed. The Python
+adapter was verified in app.asar.unpacked. The preview has its own identity/profile
+and no automatic public updater; it is not notarized or publicly released.
+
+Verification: clean npm ci; 152 Node tests + 13 repeated API checks; 7 separate
+FFmpeg checks; installed Framewright qualification; native integrated workspace
+and packaged process-recovery checks. npm audit --audit-level=high passed with
+11 existing moderate build-dependency findings. Both normal and private preview
+package builds and codesign verification passed. Generated media/projects only;
+owner acceptance, audible listening and long 1080p/4K performance remain separate.
+
+See [STUDIO runbook](studio.md) and
+retained qualification evidence (private QA).
+
+## TF-STUDIO-001 — targeted fix and retest, 11 December 2026
+
+Independent FW acceptance of private Preview 0.13.0 found 15 passing scenarios
+and a blocking ordinary-Quit error after interrupted export recovery. The earlier
+packaged qualification killed its process at teardown and did not verify this
+ordinary-Quit path; its prior pass does not imply this scenario passed.
+
+The same native workspace command reproduced UNKNOWN_JOB (exit 1) before the fix
+and passed (exit 0) afterward. The shared window now delegates shutdown to the
+workspace that owns the live engine. Historical interrupted/unavailable jobs are
+preserved, not cancelled as live jobs. Actual save errors still reject close and
+allow a later successful retry, with notes and pending position preserved.
+
+Native window-close checks passed for restored interrupted/cancelled/unavailable/
+complete history, preserving notes and continued PLAYER playback. Standalone
+prototype close cancelled its live export. The actual Preview 0.13.1 .app passed
+real interrupted-export recovery followed by ordinary app.quit(), confirmed exit
+code 0 without a signal, repeated reopening, cancelled/complete/unavailable Quit,
+and a new successful export plus idempotent five-artifact FW exchange. Inspector
+was an ephemeral loopback test-launch option, not an application configuration.
+
+Verification: 153 Node tests + 13 API checks, 7 FFmpeg checks, real installed-FW
+source-pin/idempotence checks, standalone native and integrated native checks,
+both package builds and codesign verification. Media/projects in this fix retest
+were generated/private fixtures. Independent FW acceptance of 0.13.1 on the real
+material remains pending; no A/B approval, public release, commit or push asserted.
+
+Evidence: fix qualification (private QA).
+
+## Bounded A/B block — private Preview 0.14.0, 11 December 2026
+
+FW's independent 0.13.1 acceptance closed TF-STUDIO-001 and authorised this
+development block. New A/B acceptance and public release remain separate gates.
+
+Local verification passed 161 Node tests + 13 API checks, both real-library FW
+review/1 and review/2 checks, native integrated A/B and standalone media cases,
+and the final packaged .app. The actual UI exercised explicit pins, different FPS
+and offset, manual sections and unmapped gaps, an explicit operator decision,
+pixel-identical PNG evidence from both sources, missing/changed B, inactive-A pin
+refusal without project mutation, idempotent two-dependency exchange, restored
+pair/mapping/decision and continued PLAYER playback. Restored job close cases
+interrupted/cancelled/complete/unavailable are retained in the native and packaged
+checks. A hidden STUDIO seek acknowledged its frame and restored the idle policy.
+
+The actual .app additionally passed 30-to-24-fps comparison, source-specific PTS,
+evidence capture, review/2 retry after restart and ordinary Quit with confirmed
+code 0/signal null. Exact preview events from a hidden video element cannot reset
+the confirmed canvas frame: the same targeted regression failed before that fix
+and passed afterward, with broader checks captured.
+
+A read-only copy of FW's existing 0.13.1 profile loaded with 7 sessions / 9 notes
+and all history data unchanged. The original manifest bytes remained unchanged;
+no owner media was opened by that structural compatibility check. Runtime tests
+used generated sources and disposable projects. No owner listening, creative
+acceptance, long-source performance or independent FW A/B acceptance is asserted.
+
+Normal and preview packages built; signatures and bundled-source equality were
+checked. Audit passed the high threshold with 11 existing moderate findings.
+See [A/B runbook](studio-ab.md) and
+qualification evidence (private QA).
+
+## Independent FW acceptance of 0.14.0 — 11 December 2026
+
+The canonical FW approval/report records ACCEPTED FOR RETAINED SCOPE and 15 groups
+PASS for the delivered ZIP SHA-256
+ae91fc724d11d1f2cde756f279a148d93386ab03ba6a1749f62ba6eda3b215c0.
+FW-LOCAL-1 is closed; no confirmed application defect was found. Reported checks
+cover 30/24 fps, signed offset and explicit sections/gap refusal, all eight exact
+comparison PNGs, byte-identical single-export PCM, both pins, review/2 replay
+before/after restart, review/1, PLAYER and lifecycle. Seven earlier sessions,
+nine notes/history, the original profile/checkpoint and production masters were
+preserved. TF-STUDIO-001 did not recur. Driver/setup incidents were classified
+separately, without changing TONFELD code.
+
+This entry records the independent report; it is not another execution of the
+author's 161 tests/13 API checks. Evidence and full scope limitations are linked
+from the acceptance record (private QA).
+Keep all locally retained profile/media/evidence files. The next step is
+FW-LOCAL-2 in an appropriate existing correction cycle. No further feature block,
+separate film launch, public release, creative/listening acceptance, HDR/4K or
+other-platform qualification follows from this approval.
+
+The owner/FW separately reports an old affiliate-role validation problem in the
+general-plan HTML summary; canonical plan status was already updated by FW.
+That issue is outside this TONFELD acceptance and was not investigated here.
+
+## FW-LOCAL-3 — private Preview 0.15.0, 11 December 2026
+
+The owner selected bounded inspection packs after the accepted 0.14.0 baseline.
+Developer qualification passed; independent FW acceptance remains pending.
+See [contract and operator entry point](studio-inspection.md) and
+complete evidence (private QA).
+
+- 27 real PNGs from unchanged sample media v2/v3 and portrait sources matched separate
+  FFmpeg RGB pixel hashes. V2/v3 each requested 11 frames: 13 files including sheet
+  and manifest, 6,090,232 / 4,869,326 bytes, 48.274 / 23.345 seconds in the recorded run.
+  Portrait requested five frames: seven files, 5,517,765 bytes, 7.456 seconds.
+- 48 requests / three sheets, duplicate request correspondence, full-list validation,
+  explicit numbered VFR with origin=2 seconds, final frame and excluded duration passed.
+  Changed source copy, missing source immediately before promotion, changed outputs,
+  traversal and symlinks refused without project mutation. Masters were rehashed unchanged.
+- The actual .app in a separate external-disk checkpoint/profile passed active-B pinning,
+  inspection complete/Quit/restart/reuse/exchange, cancel, hard kill/interrupted recovery,
+  ordinary Quit after interruption and successful later inspection. Seven process starts
+  reached ready in 5.93–11.24 seconds; startup performance is not claimed fixed.
+- Native PLAYER+STUDIO passed independent playback/partitions, sessions/notes/ranges,
+  A/B smoke, review/1–2, exchange deduplication and restored terminal-history close.
+  An initial GUI harness click raced the renderer's API range revision and was correctly
+  refused with SESSION_CONFLICT. The harness now waits for the displayed saved range;
+  the final run passed. No application behavior was changed for this harness issue.
+- npm ci passed using a temporary cache after the first environment failure; 163 Node
+  and 13 API tests passed in the permitted loopback runtime; four focused contract
+  tests and Python syntax passed. Audit: 11 existing moderate, zero high/critical.
+  Normal PLAYER and private Preview builds and deep/strict signatures passed (ad-hoc).
+  Eight relevant packaged runtime files matched source hashes.
+
+The original public app/profile, retained masters and FW production checkpoint were
+not modified. No creative/listening/full-film acceptance or public release is asserted.
+FW must independently execute its five groups and actually open the sheets/full PNGs
+before recording an observation. Developer visual layout inspection is a separate event.
+
+## UX-1 — private Preview 0.16.0, 11 December 2026
+
+The owner superseded the two-window presentation: normal startup is PLAYER;
+LOCAL / YT MUSIC / RADIO / STUDIO are modes in one native window. STUDIO retains
+its independent partition/transport and all previous agent contracts.
+The owner then requested literal reuse of PLAYER components after rejecting the
+first, flatter approximation. See [UX contract](studio-ux.md) and
+qualification (private QA).
+
+Native shell PASS: one actual BrowserWindow at startup and after STUDIO entry;
+lazy creation; mode round trip; same session and confirmed frame; independent
+PLAYER audio; distinct partitions/preloads; icon names/tooltips; computed-style
+matching for shared PLAYER buttons/window controls; 800×560 without page overflow.
+Visual inspection covered 1120×760 empty/video and 800×560 video states. The shared
+CSS and SVG wordmark are the existing PLAYER components, not recreated assets.
+
+The full workspace/A-B/native media/history smoke passed using the pane, including
+restored interrupted/cancelled/unavailable/complete history close. Actual packaged
+0.16.0 passed review/1–2 and inspection exchange, ordinary Quit/restart, cancellation,
+hard-kill recovery and successful later inspection in a disposable external-disk
+checkpoint/profile. Twelve packaged UX runtime files matched source hashes.
+
+npm ci, 163 Node + 13 API tests, private/normal builds and deep/strict signatures
+passed. Audit has zero high/critical and 11 existing moderate findings. One
+intermediate routing test run lacked a CommonJS module object in its VM; the fixture
+was corrected and the complete suite rerun successfully. Owner visual acceptance,
+independent FW inspection acceptance, and public release remain separate gates.
+
+
+## MEDIA-1 — private Preview 0.17.0, 11 December 2026
+
+Qualified on this Apple Silicon Mac / macOS 27.2.1 / Electron 44.11.1. See
+[local-media contract](local-media.md) and pinned donors (private QA).
+
+- `npm ci`, `npm run check`: 167 Node tests + 13 API tests pass; high/critical npm
+  audit findings: zero (11 existing moderate build-tool findings). Standard package
+  build and private package build pass; final private sources compared byte-for-byte.
+- Installed libmpv 0.42.0: 14/14 generated format cases pass for duration, advance,
+  settled pause, seek and video pixels; H.264 replay after EOF also passes. Actual
+  Chromium subset is 11/13 ordinary fixtures; AIFF and MPEG-4/AVI are rejected there.
+- Actual root window passes early/warm file events, native Cmd+O picker, exact-file
+  grants, no library-folder registration, GIF animation/pause/seek/loop and isolation.
+- Actual packaged macOS LaunchServices: 11 checks pass, including cold Unicode path,
+  one PID/window on warm opens, EOF replay, fullscreen, GIF/finite replay, AVI,
+  PLAYER/STUDIO round trip, refreshed paused frame after hidden seek and ordinary Quit.
+- Finder metadata-only ctime/xattr updates no longer revoke ordinary-file access;
+  identity/size/mtime and canonical no-follow file handles remain checked. Exact
+  evidence stays hash-bound in STUDIO. EOF replay waits for native pause + rewind.
+- FFmpeg/ffprobe 9.1: workspace/A-B/export/FW pass and 7 exact-media checks pass.
+  Final packaged regression passes range + review/1, ordinary Quit/restart/restore,
+  A/B FPS/offset, review/2 idempotence, inspection exchange/cancel/hard-kill recovery,
+  ordinary Quit after interrupted inspection and successful inspection afterwards.
+- Inspection prerequisite restored to Homebrew Python 3.15.3 + Pillow 13.0.0; earlier
+  Pillow 12.0.0 belonged to Python 3.14. Homebrew also upgraded its installed dependents
+  img2pdf and OCRmyPDF; launcher checks pass. No owner PDFs were processed.
+
+Finder test profiles use `/private/tmp`, outside protected Documents. A profile in
+Documents blocked on reading settings before the media engine was loaded; that
+harness setup is not the normal Application Support profile. All project/media
+fixtures are disposable; owner profiles, notes and production masters are not used.
+
+Private app signature validates, ad-hoc / not notarized. The native software surface
+is capped at 960x540 and links to this Mac's Homebrew libmpv. Portable runtime,
+GPU/4K/HDR, all codec profiles, independent owner/FW acceptance and public release
+are not established by these checks. Preview output and evidence use the shared
+chat outputs directory; public version fields remain 0.12.0.
+
+
+## Private Preview 0.18.0 / MEDIA-2 — 11 December 2026
+
+On this Mac arm64 / macOS 27.2.1, the signed private package carries 52 native
+runtime files (42 formulae; about 64 MiB), including libmpv, FFmpeg and ffprobe.
+Native AppKit/CoreGraphics contact sheets remove the Python/Pillow prerequisite.
+The declared minimum is macOS 27.2, matching this libmpv binary's load commands.
+The previous 0.17 software-size limit and installed-library requirement are superseded.
+
+- `npm ci`, `npm run check`: PASS (167 Node + 13 API checks). High-level audit:
+  no high/critical findings; 11 moderate findings remain in the dependency tree.
+- Native generated format matrix: 14/14 PASS after synchronized callback lifetimes.
+  Exact media checks: 7/7 PASS, including frame pixels and PCM comparisons.
+- Full-HD + 4K native buffers, physical viewport resize and invalid-size refusal:
+  PASS; actual GUI canvas 3840x2160 verified. This is not a sustained 4K/30 claim.
+- Final signed package Finder regression: 11 checks PASS, including cold/warm file
+  delivery, one PID/window, Unicode, EOF replay, GIF pause/seek/replay, fullscreen,
+  Studio round-trip, hidden paused-frame refresh, no folder registration and Quit.
+- Relocated GUI package: 6 checks PASS with empty external tool/DYLD paths and
+  loaded-image audit showing no Homebrew libraries. Renderer sandbox/isolation on.
+- Separate OS-denied backend proof: 5 checks PASS while Homebrew, /usr/local,
+  Python and CLT paths are unreadable: libmpv 4K, exact export and native sheets.
+- Full final packaged STUDIO/FW regression PASS: review/1, repeat after restart,
+  interrupted/cancelled/unavailable export recovery and normal Quit, notes,
+  A/B across FPS, review/2 deduplication, inspection lifecycle/cancellation/crash
+  recovery and FW exchange. Only generated media, profiles and FW projects used.
+- Actual package load-command closure and deep/strict ad-hoc signature: PASS.
+  Public and private package builds recorded in delivery logs; no release published.
+
+An intermediate Finder run crashed during Studio startup. The donor callback
+lifetime race was corrected and the harness now awaits Studio creation before
+inspecting its contents. Final signed-package Finder and relocated GUI runs PASS.
+Intermediate logs are retained with the final evidence; root-cause attribution
+between the two changes is not established by those final passes alone.
+
+The companion source archive contains 51 pinned archives, exact recipes/receipts,
+component licenses, N-API headers and application/build source. GPU rendering,
+HDR/color accuracy, sustained high-frame-rate UHD and older-Mac/cross-platform
+qualification remain outside this block. Public release and owner/FW creative
+acceptance remain separate. Controlled tests used disposable profiles and generated
+media/FW projects; no production masters were used. After an intermediate crash,
+LaunchServices also started a process without explicit test-profile arguments; it
+was stopped. Its profile access was not established by the qualification harness.
+
+
+## Private Preview 0.18.1 — FW-018-001, 11 December 2026
+
+The received independent FW decision for 0.18.0 is FIX AND RETEST:24 PASS,
+9 PARTIAL,1 FAIL,1 BLOCKED,1 NOT_TESTED. The failed geometry was reproduced on
+both MP4/GIF:800×566 at (620,635),245 logical points below workArea bottom956.
+After the scoped fix the same command returns (620,390,800,566); audio restores
+(620,635,360,116). Native matrix83 PASS (40 format/scale/corner transitions plus
+fullscreen return, smaller workArea and one-window STUDIO). Display-area change
+is simulated inside the test process; physical multi-monitor is not established.
+Geometry unit tests cover negative origins. npm ci/check/audit/standard+Preview
+pack pass;171 Node+13 API tests. Finder11 checks and packaged STUDIO narrow
+regression (7 process starts, range/review/1, restore, A/B/review/2 deduplication,
+inspection cancellation/crash recovery/FW) pass. Signature/closure valid.
+All54 media runtime/addon/native-helper binaries match0.18.0 byte-for-byte;
+85 other packaged source files unchanged. Captured local classification FIX_PROVEN
+is not independent FW approval. Remaining native/auth/recording/A-B/status/soak
+coverage stays as reported by FW. See testing/fw-retest-0.18.1-2026-12-11.md.
+
+## Private Preview 0.18.2 — cumulative completion, 11 December 2026
+
+Local cumulative matrix:35 PASS /1 PARTIAL;24 inherited independent FW passes
+are explicitly distinguished from11 newly closed gaps. No FW approval/release.
+Native MP3/MP4/GIF pickers/cancel, authorized YTM/radio, live/pending recording
+save/discard/replay, mode/draft/range isolation, shared control states,800×560
+Studio at100/125%, and real Retina UHD fullscreen were exercised. New FW-018-002:
+focused Escape reached0.18.1 but did not exit fullscreen. Explicit main-window
+handling in0.18.2 passes the identical captured target; FIX_PROVEN,171+13 tests.
+Exact delivered0.18.1 and0.18.2 each passed13-start packaged lifecycle and120s
+post-interruption autosave soak with12 mutations; ordinary Quit exits after
+complete/interrupted/cancelled/unavailable. Native Studio X on0.18.2 exits0.
+Six native A/B decision PNGs are pixel-exact to independent source decode.
+Nonempty frozen FW plan/10steps and foreign creative/listening rows survive
+review1/review2/inspection+retries.10legacy sessions/13notes and collection/queue
+JSON preserve stored data in a copied profile. Signature and media package pass.
+
+L-08 remains PARTIAL. Before final native setup21 original hashes matched;
+a stale QA launcher path then caused CUA to briefly launch0.18.2 without explicit
+userData. It was closed; default private settings.json changed. Final20/21 hashes
+match, including masters/checkpoints/library/playlists; pre-launch setting values
+were not retained, so no guessed restoration. Earlier FW historical development
+profile also remains UNKNOWN. The corrected native run verified version/PID/test
+profile first. Evidence and limits:testing/fw-completion-0.18.2-2026-12-11.md.
+
+
+## L-08 closeout on unchanged private0.18.2, 11 December 2026
+
+Only private windowBounds.x/y changed:555/420 to152/392. Reconstructed365-byte
+settings exactly match the pre-incident SHA-256; atomically restored with a
+private0600 backup while the app was closed. A new data-only-profile qualifier
+requires explicit absolute app/source/baseline paths, verifies executable/version/
+PID/userData, opens all10 legacy sessions/13notes, deep-compares entire stored
+session records and collections/queues, then performs normal Quit/restart/Quit.
+PASS: both exits0;21/21 original hashes match before/after, including settings.
+The early helper identity-read setup failure is retained as INCONCLUSIVE; final
+run waits for main readiness.158JS syntax checks and5 settings/session tests pass.
+No delivered app code/binary changed. Current cumulative local matrix36 PASS,
+not independent FW approval; historical out-of-inventory development profile
+remains UNKNOWN. See testing/fw-l08-closeout-0.18.2-2026-12-11.md.
+
+
+## Independent FW acceptance,12December2026
+
+ACCEPTED FOR RETAINED SCOPE on exact private0.18.2 for cumulative0.15–0.18.
+FW independently verified120delivery-manifest files, identity/signature,21originals,
+10sessions/13notes/full history, idempotent review1/review2/completed-inspection,
+review2 after restart, interrupted recovery, real native UHD/fullscreen/focused
+Escape and X/CmdQ exit0. The supplied36PASS remains cumulative evidence, not36new
+independent executions. Received17-file approval manifest and both local delivery
+ZIP identities verified; raw report/decision retained unchanged.
+Historical out-of-inventory development profile remains UNKNOWN. One post-crash
+black PLAYER is INCONCLUSIVE/startup-loader: ordinary same-profile restart and the
+native scenario passed; no cause or fix is asserted. An inspection send after job
+replacement returned INSPECTION_REQUIRED and was NOT_COUNTED as fresh successful
+restart coverage. No new app launch, profile write, feature or release in this
+approval import. See testing/fw-approval-0.18.2-2026-12-12.md.
+
+
+## Mac-only policy/build switch,12December2026
+
+Owner selected Apple Silicon Mac only for current/future development and public
+releases, with direct-file opening/playback reliability before release. Windows/
+Linux/Intel targets and future ports removed from active docs/roadmap, npm/build
+metadata, CI/release jobs and update asset selection. Historical evidence/assets
+unchanged. Package/lock constrain darwin/arm64; release asset set is Mac DMG/ZIP,
+matching media sources, companion ZIP and SHA256SUMS. Linux-generated desktop
+checks are moved to Mac without Xvfb/--no-sandbox. Native SDK/source collection
+is explicit in CI; this remote configuration has not been executed/pushed here.
+
+Local clean install,171Node+13API checks,10focused updater tests, version/platform
+consistency,6Mac-only YAML jobs/36bash syntax checks, Mac arm64 package and native
+closure/signature verification pass. Final packaged updater matches source.
+Audit:0high/critical,11moderate unchanged. Accepted private0.18.2 ZIP remains
+unchanged. No release request/tag/publication, installation/default change or
+new direct-file feature acceptance is claimed by this policy patch. Actual
+MEDIA-3/native-update qualification remains the gate before the selected public
+Mac-only release. See research/mac-only-policy-2026-12-12.json and local-media-next.md.
+
+
+## MEDIA-3 candidate0.19.0 —12December2026
+
+181 Node +13API PASS; exact public Mac ZIP/signature/source/runtime qualification, owner window/warm Dock drop, real cold/warm LaunchServices, direct-file lifecycle/APFS loss,13 Studio starts/FW idempotence,10sessions/13notes/21originals, and staged public0.12 data-only retention passed locally. Quiet foreground FHD/4K measurements and limits, exact artifact provenance and remaining independent FW/real installed update gates are recorded in the candidate report (private QA). Public release not performed; historical UNKNOWN and startup-loader INCONCLUSIVE retained.

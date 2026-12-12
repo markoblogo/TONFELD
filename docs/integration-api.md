@@ -1,5 +1,10 @@
 # Local Integration API (v1)
 
+This API controls PLAYER. The unreleased STUDIO mode advertises a separate
+authenticated loopback API, tonfeld-studio/1, with its own connection credentials,
+transport, sessions and notes. See [STUDIO agent API](studio.md#agent-api) and the
+additive [inspection-pack/1 contract](studio-inspection.md) in private Preview 0.15.0.
+
 TONFELD exposes a local HTTP API for external integrations (obsidian tools, scripts, widgets).
 
 The active RADIO source publishes station title/region and a finite live state (`durationSec: 0`, `positionSec: 0`). Existing play/pause and next/previous actions route to radio while RADIO is selected; next/previous use only the local FM station queue. Recording, station URLs and location changes are not exposed through the HTTP API.

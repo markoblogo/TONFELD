@@ -8,13 +8,12 @@ const appDir = path.join(repoRoot, 'app');
 const summaryPath = path.join(appDir, 'ci-smoke-summary.md');
 const outputPath = path.join(appDir, 'ci-smoke-output.log');
 
-const isWindows = process.platform === 'win32';
 const testCommand = 'npm';
 const testArgs = ['test'];
 const testResult = spawnSync(testCommand, testArgs, {
     cwd: appDir,
     encoding: 'utf8',
-    shell: isWindows,
+    shell: false,
     timeout: 10 * 60 * 1000,
     maxBuffer: 10 * 1024 * 1024
 });
@@ -32,7 +31,7 @@ const failed = lines.filter((line) => line.includes('not ok')).length;
 const summary = [
     '# Smoke integration check',
     '',
-    `Run: \`${isWindows ? 'npm.cmd' : 'npm'} test\``,
+    `Run: \`npm test\``,
     `Result: ${status === 0 ? 'PASS' : 'FAIL'}`,
     `Exit code: ${status}`,
     '',

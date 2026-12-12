@@ -1,24 +1,20 @@
-name: Build and Release
-
-on:
+name: Build Release Candidate
+'on':
   push:
     tags:
-      - "v*"
+      - v*
     branches:
       - main
     paths:
       - .github/release-request.json
-
 permissions:
   contents: write
-
 concurrency:
   group: tonfeld-release-${{ github.ref }}
   cancel-in-progress: false
-
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
@@ -31,77 +27,63 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: |
+        run: >
           node <<'NODE'
+
           const fs = require('node:fs');
+
           const app = JSON.parse(fs.readFileSync('app/package.json', 'utf8'));
+
           const tag = process.env.GITHUB_REF_TYPE === 'tag'
             ? process.env.GITHUB_REF_NAME
             : JSON.parse(fs.readFileSync('.github/release-request.json', 'utf8')).tag;
-          if (!/^v\d+\.\d+\.\d+$/.test(tag) || tag !== 'v' + app.version) throw Error('Release request/version mismatch');
-          if (!fs.existsSync('docs/releases/' + tag + '.md')) throw Error('Missing reviewed release notes');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'tag=' + tag + '\n');
-          NODE
+          if (!/^v\d+\.\d+\.\d+$/.test(tag) || tag !== 'v' + app.version) throw Error('Release request/version
+          mismatch');
 
+          if (!fs.existsSync('docs/releases/' + tag + '.md')) throw Error('Missing reviewed release notes');
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'tag=' + tag + '\n');
+
+          NODE
   build:
     needs: plan
     env:
       RELEASE_TAG: ${{ needs.plan.outputs.tag }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            script: dist:mac
-            args: --arm64
-          - os: windows-latest
-            script: dist:win
-          - os: ubuntu-latest
-            script: dist:linux
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: app/package-lock.json
-
       - name: Install deps
         working-directory: app
         run: npm ci
-
+      - name: Build bundled Apple Silicon media core
+        working-directory: app
+        run: |-
+          brew install mpv ffmpeg pkg-config
+          npm run build:media
       - name: Verify release identity and versions
         env:
           GITHUB_REF_TYPE: tag
           GITHUB_REF_NAME: ${{ env.RELEASE_TAG }}
         run: node app/scripts/check-release-version.js
-
       - name: Audit dependencies
         working-directory: app
         run: npm audit --audit-level=high
-
       - name: Check app
         working-directory: app
         run: npm run check
-
-      - name: Install Linux packaging deps
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libarchive-tools
-
       - name: Build release assets
         working-directory: app
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npm run ${{ matrix.script }} -- ${{ matrix.args }}
-
+        run: npm run dist:mac
       - name: Verify Mac signature and helper
-        if: runner.os == 'macOS'
         shell: bash
         run: |
           app_bundle=$(find app/dist -maxdepth 2 -name TONFELD.app -type d -print -quit)
@@ -111,27 +93,45 @@ jobs:
           mkdir "$RUNNER_TEMP/tonfeld-release-verify"
           ditto -x -k "app/dist/TONFELD-${RELEASE_TAG#v}-mac.zip" "$RUNNER_TEMP/tonfeld-release-verify"
           codesign --verify --deep --strict "$RUNNER_TEMP/tonfeld-release-verify/TONFELD.app"
+      - name: Verify bundled media package
+        working-directory: app
+        run: node scripts/verify-media-package.js "$PWD/dist/mac-arm64/TONFELD.app"
+      - name: Package matching media sources and build recipes
+        shell: bash
+        run: >-
+          python3 app/scripts/collect-media-sources.py
 
+          mkdir -p .tmp/media18-sources/tonfeld-source .tmp/media18-sources/build-headers
+
+          git archive HEAD | tar -x -C .tmp/media18-sources/tonfeld-source
+
+          cp -R app/node_modules/node-addon-api .tmp/media18-sources/build-headers/
+
+          ditto -c -k --sequesterRsrc --keepParent .tmp/media18-sources
+          "app/dist/TONFELD-${RELEASE_TAG#v}-media-sources.zip"
       - name: Collect release assets
         shell: bash
-        run: |
-          shopt -s nullglob
-          files=(app/dist/*.dmg app/dist/*.zip app/dist/*.exe app/dist/*.AppImage app/dist/*.deb)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "No release assets found"
-            exit 1
-          fi
+        run: >-
+          version="${RELEASE_TAG#v}"
+
+          files=("app/dist/TONFELD-${version}-mac.dmg" "app/dist/TONFELD-${version}-mac.zip"
+          "app/dist/TONFELD-${version}-media-sources.zip")
+
           mkdir release-assets
-          cp "${files[@]}" release-assets/
+
+          for file in "${files[@]}"; do
+            test -s "$file"
+            cp "$file" release-assets/
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: release-${{ runner.os }}
           path: release-assets/*
           if-no-files-found: error
-
+    timeout-minutes: 60
   extension:
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     env:
       RELEASE_TAG: ${{ needs.plan.outputs.tag }}
     steps:
@@ -147,10 +147,12 @@ jobs:
           name: release-extension
           path: TONFELD-*-extension.zip
           if-no-files-found: error
-
-  publish:
-    needs: [plan, build, extension]
-    runs-on: ubuntu-latest
+  stage-draft:
+    needs:
+      - plan
+      - build
+      - extension
+    runs-on: macos-latest
     env:
       RELEASE_TAG: ${{ needs.plan.outputs.tag }}
     steps:
@@ -162,48 +164,42 @@ jobs:
           merge-multiple: true
       - name: Create checksums
         working-directory: release-assets
-        run: sha256sum * > SHA256SUMS
-
-      - name: Stage release, verify downloads, then publish
+        run: shasum -a 256 * > SHA256SUMS
+      - name: Stage draft release and verify downloads
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
+        run: >
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" > /dev/null 2>&1; then
             tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
             test "$tag_commit" = "$GITHUB_SHA"
           fi
+
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
           else
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "TONFELD $RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md"
           fi
-          gh release upload "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir downloaded-release
-          cd downloaded-release
-          sha256sum --check SHA256SUMS
-          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 8
-          cd ..
-          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
 
-  verify-published-update:
-    needs: [plan, publish]
-    runs-on: macos-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - name: Verify published Mac update through production downloader
-        working-directory: app
-        env:
-          TONFELD_UPDATE_FROM_VERSION: '0.11.3'
-          TONFELD_EXPECT_UPDATE_VERSION: ${{ needs.plan.outputs.tag }}
-        run: node scripts/smoke-updates-live.js
-      - uses: actions/upload-artifact@v7
-        with:
-          name: published-update-verification-${{ needs.plan.outputs.tag }}
-          path: app/update-live-check.json
-          if-no-files-found: error
+          gh release upload "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir downloaded-release
+
+          cd downloaded-release
+
+          shasum -a 256 --check SHA256SUMS
+
+          python3 - <<'PY'
+
+          import os,pathlib
+
+          v=os.environ['RELEASE_TAG'][1:]
+
+          expected={f'TONFELD-{v}-mac.dmg',f'TONFELD-{v}-mac.zip',f'TONFELD-{v}-media-sources.zip',f'TONFELD-{v}-extension.zip','SHA256SUMS'}
+
+          assert {p.name for p in pathlib.Path('.').iterdir()}==expected
+
+          PY
+
+          cd ..
+
+          # Keep the exact CI SDK/package bytes draft until native/FW acceptance.

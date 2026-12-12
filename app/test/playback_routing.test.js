@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { createRequire } = require('node:module');
 const { pathToFileURL } = require('node:url');
 
-async function appFixture(t) {
+async function appFixture(t, argv = process.argv) {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ytmamp-routing-'));
     t.after(() => fs.rm(dir, { recursive: true, force: true }));
     const filename = path.resolve(__dirname, '../src/main/main.js');
@@ -16,28 +16,31 @@ async function appFixture(t) {
     const relayed = [];
     const opened = [];
     let quitCount = 0;
+    const loginSettings = [];
     const handlers = new Map();
     let bridgeOptions;
     const bounds = { x: 1000, y: 600, width: 360, height: 116 };
     let zoomFactor = 1;
     let visible = true;
     const window = { getBounds: () => ({ ...bounds }),
-        isDestroyed: () => false, isVisible: () => visible,
-        hide: () => { visible = false; }, show: () => { visible = true; }, focus() {}, setAlwaysOnTop() {},
+        isDestroyed: () => false, isVisible: () => visible, isFullScreen: () => false,
+        hide: () => { visible = false; }, show: () => { visible = true; }, focus() {}, setAlwaysOnTop() {}, setMinimumSize() {}, setResizable() {}, setMaximizable() {}, setFullScreenable() {},
         setContentSize: (width, height) => Object.assign(bounds, { width, height }),
         setPosition: (x, y) => Object.assign(bounds, { x, y }),
+        setBounds: (next) => Object.assign(bounds, next),
         webContents: { send: (name, value) => messages.push({ name, value }), setZoomFactor: (value) => { zoomFactor = value; } } };
     const electron = {
         shell: { openExternal: async (url) => { opened.push(url); } },
-        app: { getPath: () => dir, on() {}, quit() { quitCount++; }, whenReady: () => ({ then() {} }) },
+        app: { setLoginItemSettings: value => loginSettings.push(value), getPath: () => dir, on() {}, quit() { quitCount++; }, whenReady: () => ({ then() {} }) },
         protocol: { registerSchemesAsPrivileged() {}, handle() {} },
         screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1200, height: 700 } }) },
         Menu: { buildFromTemplate: (items) => items, setApplicationMenu() {} },
         ipcMain: { on: (name, callback) => handlers.set(name, callback), handle: (name, callback) => handlers.set(name, callback) }
     };
     const context = vm.createContext({
+        module: { exports: {} },
         console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
-        process, Buffer, URL, setTimeout, clearTimeout, setInterval, clearInterval,
+        process: { ...process, argv }, Buffer, URL, setTimeout, clearTimeout, setInterval, clearInterval,
         __dirname: path.dirname(filename), testWindow: window,
         require: (name) => {
             if (name === 'electron') return electron;
@@ -60,7 +63,7 @@ async function appFixture(t) {
         { id: 'b'.repeat(64), title: 'Second', artist: 'Music', relativePath: 'second.wav', filePath: path.join(dir, 'second.wav') }
     ] };
     vm.runInContext('localPlayer.setLibrary(testLibrary);', context);
-    return { context, messages, relayed, opened, handlers, event, bridgeOptions, bounds, zoom: () => zoomFactor, visible: () => visible, directory: dir,
+    return { context, loginSettings, messages, relayed, opened, handlers, event, bridgeOptions, bounds, zoom: () => zoomFactor, visible: () => visible, directory: dir,
         quits: () => quitCount, snapshot: () => JSON.parse(vm.runInContext('JSON.stringify({ source: activeSource, ...createCanonicalPayload() })', context)) };
 }
 
@@ -236,4 +239,14 @@ test('YT recording binds one requested socket/session, publishes progress and re
     f.bridgeOptions.onMessage({v:1,type:'ytm-record',action:'chunk',session:result.session,sequence:1,data},client);
     assert.equal(vm.runInContext('radioRecorder.bytes',f.context),16384);
     vm.runInContext('recordingSession.cancel(); radioRecorder.discard();',f.context);
+});
+
+ test('explicit test profile does not change system login items at startup', async t => {
+    const isolated = await appFixture(t, ['/test/TONFELD', '--user-data-dir=/test/profile']);
+    vm.runInContext('settings.startAtLogin = true; applyAutostart({startup:true})', isolated.context);
+    assert.equal(isolated.loginSettings.length, 0);
+    const ordinary = await appFixture(t, ['/Applications/TONFELD']);
+    vm.runInContext('settings.startAtLogin = true; applyAutostart({startup:true})', ordinary.context);
+    assert.equal(ordinary.loginSettings.length, 1);
+    assert.equal(ordinary.loginSettings[0].openAtLogin, true);
 });

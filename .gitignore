@@ -1,6 +1,8 @@
 # Deny list
 **/node_modules/
 app/dist/
+app/studio-dist/
+app/studio-preview-dist/
 **/.DS_Store
 *.log
 npm-debug.log*
@@ -29,3 +31,14 @@ app/vinyl-deck-smoke.png
 app/updates-smoke.png
 app/update-live-check.json
 app/audit-report.json
+
+app/native/mpv-addon/build/
+app/src/main/native/*.node
+
+app/src/main/native/*.staging
+
+app/native/runtime/
+app/native/runtime/*.staging/
+
+__pycache__/
+*.pyc

@@ -6,7 +6,7 @@
             if (rootId && track.rootId !== rootId && !track.rootIds?.includes(rootId)) return false;
             if (albumId && track.albumId !== albumId) return false;
             if (!terms.length) return true;
-            const text = normalize([track.title, track.artist, track.album, track.albumArtist, track.genre, track.year, track.relativePath, track.rootName].join(' '));
+            const text = normalize([track.title, track.artist, track.album, track.albumArtist, track.genre, track.year, track.kind || 'audio', track.relativePath, track.rootName].join(' '));
             return terms.every((term) => text.includes(term));
         });
     }
@@ -24,7 +24,24 @@
         }
         return [...groups.values()].sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
     }
-    const api = { normalize, filterTracks, albums };
+    const collator = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+    function browse(tracks,{query='',kind='',favorites=null,sort='title',reverse=false}={}) {
+        const rows=filterTracks(tracks,{query}).filter(t=>
+            (!kind || (t.kind || 'audio')===kind) && (!favorites || favorites.has(t.id)));
+        if (!['title','artist','album','durationSec','year','kind'].includes(sort)) return rows;
+        const field=t=>sort==='kind' ? t.kind || 'audio' : t[sort];
+        return rows.sort((a,b)=>{
+            const x=field(a), y=field(b);
+            if (!x || !y) {
+                if (!!x!==!!y) return x?-1:1;
+            } else {
+                const diff=typeof x==='number' && typeof y==='number' ? x-y : collator.compare(x,y);
+                if (diff) return reverse?-diff:diff;
+            }
+            return collator.compare(a.title||'',b.title||'');
+        });
+    }
+    const api = { normalize, filterTracks, albums, browse };
     if (typeof module === 'object' && module.exports) module.exports = api;
     else root.LibraryView = api;
 })(typeof window === 'object' ? window : {});

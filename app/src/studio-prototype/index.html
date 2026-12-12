@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TONFELD STUDIO prototype</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="tf-titlebar"><div class="workspace-heading"><img class="tf-wordmark" src="wordmark.svg" alt="TONFELD"><select class="tf-mode-select" id="workspace-select" title="Choose a TONFELD mode" aria-label="TONFELD mode" hidden><option value="local">LOCAL</option><option value="ytm">YT MUSIC</option><option value="radio">RADIO</option><option value="studio" selected>STUDIO</option></select><span class="tag" id="studio-mode">STUDIO / PROTOTYPE</span></div><div class="window-actions tf-window-controls"><button class="tf-title-action" id="open">Open video…</button><button class="tf-window-control" id="app-hide" hidden>Hide</button><button class="tf-window-control" id="app-maximize" hidden>Maximize</button><button class="tf-window-control tf-quit" id="app-quit" hidden>Quit</button></div></header>
+<section id="studio-library" class="library-bar" hidden>
+  <label>SESSION<select id="sessions"></select></label><button id="session-new">New session</button>
+  <label class="session-name">NAME<input id="session-title" maxlength="120"></label><button id="session-rename">Save name</button>
+  <span id="save-status">Saved on this Mac</span>
+</section>
+<main>
+  <section class="view">
+    <div class="source"><h1 id="source-name">Open a local video</h1><span id="source-info">Your original stays in its folder.</span></div>
+    <div id="ab-strip" class="studio-only ab-strip" hidden><button id="ab-side-a">A</button><button id="ab-side-b">B</button><span id="ab-position"></span></div>
+    <div class="screen"><canvas id="frame" width="1920" height="1080"></canvas><video id="preview" controls hidden></video><span id="empty">One frame. One moment. Exact.</span></div>
+    <div class="transport"><button id="previous" disabled>← Frame</button><button id="play" disabled>Preview</button><button id="pause" disabled>Pause &amp; exact frame</button><button id="next" disabled>Frame →</button><span class="transport-divider"></span><label>FRAME <input id="frame-index" type="number" min="0" value="0"></label><button id="go-frame" disabled>Go</button></div>
+    <div class="position"><strong id="position">No confirmed frame</strong><span id="mode">Frame numbers start at 0</span></div>
+    <div class="time-controls"><label>Time, seconds <input id="time" type="number" min="0" step="0.001" value="0"></label><button id="go-time" disabled>Show exact frame</button></div>
+  </section>
+  <aside>
+    <nav id="studio-tabs" class="studio-only tabs" aria-label="Review tools" hidden><button data-panel="collection">Files</button><button data-panel="notes">Notes</button><button data-panel="export">Export</button><button data-panel="comparison">A/B</button><button data-panel="framewright" title="Framewright exchange" aria-label="Framewright exchange">FW</button></nav>
+    <section id="studio-collection" class="studio-only" hidden>
+      <h2>Collection <span id="collection-count"></span></h2>
+      <div class="actions"><button id="collection-choose">Choose folder</button><button id="collection-stop" disabled>Cancel scan</button><span id="collection-folder">Choose a folder</span></div>
+      <input id="collection-search" type="search" aria-label="Filter collection names" placeholder="Name">
+      <div class="actions"><select id="collection-type" aria-label="Collection type"><option value="all">Photo + video</option><option value="image">Photos</option><option value="video">Video</option></select><input id="collection-filter-labels" aria-label="Filter manual labels" placeholder="Labels, comma separated"></div>
+      <div class="range"><label>Min s<input id="collection-min" type="number" min="0" step="0.1"></label><label>Max s<input id="collection-max" type="number" min="0" step="0.1"></label></div>
+      <div id="collection-items" aria-label="Collection files"></div>
+      <label>Manual labels<input id="collection-labels" maxlength="500" placeholder="Labels, comma separated"></label><button id="collection-label-save">Save labels</button>
+      <div class="actions"><button id="collection-in">In</button><button id="collection-out" title="Out is after this frame">Out</button><button id="collection-add">Add choice</button><button id="collection-inspect">Sample frames</button></div>
+      <p class="hint" id="collection-range">Preview a source, then mark In / Out. Photos have no timeline.</p>
+      <div id="collection-choices" aria-label="Saved choices"></div>
+      <label class="checkbox collection-local-label"><input id="collection-local" type="checkbox"> Include local paths — FW on this Mac only</label>
+      <div class="actions"><button id="collection-export">Export JSON</button><button id="collection-reveal">Show JSON</button></div>
+      <p class="hint" id="collection-result">Exact duplicates are grouped, never deleted. Only the chosen folder is scanned.</p>
+    </section>
+    <section id="studio-comparison" class="studio-only" hidden>
+      <h2>Versions &amp; checks</h2>
+      <div id="ab-pick"><p class="hint">Connect a Framewright project and Refresh its sources first. One pair per session keeps earlier reviews intact.</p>
+        <label>Reference A<select id="ab-source-a"></select></label><label>New version B<select id="ab-source-b"></select></label>
+        <button id="ab-create">Use this pair</button></div>
+      <div id="ab-tools" hidden>
+        <p id="ab-pins" class="hint"></p>
+        <details id="ab-settings" open><summary>Edit correspondence</summary>
+        <label>Correspondence<select id="ab-mode"><option value="unconfirmed">Not confirmed</option><option value="same-edit">I confirm the same edit</option><option value="segments">Changed edit — explicit sections only</option></select></label>
+        <label>Offset seconds: B = A + offset<input id="ab-offset" type="number" step="0.001" value="0"></label>
+        <button id="ab-map">Save correspondence</button>
+        <div class="ab-section" id="ab-manual"><h2>Matched section</h2><p class="hint">Sections use time, not frame numbers. Unmatched sections stay unmapped. No scene matching or automatic retiming.</p>
+          <div class="range"><label>A start<input id="ab-a-start" type="number" step="0.001" value="0"></label><label>A end<input id="ab-a-end" type="number" step="0.001" value="2"></label></div>
+          <label>Matching B start<input id="ab-b-start" type="number" step="0.001" value="0"></label><button id="ab-add-section">Add matched section</button><div id="ab-sections"></div>
+        </div>
+        </details>
+        <label>Common A time, seconds<input id="ab-time" type="number" step="0.001" value="0"></label><button id="ab-go">Show corresponding frame</button>
+        <button id="ab-check-sources">Check source files</button>
+        <div class="ab-section"><h2>Check an A note on B</h2><label>Original note<select id="ab-note"></select></label><button id="ab-prepare">Go to counterpart in B</button>
+          <label>Checked by<input id="ab-actor" maxlength="120" placeholder="Your name"></label>
+          <label>Decision<select id="ab-verdict"><option value="unclear">Unclear</option><option value="fixed">Fixed</option><option value="not-fixed">Not fixed</option></select></label>
+          <label>Comment<textarea id="ab-comment" maxlength="4096" rows="3" placeholder="What did you check?"></textarea></label>
+          <button id="ab-verify" class="primary">Record check + A/B frames</button>
+          <p class="hint">Your explicit decision keeps the original note. Evidence contains two still frames, not proof of watching a whole range or film.</p>
+          <div id="ab-verifications"></div>
+        </div>
+      </div>
+    </section>
+    <section id="export-panel">
+    <h2>Export a range</h2><p>The frame, audio and video include their source version and actual timing.</p>
+    <div class="range"><label>In, seconds<input id="in" type="number" min="0" step="0.001" value="0"></label><label>Out, seconds<input id="out" type="number" min="0" step="0.001" value="2"></label></div>
+    <button id="save-range" class="studio-only" hidden>Save range</button>
+    <p class="hint">Up to 30 seconds. In rounds to the containing frame; Out to the next frame boundary.</p>
+    <button id="export" class="primary" disabled>Export PNG + WAV + MP4</button>
+    <progress id="progress" max="1" value="0"></progress><p id="job">No export yet</p>
+    <div class="actions"><button id="cancel" disabled>Cancel export</button><button id="reveal" disabled>Show files</button></div>
+    </section>
+    <section id="studio-notes" class="studio-only notes-panel" hidden>
+      <h2>Timecoded notes <span id="note-count"></span></h2>
+      <div id="notes" aria-live="polite"></div>
+      <label>Note<textarea id="note-text" rows="3" maxlength="4096" placeholder="What needs attention?"></textarea></label>
+      <div class="note-fields"><select id="note-category" aria-label="Note category"><option value="general">General</option><option value="picture">Picture</option><option value="motion">Motion</option><option value="audio">Audio</option><option value="timing">Timing</option></select>
+      <label class="checkbox"><input id="note-range" type="checkbox"> Use In / Out</label></div>
+      <div class="actions"><button id="note-save">Add note at frame</button><button id="note-edit-cancel" hidden>Cancel edit</button></div>
+    </section>
+    <section id="studio-framewright" class="studio-only checks" hidden>
+      <h2>Framewright</h2><p id="framewright-project">No project connected</p>
+      <div class="actions"><button id="framewright-choose">Connect project…</button><button id="framewright-refresh">Refresh</button></div>
+      <label>Registered material<select id="framewright-source"><option value="">Refresh to choose a material</option></select></label>
+      <div class="actions"><button id="framewright-import">Open material</button><button id="framewright-export">Send review</button></div>
+      <p class="hint" id="framewright-result">Review packets preserve the source version. Sending notes does not approve the film.</p>
+    </section>
+    <div class="checks" id="prototype-checks"><h2>What this proves</h2><p>Precise still-frame access and local range export.</p><p>Exporting audio does not mean an agent has listened to it.</p></div>
+    <p class="hint" id="engine-info">Mediabunny · MPL-2.0<br>Separate prototype profile · external FFmpeg</p>
+  </aside>
+</main>
+<footer><span id="status" role="status">Open a video to start a review.</span></footer>
+<script type="module" src="renderer.mjs"></script>
+</body></html>

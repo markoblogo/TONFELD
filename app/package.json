@@ -1,7 +1,7 @@
 {
   "name": "ytmamp",
-  "version": "0.12.0",
-  "description": "TONFELD: compact retro music player for local collections, online radio and YouTube Music.",
+  "version": "0.27.0",
+  "description": "TONFELD: a compact media player for Apple Silicon Mac, with local audio/video, radio, YouTube Music and review tools.",
   "author": {
     "name": "markoblogo",
     "email": "markoblogo@users.noreply.github.com"
@@ -17,10 +17,8 @@
     "start": "electron .",
     "clean": "node scripts/clean.js",
     "prebuild": "npm run clean",
-    "dist": "npm run clean && electron-builder --mac --win --linux --publish never",
-    "dist:mac": "npm run clean && electron-builder --mac --publish never",
-    "dist:win": "npm run clean && electron-builder --win --publish never",
-    "dist:linux": "npm run clean && electron-builder --linux --publish never",
+    "dist": "npm run dist:mac",
+    "dist:mac": "npm run clean && electron-builder --mac --arm64 --publish never",
     "lint": "node scripts/check-js.js",
     "test": "node --test && npm run test:smoke",
     "test:smoke": "node --test test/integration_api_smoke.test.js",
@@ -28,25 +26,52 @@
     "test:library:desktop": "electron scripts/smoke-library.js",
     "test:radio:desktop": "electron scripts/smoke-radio.js",
     "check": "npm run lint && npm test",
-    "pack": "npm run clean && electron-builder --dir --publish never",
+    "pack": "npm run clean && electron-builder --mac --arm64 --dir --publish never",
     "prepack": "node scripts/build-mac-location.js",
     "predist:mac": "node scripts/build-mac-location.js",
     "test:vinyl:desktop": "electron scripts/smoke-vinyl-playlists.js",
     "test:ytm:desktop": "electron scripts/smoke-embedded-ytm.js",
     "test:ytm:signin:desktop": "electron scripts/smoke-ytm-signin-navigation.js",
-    "test:updates:desktop": "electron scripts/smoke-updates.js"
+    "test:updates:desktop": "electron scripts/smoke-updates.js",
+    "studio:prototype": "electron src/studio-prototype/main.js",
+    "test:studio:media": "node --test scripts/qualify-studio-media.js",
+    "test:studio:desktop": "electron scripts/smoke-studio.js",
+    "pack:studio": "electron-builder --mac --arm64 --dir --config studio-builder.json --publish never",
+    "test:studio:workspace": "electron scripts/smoke-studio-workspace.js",
+    "test:studio:framewright": "node --test scripts/qualify-studio-framewright.js",
+    "pack:studio:preview": "node scripts/build-mac-location.js && electron-builder --mac --arm64 --dir --config studio-preview-builder.json --publish never",
+    "test:studio:preview": "node scripts/qualify-studio-preview.js",
+    "test:studio:inspection": "node scripts/qualify-studio-inspection.js",
+    "build:media": "node scripts/build-media-addon.js"
   },
   "dependencies": {
+    "mediabunny": "1.66.7",
     "music-metadata": "12.4.0",
     "ws": "8.23.1"
   },
   "devDependencies": {
     "electron": "44.11.1",
-    "electron-builder": "26.15.3"
+    "electron-builder": "26.15.3",
+    "node-addon-api": "8.5.0"
   },
   "build": {
     "appId": "com.antonbiletskiy.ytmamp",
     "productName": "TONFELD",
+    "extraResources": [
+      {
+        "from": "licenses",
+        "to": "licenses"
+      },
+      {
+        "from": "node_modules/mediabunny",
+        "to": "licenses/mediabunny-1.66.7",
+        "filter": [
+          "LICENSE",
+          "package.json",
+          "src/**/*"
+        ]
+      }
+    ],
     "directories": {
       "output": "dist",
       "buildResources": "assets"
@@ -56,6 +81,14 @@
         {
           "from": "native/bin/ytmamp-location",
           "to": "native/ytmamp-location"
+        },
+        {
+          "from": "native/runtime/darwin-arm64",
+          "to": "media"
+        },
+        {
+          "from": "native/bin/tonfeld-contact-sheets",
+          "to": "native/tonfeld-contact-sheets"
         }
       ],
       "extendInfo": {
@@ -64,59 +97,25 @@
       },
       "identity": "-",
       "target": [
-        "dmg",
-        "zip"
-      ],
-      "category": "public.app-category.music",
-      "icon": "assets/icon.png",
-      "artifactName": "TONFELD-${version}-mac.${ext}",
-      "entitlements": "native/macos/Entitlements.plist",
-      "entitlementsInherit": "native/macos/Entitlements.plist"
-    },
-    "win": {
-      "target": [
         {
-          "target": "nsis",
+          "target": "dmg",
           "arch": [
-            "x64"
+            "arm64"
           ]
         },
         {
           "target": "zip",
           "arch": [
-            "x64"
+            "arm64"
           ]
         }
       ],
+      "category": "public.app-category.video",
       "icon": "assets/icon.png",
-      "artifactName": "TONFELD-${version}-win.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    },
-    "linux": {
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "deb",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "category": "Audio",
-      "maintainer": "markoblogo <markoblogo@users.noreply.github.com>",
-      "icon": "assets/icon.png",
-      "artifactName": "TONFELD-${version}-linux.${ext}"
+      "artifactName": "TONFELD-${version}-mac.${ext}",
+      "entitlements": "native/macos/Entitlements.plist",
+      "entitlementsInherit": "native/macos/Entitlements.plist",
+      "minimumSystemVersion": "27.2"
     },
     "dmg": {
       "title": "Install TONFELD",
@@ -146,12 +145,51 @@
       "package.json",
       "assets/**/*"
     ],
-    "asar": true
+    "asar": true,
+    "asarUnpack": [
+      "src/studio/framewright_bridge.py",
+      "src/studio/inspection_sheets.py",
+      "src/main/native/*.node"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3",
+          "wav",
+          "flac",
+          "m4a",
+          "aac",
+          "ogg",
+          "opus",
+          "aiff",
+          "aif",
+          "mp4",
+          "m4v",
+          "mov",
+          "mkv",
+          "webm",
+          "avi",
+          "ts",
+          "mts",
+          "m2ts",
+          "gif"
+        ],
+        "name": "TONFELD media",
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ]
   },
   "engines": {
     "node": ">=22.12.0"
   },
   "overrides": {
     "tar": "8.1.5"
-  }
+  },
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ]
 }

@@ -116,6 +116,7 @@ class LocalPlayer extends EventEmitter {
             this.emit('volume', this.volume);
             return true;
         }
+        if ((cmd==='next'||cmd==='prev') && this.advanceMixed?.(cmd)) return true;
         if (!this.current) return false;
         if (cmd === 'next' || cmd === 'prev') {
             const queue = this.availableQueue();
@@ -146,7 +147,9 @@ class LocalPlayer extends EventEmitter {
         this.state = { positionSec: report.positionSec, durationSec: report.durationSec, playing: report.playing };
         if (typeof report.error === 'string' && report.error) this.state.error = report.error.slice(0, 160);
         this.emit('state', { ...this.state });
+        this.emit('progress', report);
         if (report.ended === true) {
+            if (this.advanceMixed?.('ended')) return true;
             const queue = this.availableQueue();
             if (this.repeat || this.shuffle || queue.indexOf(this.current.id) < queue.length - 1) this.command({ cmd: 'next' });
         }

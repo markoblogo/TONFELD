@@ -30,8 +30,14 @@ async function fixture(t, options = {}) {
 test('numeric versions and platform packages never downgrade or select the wrong architecture', () => {
     assert.equal(newer('0.12.0', '0.11.3'), true); assert.equal(newer('0.9.0', '0.11.3'), false); assert.equal(newer('1.0.0', '1.0.0'), false);
     assert.throws(() => newer('v1.0.0', '0.11.3')); assert.throws(() => newer('1.0.0-beta', '0.11.3'));
-    assert.equal(assetName('0.12.0', 'darwin', 'x64'), ''); assert.equal(assetName('0.12.0', 'win32', 'x64'), 'TONFELD-0.12.0-win.exe');
-    assert.equal(assetName('0.12.0', 'linux', 'x64', true), 'TONFELD-0.12.0-linux.AppImage');
+    assert.equal(assetName('0.12.0', 'darwin', 'x64'), ''); assert.equal(assetName('0.12.0', 'win32', 'x64'), '');
+    assert.equal(assetName('0.12.0', 'linux', 'x64', true), '');
+    const r = release();
+    for (const [platform, arch, suffix] of [['win32', 'x64', 'win.exe'], ['linux', 'x64', 'linux.deb'], ['linux', 'x64', 'linux.AppImage'], ['darwin', 'x64', 'mac.dmg']]) {
+        const name = 'TONFELD-0.12.0-' + suffix;
+        const data = structuredClone(r.data); data.assets.push({ name, browser_download_url: r.root + name, size: 10 });
+        assert.equal(releaseInfo(data, '0.11.3', platform, arch, suffix.endsWith('AppImage')).phase, 'unsupported');
+    }
 });
 test('only exact official HTTPS update hosts and expected repository packages are accepted', () => {
     for (const url of ['http://github.com/', 'https://github.com.evil.test/', 'https://x@github.com/', 'https://github.com:8443/', 'file:///tmp/a', 'https://127.0.0.1/']) assert.throws(() => checkedURL(url));

@@ -1,0 +1,28 @@
+name: Verify Published Mac Release
+'on':
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  verify-published-update:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Verify published Mac update through production downloader
+        working-directory: app
+        env:
+          TONFELD_UPDATE_FROM_VERSION: 0.12.0
+          TONFELD_EXPECT_UPDATE_VERSION: ${{ github.event.release.tag_name }}
+        run: node scripts/smoke-updates-live.js
+      - uses: actions/upload-artifact@v7
+        with:
+          name: published-update-verification-${{ github.event.release.tag_name }}
+          path: app/update-live-check.json
+          if-no-files-found: error

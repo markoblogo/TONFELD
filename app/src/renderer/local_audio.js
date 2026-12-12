@@ -6,6 +6,7 @@
     let source = 'local';
     let id = '';
     let revision = 0;
+    let playTicket = 0;
     let playbackError = '';
     let context;
     let analyser;
@@ -30,6 +31,7 @@
     }
 
     async function play() {
+        const ticket = ++playTicket;
         const startedRevision = revision;
         playbackError = '';
         try {
@@ -41,7 +43,7 @@
                 analyser.connect(context.destination);
             }
             await context.resume();
-            if (source !== 'local' || revision !== startedRevision) return;
+            if (ticket !== playTicket || source !== 'local' || revision !== startedRevision) return;
             await audio.play();
             if (source !== 'local') audio.pause();
         } catch (error) {
@@ -86,15 +88,23 @@
             }
             audio.src = command.url;
             audio.volume = command.volume;
+            audio.muted = !!command.muted;
+            audio.defaultPlaybackRate = command.speed || 1;
             audio.load();
+            audio.playbackRate = audio.defaultPlaybackRate;
             if (command.autoplay && source === 'local') play();
             return;
         }
         if (command.revision !== revision) return;
-        if (command.action === 'pause') audio.pause();
+        if (command.action === 'pause' || command.action === 'stop') {
+            playTicket++;
+            audio.pause();
+            if (command.action === 'stop') audio.currentTime = 0;
+        }
         else if (source === 'local') {
             if (command.action === 'play') play();
-            else if (command.action === 'volume') audio.volume = command.volume;
+            else if (command.action === 'volume') { audio.muted = !!command.muted; audio.volume = command.volume; }
+            else if (command.action === 'speed') audio.playbackRate = command.speed;
             else if (command.action === 'seek' && audio.readyState > 0) audio.currentTime = command.positionSec;
         }
     });

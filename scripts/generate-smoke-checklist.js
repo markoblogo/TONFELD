@@ -10,25 +10,16 @@ try {
     // keep fallback in non-standard environments
 }
 
-const out = `# YTMamp CI smoke checklist (v${version})
+const out = `# TONFELD CI smoke checklist (v${version})
 
 Generated at: ${new Date().toISOString()}
-Source: GitHub Actions matrix run
+Source: Apple Silicon Mac GitHub Actions run
 
 ## Platform checks
 
 - [ ] macOS: tray icon appears and menu actions work (show/hide/start at login/auto-show/quit).
 - [ ] macOS: autostart toggle can be set and persists after relaunch.
 - [ ] macOS: window position persists after move + relaunch.
-
-- [ ] Windows: tray icon appears and menu actions work (show/hide/start at login/auto-show/quit).
-- [ ] Windows: autostart toggle can be set and persists after relaunch.
-- [ ] Windows: window position persists after move + relaunch.
-
-- [ ] Linux: tray icon appears where AppIndicator/tray is available.
-- [ ] Linux: autostart entry is created at ~/.config/autostart/ytmamp.desktop when enabled.
-- [ ] Linux: autostart entry is removed when disabled.
-- [ ] Linux: app start does not fail when autostart is enabled/disabled rapidly.
 
 ## Edge-case checks (detached/edge paths)
 

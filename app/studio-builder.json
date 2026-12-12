@@ -1,0 +1,49 @@
+{
+  "extends": null,
+  "appId": "com.antonbiletskiy.tonfeld.studioprototype",
+  "productName": "TONFELD STUDIO Prototype",
+  "extraMetadata": {
+    "main": "src/studio-prototype/main.js",
+    "version": "0.12.0-studio.0"
+  },
+  "directories": {
+    "output": "studio-dist",
+    "buildResources": "assets"
+  },
+  "files": [
+    "src/studio-prototype/**/*",
+    "src/studio/scheme.js",
+    "src/main/local_media.js",
+    "src/main/local_library.js",
+    "package.json",
+    "src/main/media_runtime.js"
+  ],
+  "extraResources": [
+    {
+      "from": "licenses",
+      "to": "licenses"
+    },
+    {
+      "from": "node_modules/mediabunny",
+      "to": "licenses/mediabunny-1.66.7",
+      "filter": [
+        "LICENSE",
+        "package.json",
+        "src/**/*"
+      ]
+    },
+    {
+      "from": "native/runtime/darwin-arm64",
+      "to": "media"
+    }
+  ],
+  "mac": {
+    "identity": "-",
+    "category": "public.app-category.video",
+    "icon": "assets/icon.png",
+    "entitlements": "src/studio-prototype/Entitlements.plist",
+    "entitlementsInherit": "src/studio-prototype/Entitlements.plist",
+    "minimumSystemVersion": "27.2"
+  },
+  "asar": true
+}

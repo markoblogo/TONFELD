@@ -2,6 +2,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 
+// The persistent key is never used as a media URL grant.
+function fileKey(filePath, signature) {
+    return require('node:crypto').createHash('sha256').update('file\0'+filePath+'\0'+signature).digest('hex');
+}
+function sourceMap(value) {
+    const files = {};
+    for (const [id,row] of Object.entries(value || {})) {
+        if (!row || typeof row.filePath !== 'string' || !path.isAbsolute(row.filePath) ||
+            typeof row.signature !== 'string' || fileKey(row.filePath,row.signature)!==id) throw Error('Invalid local file');
+        files[id]={filePath:row.filePath, signature:row.signature};
+    }
+    return files;
+}
 const MAX_ITEMS = 10000;
 const MAX_LISTS = 100;
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -19,7 +32,7 @@ function name(value) {
 class LocalPlaylists {
     constructor({ directory }) {
         this.file = path.join(directory, 'local-playlists-v1.json');
-        this.data = { schema: 1, playlists: [], queue: null, labels: {} };
+        this.data = { schema: 1, playlists: [], queue: null, labels: {}, files:{}, recent:[], favorites:[], media:[] };
         this.warning = '';
         try {
             if (!fs.existsSync(this.file)) return;
@@ -35,12 +48,12 @@ class LocalPlaylists {
             for (const [id, label] of Object.entries(saved.labels || {}).slice(0, MAX_ITEMS)) {
                 if (trackId(id) && label && typeof label === 'object') labels[id] = this.label(label);
             }
-            const next = { schema: 1, playlists, queue: saved.queue === null ? null : ids(saved.queue), labels };
+            const next = { schema: 1, playlists, queue: saved.queue === null ? null : ids(saved.queue), labels, files:sourceMap(saved.files), recent:ids(saved.recent || []).slice(0,50), favorites:ids(saved.favorites || []), media:ids(saved.media || []) };
             this.check(next); this.data = next;
-        } catch { this.warning = 'Saved playlists could not be read. The original file is retained until you change a list.'; }
+        } catch { this.warning = 'Saved playlists could not be read. The original file is preserved. Restore it before editing.'; }
     }
     label(track) {
-        return { title: String(track.title || 'Unavailable track').slice(0, 300), artist: String(track.artist || '').slice(0, 300), album: String(track.album || '').slice(0, 300) };
+        return { durationSec:Number.isFinite(track.durationSec) ? track.durationSec : 0, title: String(track.title || 'Unavailable track').slice(0, 300), artist: String(track.artist || '').slice(0, 300), album: String(track.album || '').slice(0, 300) };
     }
     check(data) {
         if (data.playlists.length > MAX_LISTS || data.playlists.reduce((sum, p) => sum + p.ids.length, 0) > 20000) throw new Error('Playlist storage is full. Remove a list or some tracks.');
@@ -49,7 +62,8 @@ class LocalPlaylists {
         return text;
     }
     save(next, tracks = []) {
-        const used = new Set([...(next.queue || []), ...next.playlists.flatMap((p) => p.ids)]);
+        if (this.warning) throw Error(this.warning);
+        const used = new Set([...next.favorites,...next.media,...next.recent,...(next.queue || []), ...next.playlists.flatMap((p) => p.ids)]);
         const labels = {};
         let labelCount = 0;
         const known = new Map(tracks.map((t) => [t.id, t]));
@@ -57,7 +71,14 @@ class LocalPlaylists {
             const item = known.get(id) || this.data.labels[id];
             if (item && labelCount < MAX_ITEMS) { labels[id] = this.label(item); labelCount++; }
         }
-        next = { ...next, labels };
+        const files = {};
+        for (const id of used) {
+            const row = known.get(id);
+            if (row?.signature && fileKey(row.filePath,row.signature)===id)
+                files[id] = {filePath:row.filePath, signature:row.signature};
+            else if (next.files[id]) files[id]=next.files[id];
+        }
+        next = { ...next, labels, files };
         const text = this.check(next);
         fs.mkdirSync(path.dirname(this.file), { recursive: true });
         const temporary = this.file + '.' + randomBytes(6).toString('hex') + '.tmp';
@@ -70,7 +91,7 @@ class LocalPlaylists {
         if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid playlist request.');
         const next = { ...this.data, playlists: this.data.playlists.map((p) => ({ ...p, ids: [...p.ids] })) };
         if (action === 'create') {
-            const p = { id: randomBytes(16).toString('hex'), name: name(input.name), ids: [] };
+            const p = { id: randomBytes(16).toString('hex'), name: name(input.name), ids: input.fromQueue ? ids(next.queue || input.queueSeed || []) : [] };
             next.playlists.push(p); this.save(next, tracks); return p.id;
         }
         const p = next.playlists.find((p) => p.id === input.id);
@@ -80,7 +101,7 @@ class LocalPlaylists {
         else if (action === 'add') {
             const additions = ids(input.ids);
             const known = new Set(tracks.map((t) => t.id));
-            if (additions.some((id) => !known.has(id))) throw new Error('Only tracks in your library can be added.');
+            if (additions.some((id) => !known.has(id))) throw new Error('Choose a known media item.');
             p.ids = ids([...p.ids, ...additions]);
         } else if (action === 'remove') p.ids = p.ids.filter((id) => id !== input.trackId);
         else if (action === 'move') {
@@ -91,6 +112,11 @@ class LocalPlaylists {
         } else throw new Error('Unknown playlist action.');
         this.save(next, tracks); return p.id;
     }
-    snapshot() { return { playlists: this.data.playlists, labels: this.data.labels, warning: this.warning }; }
+    favorite(id,tracks) {
+        const old=this.data.favorites;
+        const favorites=ids(old.includes(id)?old.filter(key=>key!==id):[...old,id]);
+        this.save({...this.data,favorites},tracks);
+    }
+    snapshot() { return { favorites:this.data.favorites, media:this.data.media, recent:this.data.recent, playlists: this.data.playlists, labels: this.data.labels, warning: this.warning }; }
 }
-module.exports = { LocalPlaylists, MAX_ITEMS, MAX_LISTS };
+module.exports = { fileKey, LocalPlaylists, MAX_ITEMS, MAX_LISTS };

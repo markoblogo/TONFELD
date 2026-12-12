@@ -1,58 +1,267 @@
-# TONFELD development plan
+# TONFELD — единый план локального медиаплеера
 
-Updated 8 December 2026. Current work is the explicitly agreed updates → audit/optimisation → documentation → public-release block. See [the concrete work plan](../workplan-0.12.md).
+**Решение владельца12декабря2026: весь TONFELD — Mac only / Apple Silicon.**
+Проект делается для личного Mac и распространяется через GitHub. Windows/Linux/
+Intel исключены из активной разработки, поддержки, CI и будущих выпусков.
+**0.27.0 объединяет MEDIA-3, FW-LOCAL-4 и управление плеером до 0.26.1.** Локальная проверка → публикация → установка на Mac → независимый тест Framewright. Назначение по умолчанию остаётся отдельным решением владельца. [Платформенная политика](../cross-platform.md).
 
-## Working agreement
 
-Complete an agreed block, verify it, report what changed and stop for review before starting unrelated features. Keep the 360 × 116 player compact; browsing/visualizations belong in collapsible panels. Music stays in selected original folders; whole-computer scanning remains excluded. No landing page or hardware expansion is part of this block.
+11 декабря 2026, Europe/Paris. Обновлено по направлению владельца: TONFELD должен стать
+повседневным локальным аудио/видеоплеером, пригодным для выбора приложением по умолчанию
+на Mac. Библиотека, радио, YouTube, запись, точные кадры, замечания, сравнение и FW —
+последовательные возможности одного продукта, работающие с общим материалом.
 
-## Accepted product blocks
+Это актуальный порядок реализации. Старое предложение «TV в 0.13» заменено этим планом;
+0.19.0 был промежуточным кандидатом. После согласования плана владелец
+разрешил первый срез MEDIA-1: квалификацию ядра и открытие файлов из Finder/Open File.
+Частная 0.17.0 реализовала этот срез; 0.18.0 добавляет встроенный runtime и вывод
+в физическом разрешении окна (MEDIA-2, [контракт](../media-runtime.md)); см. [контракт и ограничения](../local-media.md) и
+доноров (private QA). Системные defaults и публикация не меняются.
 
-| Block | Status |
+## Пользовательский принцип
+
+**Открыть → воспроизвести → организовать → разобрать → записать/экспортировать → передать.**
+
+Пользователь открывает файл и сразу смотрит или слушает его в одном окне. При необходимости
+разворачивает инструменты для того же материала: дорожки, субтитры, очередь, закладки,
+замечания, A/B, кадры, диапазон и обмен. Повторно открывать/импортировать файл в отдельный
+продукт для каждой операции не требуется. Имена существующих модулей и API сохраняются
+ради совместимости, но не определяют отдельные продуктовые очереди разработки.
+
+Аудиофайл использует компактный вид; видео разворачивает экран. Сохраняются принятые
+компоненты PLAYER: небольшие объёмные кнопки, общая шапка, чёрные дисплеи, рамки,
+подсказки и управление с клавиатуры. Настройки и расширенные инструменты раскрываются
+по необходимости. Конкретную компоновку проверять на реальных файлах, а не только на макете.
+
+Рабочие предположения плана: сначала настоящий повседневный сценарий на Mac. Для частной
+0.18.0 используется адаптер libmpv с полным runtime в Mac arm64 пакете; вывод
+Full HD/4K проверен на этом Mac. Старые macOS и GPU/HDR остаются отдельной квалификацией. Предлагаемый обычный режим — один слышимый foreground
+источник: явное открытие нового материала переключает playback, а существующая запись
+обрабатывается отдельно по её правилам сохранения. В 0.17–0.18 явное открытие файла
+приостанавливает прежний foreground-источник и непрерывный STUDIO preview; простое
+переключение направления сохраняет независимость transport. Единый координатор всех
+материалов ещё не завершён. Запуск без файла остаётся paused.
+
+## Проверенная исходная точка
+
+| Состояние | Что сохраняем |
 | --- | --- |
-| 0.9: local/radio/brand | Public release accepted on Mac. Multi-folder tagged library, albums/search, global radio/saved stations, local FM SEEK/saved cities, shared WAV recording, scaling/hide and TONFELD identity. |
-| 0.10: local listening | Owner accepted vinyl, playlists/editable queue and centered station-art wordmark. Missing files remain listed; lists and queue restore paused. |
-| 0.11: internal YT MUSIC | Owner accepted real login/playback and then corrected Next/Prev/real waveform in 0.11.2. Internal session is default; companion remains optional. |
-| 0.12: updates and maintenance | Public release published and verified. Native 0.11.3 preview accepted; managed updates, profile/IPC/resource fixes, current documentation and checked public assets are included. See release verification. |
+| Публичная 0.12.0, принята на Mac | Музыкальные папки/теги/альбомы/поиск, плейлисты/очередь/винил, радио/FM/города, внутренний YT Music, WAV-запись, управляемое скачивание обновления/установщик |
+| 0.13.1 и 0.14.0, независимо приняты FW | Сессии, замечания с версиями, точный кадр/диапазон, восстановление, обмен; A/B с pins/offset/участками и явной проверкой замечаний |
+| Обычное применение 0.14.0 | FW-LOCAL-2 закрыт на sample media; дальнейшее применение не требует отдельного тестового фильма |
+| Частная 0.15.0 | Пакеты 1–48 кадров/листы/manifest/идемпотентный обмен приняты FW в сохранённом объёме на0.18.2,12декабря2026 |
+| Частная 0.16.0 | Одно нативное окно и общие компоненты; Mac/local/packaged проверки прошли; техническая приёмка FW получена на0.18.2, визуальное принятие владельцем отдельно |
+| Частная 0.17.0 | Finder/Open File/Cmd+O, локальные audio/video/GIF, временная очередь без регистрации папки, transport/fullscreen/source switching реализованы и локально проверены |
+| Частная 0.18.0 | Встроены libmpv/FFmpeg/ffprobe и native sheets; выведены реальные Full HD/4K буферы. Mac arm64/macOS 27.2+, программный RGBA; sustained 4K/30–60, GPU/HDR и старые Mac не квалифицированы |
 
-Historical tests and incidents remain in [smoke-test.md](../smoke-test.md), the changelog and prior reviews. Earlier instructions to stop before the updater or defer all releases were superseded by the owner's explicit request for this combined block.
+**Базовый FW gate0.18.2: ACCEPTED FOR RETAINED SCOPE.** FW независимо принял накопленный
+частный0.15–0.18 блок на0.18.2,12декабря2026. Сводные36 PASS сохраняют прежние24
+FW PASS и закрытие12пробелов; это не36новых независимых исполнений. Проверены
+идентичность поставки/120manifest entries, L-08/21оригинал/10сессий/13замечаний,
+обмен без дубликатов, interrupted restore, native fullscreen/Escape/X/Quit.
+Решение, точные ZIP-хеши и доказательства (private QA).
+Исторические FIX AND RETEST/35–1/UNKNOWN сохранены. Один post-crash чёрный PLAYER
+остаётся INCONCLUSIVE/startup-loader: обычный повтор прошёл, причина не установлена.
+Следующий Mac-срез выбран владельцем12декабря: открытие файлов и надёжность.
+Публичный Mac-релиз следует после его приёмки; смена default-app — отдельный этап.
 
-## Current release boundary
 
-[0.12.0 is published and verified](../releases/v0.12.0-verification.md). This agreed release block is closed; the next feature block requires a separate discussion. The owner also confirmed the real in-app 0.11.3-to-0.12.0 update/installer/reopen and retained-data check on Mac.
+Свежая реализация пока находится в локальном незакоммиченном workspace. Кандидат 0.18.0
+имеет ZIP/SHA, соответствующие исходники и developer evidence. После FW-решения и до
+нового функционального блока зафиксировать принятую исходную точку и историю изменений.
+Это не должно блокировать независимое исследование нового медиаядра. Не переписывать
+исторические отчёты так, будто новые возможности уже были приняты или опубликованы.
 
-Managed updates show versions/notes, optionally check once daily, explicitly download/verify and open the normal system installer. The first update-capable version needs one manual installation. Existing ad-hoc Mac builds do not support standard fully automatic signed replacement; Apple Developer signing/notarization is later setup.
+## Что изменилось относительно первоначального аудита
 
-The audit checks source/IPC/network/file boundaries, recording coexistence, bounded storage, dependencies and packaging. Documentation must distinguish generated checks, real service diagnostics and owner-native acceptance. About remains owner-applied and Website empty. Public publication is a separate verified workflow step, never implied by a green preview.
+До MEDIA-1 обычный путь ограничивался аудиоколлекцией, а Finder open-file/единый
+вход отдельного файла отсутствовали. Этот разрыв закрыт срезом 0.17–0.18:
+FileMedia/FileOpenQueue, точечные file grants, native adapter и viewport-вывод
+работают без обязательного полного hash/кадроиндекса перед обычным playback.
 
-## Next proposed blocks
+MEDIA-3/0.19.0 реализует window/Dock drop, Viewer/Alternate fileAssociations,
+контроль исчезнувшего/изменённого/недоступного источника и pause/validate/seek при
+resume. Общая stat-based ссылка identity/time/capabilities доступна main-process;
+это ещё не cryptographic evidence pin и не автоматическое открытие в review.
+Локальные проверки и релизные gates (private QA).
 
-Version numbers are provisional, not delivery dates.
+Оставшиеся разрывы: обычный transport не предоставляет скорость/выбор дорожек/субтитры/главы;
+очередь direct files временная, без восстановления позиции/истории. Одна оболочка
+не означает один общий материал: FileMedia и review workspace всё ещё имеют
+собственное состояние. Их совместимую идентичность/время/capabilities предстоит
+связать; полное индексирование остаётся только для точных операций.
 
-| Block | Concrete scope | Exit / review |
+Точный STUDIO engine с полным ffprobe-индексом, двухчасовым ограничением и отказом
+HDR сохраняет доказательный контракт. Эти границы не переносить на обычный просмотр.
+
+## Состояние этапов на 12 декабря 2026
+
+| Шаг | Статус относительно текущей реализации |
+| --- | --- |
+| 1. Ядро / общий материал | Mac-срез принят FW в сохранённом объёме на0.18.2. MEDIA-3 добавляет stat-reference и измерения FHD30/60,4K24/30 на этом Mac. Подключение review к общему материалу и GPU/HDR ещё впереди. |
+| 2. Открытие файлов | Finder/Cmd+O/window drop/Dock, один/несколько/Unicode реализованы в0.19.0 и проверены локально; новый независимый FW gate и реальная установка/обновление перед публикацией. |
+| 3. Полный transport | Базовые play/pause/seek/volume/EOF/fullscreen есть. Скорость, stop, дорожки, субтитры, главы, поворот/аспект и A/V sync — дальнейшая реализация/квалификация. |
+| 4. Организация | В частных Preview доступны позиция и закладки (private QA), очередь и история (private QA), медиатека, избранное и команды macOS (private QA). Статус проверок указан в отчётах. |
+| 5. Mac default-app | Viewer/Alternate типы и Dock реализованы. Приёмка установки/обновления и пользовательский выбор default-app ещё впереди. Автономный runtime уже есть. |
+| 6. Инструменты материала | Сессии/замечания/точный экспорт/A-B/FW и inspection приняты FW в сохранённом объёме на0.18.2. Нужно подключить их к обычному открытому материалу и отдельно расширять допустимые источники/длительность. |
+| 7. Сетевые источники | Radio/YT Music сохраняются. Video/TV, расширение потоков и другие сервисы ещё не реализованы. |
+| 8. Записи | REC/Save As/recovery уже есть; общий менеджер записей и связь с материалами/инструментами ещё впереди. |
+| 9. Текст во времени | Транскрипт/поиск/резюме/экспорт не реализованы; следуют после записей и общей временной модели. |
+| 10. Расширение | Пульты и прочие дополнения отложены. Windows/Linux/Intel исключены из проекта; исторические артефакты сохраняются. |
+
+## Порядок реализации и зависимости
+
+| Шаг | Что получает пользователь | На что опирается / критерий завершения |
 | --- | --- | --- |
-| Retro TV / YouTube, proposed 0.13 | Visible collapsible/resizable retro monitor, YouTube video/navigation, keyboard/fullscreen and optional CRT effects using the isolated browser foundation. | Actual video/account playback and source switching; no unintended background audio. One test build and owner review. |
-| Preset video services | Separate feasibility check for Netflix and selected services before implementation. | Packaged-app sign-in and actual protected-video playback, with a service/platform compatibility table. No promise from page loading alone. |
-| Radio artist metadata | Show artist/title when a station provides usable metadata; retain station identity as fallback. | Review source/protocol support and scope as a bounded block, without expanding travel providers. |
-| Recording workspace | Separate later passes for capture/source selection, recording library, calls/meetings, transcription, summaries and export. | Agree supported capture methods, explicit indicators, local/cloud processing, providers and storage before coding. |
+| **1. Совместимое медиаядро и общий материал** | Аудио и видео открываются в одном окне с общим состоянием: источник, дорожки, время, длительность, возможности и ошибки | Сравнить существующий Electron-путь и встраиваемый native-путь на фиксированном наборе файлов. Выбрать по фактическому декодированию, встраиванию в наше окно, сборке, скорости старта, аппаратному ускорению/программному fallback и ресурсам. Большой файл начинает играть без полного кадроиндекса/hash. Нужен устанавливаемый Mac-прототип, а не отдельное окно внешнего mpv/VLC |
+| **2. Открытие откуда угодно** | Open File / Cmd+O, перетаскивание в окно и Dock, Finder «Открыть с помощью», несколько файлов и запуск уже работающего приложения | Единый запрос открытия поверх шага 1: один/много файлов, холодный/тёплый запуск, доставка событий до ready, предсказуемая начальная очередь. Не требуется добавлять папку в библиотеку или создавать review-сессию. Кириллица/пробелы, внешние диски, разрешения и недоступные файлы проверены |
+| **3. Полноценный просмотр и прослушивание** | Play/pause/stop, перемотка и точное время, скорость, громкость/mute, fullscreen, пропорции/поворот, выбор аудиодорожки, субтитры и их синхронизация, главы | Общий foreground transport из шагов 1–2. Смена/выключение дорожек, A/V sync, SRT/VTT и embedded subtitles проверяются отдельно; ASS/bitmap — по выбранному backend. Fullscreen/возврат/seek/sleep/resume не теряют материал и не запускают второй слышимый источник |
+| **4. Повседневная организация** | Смешанная аудио/видеоочередь, плейлисты, недавние файлы, продолжение просмотра, закладки, библиотека/поиск по явно добавленным папкам, медиа-клавиши и настройки | Переиспользовать коллекцию/очередь/метаданные, не строить вторую медиатеку. Разовое открытие не добавляет папку автоматически. Историю можно очистить. Здесь же: таймер сна, числовые пресеты, экспорт настроек; gapless проверяется как отдельное реальное аудиоповедение |
+| **5. Повседневный плеер по умолчанию на Mac** | Установленная .app принимает двойной клик по поддерживаемым типам, открывает файл в существующем окне и сохраняет привычные настройки после обновления | Шаги 1–4 проходят бытовой сценарий и матрицу форматов. Объявить проверенные типы/Viewer в пакете, проверить Launch Services, Finder/Dock, повторный запуск и обновление. Базовое воспроизведение работает без Node/Homebrew/Python у пользователя. Подпись/обычная установка проверены; Apple signing/notarization/полностью автоматическая замена требуют соответствующего доступа и отдельной проверки. Выбор default делает пользователь средствами macOS |
+| **6. Инструменты текущего материала** | Для уже открытого файла: точный кадр/шаг, waveform аудио, заметка по времени, In/Out, сравнение версий, PNG/звук/видео/листы превью и передача в FW | Подключить уже реализованные инструменты к общей идентичности и времени; не переделывать принятый A/B/обмен с нуля. Индексация/хеширование выполняются по необходимости с отменой и кешем. Расширение на длинные файлы, другие кодеки, audio-only и изображения-референсы имеет свою квалификацию; обычный playback её не ожидает. Версия/PTS/hash и идемпотентность сохраняются |
+| **7. Сетевые источники и видеоэкран** | Радио и YT Music остаются доступными источниками; добавляются проверенные сетевые потоки, метаданные песни, YouTube Video/TV, навигация, клавиатура/fullscreen и необязательные CRT-эффекты | Использовать готовые экран/transport/дорожки из шагов 1–3 и общие отображаемые метаданные. Локальный файл, radio stream и сервисная страница — разные адаптеры одного продукта. HLS/другие протоколы — только после проверок. Другие preset-сервисы, включая Netflix, проходят предварительный packaged playback/account/DRM feasibility check; загрузка страницы не считается поддержкой |
+| **8. Записи как обычные материалы** | Менеджер уже имеющихся WAV-записей, источник/назначение/индикаторы, pause/stop/recovery; запись сразу можно слушать, помечать и экспортировать | Сохранить действующий REC, source ownership и Save As/recovery. Менеджер использует библиотеку шага 4 и инструменты шага 6. Миграция capture на AudioWorklet делается здесь до расширения захвата. Смена foreground-файла не должна молча терять запись. Захват звонков/встреч — отдельная проверяемая возможность внутри этого шага с явным запуском |
+| **9. Текст поверх времени** | Транскрипт записи/файла, переход по реплике, поиск, субтитры, резюме и экспорт с привязкой к источнику | Готовые файлы/дорожки/время/записи из шагов 3, 6, 8. Сначала выбрать и проверить локальную или явно запускаемую облачную обработку: языки, точность, производительность, стоимость и хранение. Модель/платный API ещё не выбраны; автоматической отправки аудио нет |
+| **10. Расширение стабильного продукта** | Аппаратные пульты/Cardputer/Divoom, дополнительные визуализации и оформление Mac-дистрибуции | Стабильные команды и единая модель предыдущих шагов. Для поддерживаемого Mac — настоящий открытый файл/ассоциации/клавиши/menu bar/обновление, отдельно от CI-сборки. Физический винил — необязательный измеряемый эксперимент; лендинг — после ясного пользовательского сценария. Эти дополнения не задерживают ежедневный Mac-плеер |
 
-The owner placed travel-radio expansion and hardware remotes later. Preserve existing local FM directories; do not expand countries/providers during the current music/update pass.
+Шаги — последовательность зависимых пользовательских результатов, не отдельные продукты.
+Уже работающие радио, музыка, запись, A/B и обмен остаются доступными на каждой итерации.
+Номер шага обозначает новое развитие/общую интеграцию, а не отсрочку готовых возможностей.
+Техобслуживание и поддержка уже выпущенных источников идут сквозь все шаги. Регрессии,
+ресурсные лимиты, приватность, доступность, подписи и восстановление не откладываются до шага 10.
+Независимые небольшие исправления не обязаны ждать завершения всего следующего шага.
 
-## Browser and service limits
+## Принцип общей модели и переиспользования
 
-Use lazy isolated persistent service sessions; no browser instance for every preset on startup. Keep remote content away from local files and privileged app APIs. Supported visible account steps remain necessary when a service asks for them.
+Один материал содержит идентичность источника, тип audio/video/live/service, потоки,
+точную временную основу, доступные операции, состояние доступности и способ открытия.
+Одна активная очередь и один выбранный foreground-источник управляют обычным playback.
+Просмотр файла, музыка из библиотеки и review-инструменты используют один и тот же объект
+материала. Активный материал и набор открытых документов не равны всей библиотеке.
 
-Google/YouTube website authentication, ordinary capture and DOM controls are compatibility dependencies. Never extract external cookies or bypass account/DRM warnings. Netflix support requires a separate actual packaged-app check of protected video, codecs/CDM and any signing dependencies. [Netflix browser requirements](https://help.netflix.com/en/node/30081) and [Widevine overview](https://developers.google.com/widevine/drm/overview) are reference points, not proof TONFELD supports the service.
+Нужен общий координатор команд/состояния и адаптеры, а не немедленная замена всех проверенных
+движков. Поиск точного кадра и непрерывный просмотр могут использовать разные реализации,
+но обязаны одинаково обозначать источник и время. При неподдерживаемой точной операции
+обычное воспроизведение может работать; интерфейс честно показывает доступные возможности.
 
-## Maintenance and deferred ideas
+Существующие v1 PLAYER API, review/1–2, inspection/1, старые sessionId/notes/pins, storage keys,
+application/profile IDs и файлы пользователя сохраняются через адаптеры/явные миграции.
+Удалённые сервисы по-прежнему изолированы от локальных файлов и привилегированного API.
+Файловый picker/drop/Finder открывают выбранные объекты, не дают HTTP-клиенту новый grant
+на произвольный путь или родительскую папку. Материалы не копируются в скрытое хранилище.
 
-- Compatibility-tested replacement/backports for the 11 moderate build-tool findings; retain the high-severity audit gate. Migrate opt-in ScriptProcessor capture to AudioWorklet separately.
-- Apple Developer signing/notarization and true automatic updates need separate setup.
-- A physical groove/stylus simulation based on rauchg/vinyl remains an optional measured experiment. The accepted deck is a visualization, without preprocessing or copied music.
-- Meeting/call capture, recording manager, transcription and summarization remain future work; no external audio/text transmission without an explicit user action.
-- Cardputer remotes, Divoom displays and other hardware integrations: later.
-- Landing page: later. GitHub About is prepared for manual owner insertion.
-- Sleep timer, numerical presets, gapless albums and settings export are suggestions to review, not accepted coding scope.
+Полная SHA-256 обязательна для review/evidence/exchange, но не должна задерживать старт
+обычного многогигабайтного файла. Быстрая идентификация и фоновое уточнение не заменяют
+проверку полных байтов перед публикацией доказательств. Кадры/прокси/peaks/индексы имеют
+ограниченный, удаляемый кеш; исходники и записанные пользователем решения сохраняются.
+
+## Что означает широкая поддержка файлов
+
+Цель — привычный универсальный плеер, а не только расширения, которые декодирует текущий
+Electron. Проверяется комбинация контейнера, видео/аудиокодека, битности, дорожек,
+субтитров, длительности и расположения файла. Одно расширение MP4 не доказывает все MP4.
+
+Первая матрица: MP3/WAV/FLAC/AAC/M4A/ALAC/AIFF/Ogg/Opus; MP4/MOV/MKV/M4V/WebM/AVI/
+MPEG-TS и MTS/M2TS; H.264, HEVC, VP9, AV1, MPEG-2 и типичные монтажные ProRes-файлы.
+Это **целевые проверки**, не заявление, что эти форматы уже поддержаны. AC-3/E-AC-3/DTS,
+multichannel, VFR, rotation, 10-bit/HDR и большие/длинные материалы выделить явно.
+Повреждённые/неполные файлы и неподдержанные варианты получают понятную диагностику.
+Защищённые DRM-файлы требуют поддерживаемого сервисного пути, не обхода защиты.
+
+Для текущего Mac arm64-среза выбран и встроен libmpv; Electron остаётся fallback
+для подтверждённого набора, GIF использует отдельный проверенный ImageDecoder-путь.
+Это не универсальная квалификация всех codec profiles и платформ. libVLC изучен как
+донор/альтернатива и не интегрирован. Открытие внешнего окна чужого проигрывателя и
+перекодирование всего фильма перед началом просмотра не выполняют цель. Расширение
+backend сохраняет проверку конкретных сборок, лицензий, зависимостей и отказов.
+
+## Истории пользователя, определяющие приёмку
+
+- Дважды нажал аудио/видео в Finder или перетащил на Dock: TONFELD открыл выбранный файл
+  без выбора папки и без второго окна; несколько файлов не потерялись при холодном старте.
+- Смотрю фильм: меняю дорожку/субтитры/скорость, ставлю паузу, продолжаю после перезапуска;
+  оригинальные пропорции/поворот и синхронизация сохранены. Аудио остаётся компактным.
+- Слушаю радио и открываю локальное видео: источник и слышимое поведение предсказуемы;
+  запись не теряется. Два обычных источника не начинают незаметно играть одновременно.
+- Захотел оставить замечание/сравнить исправление: включил инструменты того же материала,
+  сохранил точное время/версию, получил PNG/диапазон/пакет и повторно вернул его в FW без дублей.
+- Записал звук: запись появилась как доступный материал; её можно организовать, проверить,
+  а после явного выбора обработки получить текст с переходом к соответствующему времени.
+
+## Общая приёмка и выпуск
+
+Для каждого шага фиксировать сборку/байты, набор файлов, реально выполненные действия,
+измерения cold/warm старта, seek/памяти/нагрузки и сохраняемые данные. Не задавать обещания
+производительности и экономии труда до измерений. Считать отдельно: код, локальные тесты,
+упакованную .app, ручное использование, FW-приёмку и публичную доступность.
+
+Перед выбором default на Mac: installed .app на машине без dev toolchain; открытие через
+Finder/Dock на холодном/тёплом запуске; повторные/множественные открытия без новых окон;
+внешний диск и отказ доступа; аудиодорожки/субтитры/seek/fullscreen/sleep; восстановление
+очереди/истории/позиции; запись и обычный Quit; обновление с сохранением профиля и корректной
+ассоциацией типов. Запуск приложения без файла остаётся спокойным/paused; явное открытие
+файла следует настройке воспроизведения. Default назначается только для проверенных типов.
+
+Системные default не менять скрытно. Частные Preview не должны перехватывать ассоциации
+публичной версии. macOS позволяет выбрать приложение для одного файла или всех файлов
+определённого типа; это действие владельца, отдельное от декларации типов в пакете.
+
+Автоматические проверки/CI, сборки и native-приёмка выполняются только для
+Apple Silicon Mac. Windows/Linux/Intel не являются будущими целями. Сборка на CI
+и реальная native-приёмка поддерживаемого Mac сохраняются отдельными проверками. Обновления зависимостей (в том числе открытые Dependabot PR), 11 прежних
+moderate build-tool находок и замена устаревших API — проверяемое обслуживание, не слепое
+обновление сразу всех major-версий. Публикация/миграции/платные сервисы — отдельные действия.
+
+## Ближайшая последовательность после текущей приёмки (решение12декабря2026)
+
+1. **FW-решение получено12декабря: ACCEPTED FOR RETAINED SCOPE на0.18.2.**
+   Точная поставка, исходники и доказательства сохранены. Удерживать принятую базу
+   и историю изменений; коммит/пуш принятой базы выполняется отдельным действием. Следующий Mac-срез
+   выбран владельцем; публикация следует после его готовности и приёмки.
+2. Выбранный следующий ограниченный Mac-срез — завершение основания шагов 1–2:
+   безопасный drop в окно/Dock через тот же вход, единая ссылка/временная модель
+   открытого материала и доступных операций без обязательного hash перед playback,
+   внешние диски/отказы, sleep/resume и измерение реального Full HD/4K с A/V sync,
+   CPU/памятью и seek. GPU/новый render path выбирать при подтверждённой необходимости,
+   а не считать программный 4K-буфер доказательством плавного 4K/30–60.
+3. После этого среза — приёмка, установка/обновление и сохранность профиля/сессий,
+   затем **публичный Mac-only релиз** с точными исходниками/лицензиями/хешами.
+   После релиза — шаг3, полноценный просмотр: stop/скорость, дорожки, субтитры/сдвиг,
+   aspect/rotation и главы с общей моделью состояния. Повседневные queue/history/
+   resume/bookmarks следуют шагом 4; после них — готовность к default-app (шаг 5).
+4. Реализованные точные инструменты не переписывать: минимальные source/time/grant
+   adapters продумываются вместе с основанием, полное подключение и расширение
+   инструментов — шаг 6. Затем сохраняется порядок шагов 7–10 общей таблицы.
+
+Владелец12декабря выбрал доводку ближайшего Mac-среза открытия файлов и
+надёжности; публичный релиз — после него. Объём/приёмка: [MEDIA-3](../local-media-next.md). Визуальный апрув, FW-приёмка,
+совместимость macOS и публичная публикация — разные решения. Текущий runtime
+требует macOS 27.2+: перед обычным выпуском определить целевую матрицу Mac и
+обеспечить ей соответствующую сборку, не обещать старые macOS по факту наличия ZIP.
+
+## Сохраняемые отложенные решения
+
+Расширение travel-radio стран/провайдеров, аппаратные пульты, физическая симуляция винила
+и лендинг остаются в хвосте, пока не готов повседневный плеер. Netflix и другие protected
+services требуют feasibility check. Детектор сцен, универсальный браузер, семантическая
+медиатека, новые ИИ-модели/платные API и NLE не добавляются сами собой. Discord Rich Presence
+остаётся исключённым прежним решением; старые checkbox-планы 0.3.3 не являются новой очередью.
+
+## Источники и рабочие якоря
+
+Текущая база: [README](../../README.md), [0.12 work plan](../workplan-0.12.md),
+[review contract](../studio.md), [A/B](../studio-ab.md), [inspection](../studio-inspection.md),
+[one-window UX](../studio-ux.md), qualification (private QA),
+[cross-platform](../cross-platform.md). Старые приёмки остаются историческими доказательствами.
+
+Для реализации проверить актуальную документацию используемых версий:
+[Electron open-file / startup / instance lifecycle](https://www.electronjs.org/docs/latest/api/app/),
+[electron-builder associations](https://www.electron.build/v26/docs/api/app-builder-lib.interface.fileassociation/),
+[Apple: выбор приложения для файла/типа](https://support.apple.com/en-mt/guide/mac-help/mh35597/27/mac/27),
+[mpv capabilities and embedding](https://mpv.io/manual/stable/),
+[VLC framework / capabilities](https://docs.videolan.me/vlc-user/en/lore/vlc/about.html).
+Ассоциации macOS используют CFBundleDocumentTypes; ранний open-file нужно принимать до ready.
+Эти системные возможности подтверждают путь интеграции, а не поддержку кодеков нашим приложением.
 
 ## Donor references
 
@@ -65,3 +274,51 @@ Google/YouTube website authentication, ordinary capture and DOM controls are com
 | [Pear Desktop](https://github.com/pear-devs/pear-desktop) | Internal YouTube architecture reference; no donor source bundled. |
 | [vinyl](https://github.com/rauchg/vinyl) | Physical/WebGL experiment deferred; code attribution and separate media licenses need review before reuse. |
 | [Musicat](https://github.com/basharovV/musicat) | GPL product reference; no GPL source copied into this MIT project. |
+
+## Локальное дополнение приёмки, 11 декабря 2026 (история)
+
+Текущий gate обновлён выше по независимому решению FW12декабря; ниже история локальных этапов.
+
+Private0.18.2 исправляет обнаруженный при завершении проверок выход из fullscreen
+по Escape (FW-018-002); FW-018-001 остаётся исправленным. Локальная совокупная
+матрица35 PASS /1 PARTIAL: закрыты11 из12 пробелов, прежние24 FW PASS сохранены
+с происхождением. L-08 остаётся частичной из-за QA-инцидента запуска с изменением
+settings.json штатного private-профиля и исторического UNKNOWN;20 остальных
+инвентаризированных originals/мастера не изменились. Полного FW апрува нет.
+Отчёт и передача (private QA).
+Порядок дорожной карты прежний; новый функциональный блок/публикация не разрешены.
+
+
+### L-08 закрыта локально
+
+Исходные settings восстановлены по первоначальному SHA-256: менялись только
+координаты окна. Повторный запуск в data-only копии сохранил10сессий/13замечаний,
+все поля истории/версий/A-B и очереди; два штатных Quit прошли. После проверки
+21/21 оригинальный хеш совпал. Текущая локальная матрица36 PASS; независимый
+FW апрув ещё не выдан. Исторический UNKNOWN другого неинвентаризированного
+профиля сохранён отдельно, не объявлен проверенным.
+Актуальный пакет/отчёт (private QA).
+Новая версия/функциональный блок/публичный релиз не выполнялись.
+
+
+### Независимая приёмка FW,12декабря2026
+
+Накопленный сохранённый объём0.15–0.18 принят на частной0.18.2. L-08 независимо
+подтверждена, первоначальный UNKNOWN оставлен в прежнем статусе. Наблюдение
+startup-loader — INCONCLUSIVE, без доказанной причины/исправления. Дополнительный
+inspection после замены активного job не засчитан как новый post-restart PASS.
+Канонический отчёт (private QA).
+Новые возможности и публичный выпуск этим решением не запускаются.
+
+
+### Решение владельца: Mac only и релиз после MEDIA-3,12декабря2026
+
+Apple Silicon Mac — единственная платформа. Windows/Linux/Intel не поддерживаем
+и не переносим в отложенную очередь. Исторические выпуски/отчёты и данные сохраняем.
+Ближайшая работа: прямое открытие/drop и надёжность реального playback, затем
+Mac-приёмка/обычная установка/обновление/retention, публичный Mac-релиз. После него
+продолжаем общий план: transport/дорожки/субтитры → очередь/history/resume →
+default-app → инструменты общего материала → online/записи/текст. Принятая
+private0.18.2 остаётся неизменным эталоном; её FW апрув не переименовываем в приёмку
+следующей сборки. Наблюдение startup-loader INCONCLUSIVE сохраняем в критериях
+повторного запуска, исторический UNKNOWN — в истории доказательств.

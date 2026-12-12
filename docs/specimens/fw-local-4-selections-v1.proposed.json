@@ -1,0 +1,57 @@
+{
+  "schema": "tonfeld-selections/1",
+  "sources": [
+    {
+      "sourceId": "sha256:44d83567cf2b9865ad427ee41b0982330d2c1a4dcbff218aa41a02eb55c1eead",
+      "sha256": "44d83567cf2b9865ad427ee41b0982330d2c1a4dcbff218aa41a02eb55c1eead",
+      "kind": "image",
+      "bytes": 2048
+    },
+    {
+      "sourceId": "sha256:95d0bed4f43744fbdd21d18b494fb2283b1cf32a40dbdc1ddead8fab0fa62d92",
+      "sha256": "95d0bed4f43744fbdd21d18b494fb2283b1cf32a40dbdc1ddead8fab0fa62d92",
+      "kind": "video",
+      "bytes": 120000,
+      "video": {
+        "streamIndex": 0,
+        "timeBase": "1/1000",
+        "timelineOrigin": {
+          "unit": "seconds",
+          "numerator": 2,
+          "denominator": 1
+        }
+      }
+    }
+  ],
+  "selections": [
+    {
+      "sourceId": "sha256:44d83567cf2b9865ad427ee41b0982330d2c1a4dcbff218aa41a02eb55c1eead",
+      "kind": "image",
+      "labels": [
+        "title-reference"
+      ],
+      "selectionId": "sha256:18d61664e55981411bc927487c6945504afd3b4fcbb46e0e1639a35f33e512e8"
+    },
+    {
+      "sourceId": "sha256:95d0bed4f43744fbdd21d18b494fb2283b1cf32a40dbdc1ddead8fab0fa62d92",
+      "kind": "video-range",
+      "time": {
+        "unit": "source-pts",
+        "timeBase": "1/1000",
+        "in": 2100,
+        "out": 2300,
+        "bounds": "[in,out)"
+      },
+      "frames": {
+        "inFrame": 1,
+        "outFrameExclusive": 2
+      },
+      "labels": [
+        "insert"
+      ],
+      "selectionId": "sha256:8ec4401522a996c6cfca4b31e186fb83b5b0025b630fc3d5f7fee9a816d1336e",
+      "streamIndex": 0
+    }
+  ],
+  "packetId": "sha256:494a8aaa87cbb00bc67b17da87fee0e1064747631649d4082fecc6c6d14d65d5"
+}

@@ -11,7 +11,7 @@ function collectJsFiles(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) out.push(...collectJsFiles(full));
-        else if (entry.isFile() && entry.name.endsWith('.js')) out.push(full);
+        else if (entry.isFile() && /\.(js|mjs)$/.test(entry.name)) out.push(full);
     }
     return out;
 }
