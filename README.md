@@ -9,7 +9,7 @@ A compact retro media player for local audio/video, collections, online radio an
 
 ## Download
 
-[TONFELD 0.27.0 for Apple Silicon](https://github.com/markoblogo/TONFELD/releases/tag/v0.27.0) requires macOS 27.2+. Choose the DMG or app ZIP. The [release notes](docs/releases/v0.27.0.md) describe ad hoc signing, installation and the separate matching media sources.
+[TONFELD 0.32.4 for Apple Silicon](https://github.com/markoblogo/TONFELD/releases/tag/v0.32.4) requires macOS 27.2+. Choose the DMG or app ZIP. The [release notes](docs/releases/v0.32.4.md) describe ad hoc signing, installation and the separate matching media sources.
 
 Open files directly, drop them on the window or Dock, use the timeline and media keys, switch tracks and subtitles, and save bookmarks. The mixed queue, recents, favourites and playlists work alongside radio and YouTube Music.
 

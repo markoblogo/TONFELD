@@ -1,0 +1,6 @@
+# Daily audio · donor review · 13 December 2026
+
+- [mpv 0.42 options](https://github.com/mpv-player/mpv/blob/v0.42.0/DOCS/man/options.rst) and [commands](https://github.com/mpv-player/mpv/blob/v0.42.0/DOCS/man/input.rst). Keep a single audio output between consecutive local tracks. Use weak gapless to allow device reconfiguration at a format change. Use track or album ReplayGain tags, zero fallback and no clipping permission. Pre-open one validated descriptor. No new path channel to the renderer.
+- [FFmpeg audio filters](https://ffmpeg.org/ffmpeg-filters.html#alimiter). Use the bundled equalizer and lookahead limiter with automatic gain disabled and latency compensation enabled. Test neutral, gain and peak cases at the PCM sink.
+- [Apple Music](https://support.apple.com/en-gb/guide/music/museb684a3de/1.7/mac/27) offers frequency adjustment and reusable presets. Lazyweb settings references from Tidal and BlueNote informed the separation of playback switches from tone controls. Use the existing Mac application menu to preserve the compact window. Keep a custom curve across preset changes.
+- No donor code or preset curves copied. Bypass by default. Local settings stay out of radio, web accounts and STUDIO exports. Test the PCM output of the native adapter, not just its playlist events.

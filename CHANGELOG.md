@@ -1,5 +1,9 @@
 # TONFELD changelog
 
+## 0.32.4 · Mac arm64
+
+- Integrate daily Mac playback and library fixes, local audio controls, PLAYER to STUDIO transfer, Quick Tools, visual ranges and hover previews. [Release notes](docs/releases/v0.32.4.md).
+
 ## 0.12.0
 
 - Combine the accepted vinyl/playlists and internal YouTube Music blocks with managed installer updates and audit fixes. See docs/releases/v0.12.0.md. Public assets and the production update download are verified in docs/releases/v0.12.0-verification.md; user-driven installer replacement remains a separate native check.
