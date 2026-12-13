@@ -38,18 +38,23 @@ function run(tool, args, { signal, onProgress, limit = 64 * 1024 * 1024, timeout
 }
 
 async function probe(file, options = {}) {
-    return JSON.parse(await run('ffprobe', ['-v', 'error', '-protocol_whitelist', 'file,pipe,fd', '-show_streams', '-show_format', '-of', 'json', file], options));
+    return JSON.parse(await run('ffprobe', ['-v', 'error', '-protocol_whitelist', 'file,pipe,fd', ...(options.inputArgs || []), '-show_streams', '-show_format', '-of', 'json', file], options));
 }
 
-async function inspectMedia(file) {
-    const data = await probe(file);
+async function inspectMedia(file, options = {}) {
+    const data = await probe(file, options);
     const video = data.streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic);
-    const audio = data.streams.find((s) => s.codec_type === 'audio');
+    const audio = data.streams.find(s=>s.codec_type==='audio' && (options.audioIndex===undefined || s.index===options.audioIndex));
+    if(options.audioIndex!=null && !audio) throw fail('TRACK_UNAVAILABLE');
+    const seconds=Number(data.format.duration);
+    if(!video && options.allowAudio && audio && seconds>0 && seconds<=7200)
+        return {frames:[],video:null,origin:Number(data.format.start_time||0),duration:seconds,
+            audio:{index:audio.index,codec:audio.codec_name,startTime:0,sampleRate:Number(audio.sample_rate)}};
     if (!video || !(video.width > 0) || !(video.height > 0) || video.width > 4096 || video.height > 2160 ||
         !Number.isFinite(Number(data.format.duration)) || Number(data.format.duration) > 7200) throw fail('UNSUPPORTED_MEDIA', 'Prototype requires a finite video up to 4096x2160 and two hours.');
     if (video.color_transfer && ['smpte2084', 'arib-std-b67'].includes(video.color_transfer)) throw fail('UNSUPPORTED_HDR');
-    const raw = JSON.parse(await run('ffprobe', ['-v', 'error', '-threads', '2', '-protocol_whitelist', 'file,pipe,fd', '-select_streams', String(video.index),
-        '-show_frames', '-show_entries', 'frame=pts,best_effort_timestamp,duration,pkt_duration', '-of', 'json', file]));
+    const raw = JSON.parse(await run('ffprobe', ['-v', 'error', '-threads', '2', '-protocol_whitelist', 'file,pipe,fd', ...(options.inputArgs || []), '-select_streams', String(video.index),
+        '-show_frames', '-show_entries', 'frame=pts,best_effort_timestamp,duration,pkt_duration', '-of', 'json', file], options));
     const [numerator, denominator] = video.time_base.split('/').map(Number);
     const tick = numerator / denominator;
     const origin = Number(data.format.start_time || 0);

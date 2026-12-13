@@ -128,6 +128,11 @@ window.electronAPI.onWaveUpdate((msg) => {
 
 function draw() {
     waveFrame = 0;
+    if(playbackSource==='local'&&window.drawPeakHistory?.(ctx,canvas,wavePlaying)){
+        canvas.dataset.frames=String(Number(canvas.dataset.frames||0)+1);
+        if(wavePlaying&&waveVisible&&!document.hidden)waveFrame=requestAnimationFrame(draw);
+        return;
+    }
     const localWave = window.readLocalWave?.() || window.readRadioWave?.();
     if (localWave) {
         lastWaveData = localWave;

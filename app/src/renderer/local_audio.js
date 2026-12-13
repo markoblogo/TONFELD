@@ -1,6 +1,17 @@
 (() => {
     const api = window.electronAPI;
     const audio = new Audio();
+    let previewTimer,previewRange;
+    function setRange(range) {
+        clearTimeout(previewTimer);
+        previewRange=range;
+        if(!range || audio.paused)return;
+        if(audio.currentTime>=range.endSec) audio.currentTime=range.startSec;
+        const wait=(range.endSec-audio.currentTime)*1000/audio.playbackRate;
+        previewTimer=setTimeout(()=>setRange(previewRange),Math.max(12,Math.min(wait,250)));
+    }
+    for(const type of ['play','pause','ratechange','seeked'])
+        audio.addEventListener(type,()=>{if(previewRange)setRange(previewRange);});
     audio.preload = 'metadata';
     audio.crossOrigin = 'anonymous';
     let source = 'local';
@@ -9,7 +20,7 @@
     let playTicket = 0;
     let playbackError = '';
     let context;
-    let analyser;
+    let analyser, stereo;
     const samples = new Uint8Array(128).fill(128);
     const notice = document.getElementById('folder-notice');
 
@@ -39,7 +50,16 @@
                 context = new AudioContext();
                 analyser = context.createAnalyser();
                 analyser.fftSize = 128;
-                context.createMediaElementSource(audio).connect(analyser);
+                const input=context.createMediaElementSource(audio);
+                input.connect(analyser);
+                const split=context.createChannelSplitter(2);
+                input.connect(split);
+                stereo=[0,1].map(i=>{
+                    const meter=context.createAnalyser();
+                    meter.fftSize=2048;
+                    split.connect(meter,i);
+                    return meter;
+                });
                 analyser.connect(context.destination);
             }
             await context.resume();
@@ -52,6 +72,16 @@
         }
     }
 
+    const pcm=new Float32Array(2048);
+    window.localPeaks=()=>{
+        if(!stereo||source!=='local'||audio.paused||context.state!=='running')return null;
+        return stereo.map(meter=>{
+            meter.getFloatTimeDomainData(pcm);
+            let peak=0;
+            for(const x of pcm)peak=Math.max(peak,Math.abs(x));
+            return peak?20*Math.log10(peak):-90;
+        });
+    };
     window.readLocalWave = () => {
         if (source !== 'local') return null;
         if (analyser && !audio.paused && context.state === 'running') analyser.getByteTimeDomainData(samples);
@@ -79,8 +109,17 @@
     document.getElementById('now-cover').addEventListener('error', (event) => { event.target.hidden = true; });
     api.onLocalAudioCommand((command) => {
         if (command.action === 'load' || command.action === 'unload') {
+            setRange(null);
             playbackError = '';
+            playTicket++;
             audio.pause();
+            if (command.backend === 'mpv') {
+                id = '';
+                revision = -1;
+                audio.removeAttribute('src');
+                audio.load();
+                return;
+            }
             revision = command.revision;
             id = command.id || '';
             if (command.action === 'unload') {
@@ -96,6 +135,7 @@
             return;
         }
         if (command.revision !== revision) return;
+        if(command.action==='range-loop') {setRange(command.range);return;}
         if (command.action === 'pause' || command.action === 'stop') {
             playTicket++;
             audio.pause();

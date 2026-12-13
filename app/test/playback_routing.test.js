@@ -31,7 +31,7 @@ async function appFixture(t, argv = process.argv) {
         webContents: { send: (name, value) => messages.push({ name, value }), setZoomFactor: (value) => { zoomFactor = value; } } };
     const electron = {
         shell: { openExternal: async (url) => { opened.push(url); } },
-        app: { setLoginItemSettings: value => loginSettings.push(value), getPath: () => dir, on() {}, quit() { quitCount++; }, whenReady: () => ({ then() {} }) },
+        app: { setLoginItemSettings: value => loginSettings.push(value), getPath: () => dir, on() {}, once() {}, quit() { quitCount++; }, whenReady: () => ({ then() {} }) },
         protocol: { registerSchemesAsPrivileged() {}, handle() {} },
         screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1200, height: 700 } }) },
         Menu: { buildFromTemplate: (items) => items, setApplicationMenu() {} },

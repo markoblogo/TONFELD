@@ -66,8 +66,24 @@ function enqueueMediaFiles(files) { try { fileOpenQueue.add(files); } catch (err
 app.on('open-file', (event, file) => { event.preventDefault(); enqueueMediaFiles([file]); });
 const primaryInstance = !app.requestSingleInstanceLock || app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
-app.on('second-instance', (_event, argv) => { const files = pathsFromArguments(argv); if (files.length) enqueueMediaFiles(files); else showPlayerWindow(); });
-if (primaryInstance) {
+const {reviewArgs}=require('../studio/delivery');
+const startupReview=reviewArgs(process.argv);
+let reviewReady=false, reviewChain=Promise.resolve();
+const earlyReviews=[];
+function receiveReview(request) {
+    if(!reviewReady){earlyReviews.push(request);return;}
+    reviewChain=reviewChain.then(async()=>{
+        const controller=await openStudio();
+        const wc=controller.window.webContents;
+        wc.send('source-notice','Opening Framewright delivery…');
+        try {
+            await require('../studio/delivery_workspace').openDelivery(controller.workspace,request);
+            wc.send('source-notice','Framewright delivery ready');
+        } catch(err) {wc.send('source-notice','FW: '+(err.code||err.message));}
+    }).catch(err=>{console.error('[FW review]',err);showPlayerWindow();});
+}
+app.on('second-instance', (_event, argv) => { const request=reviewArgs(argv);if(request)return receiveReview(request);const files = pathsFromArguments(argv); if (files.length) enqueueMediaFiles(files); else showPlayerWindow(); });
+if (primaryInstance && !startupReview) {
     const startupFiles = pathsFromArguments(process.argv);
     if (startupFiles.length) enqueueMediaFiles(startupFiles);
 }
@@ -124,10 +140,18 @@ function changeVideoFullscreen(full) {
     else change();
 }
 
+function updateVideoScheduling(){
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const active = mediaVideoVisible && !studioVisible && mainWindow.isVisible() &&
+        !mainWindow.isMinimized?.() && fileMedia?.active && fileMedia.player.state.playing;
+    const contents = mainWindow.webContents;
+    if (contents.backgroundThrottling === !!active) contents.setBackgroundThrottling(!active);
+}
 function setMediaVideo(visible) {
     if (!visible && pipRestore) togglePip();
     if (!visible && mainWindow?.isFullScreen?.()) mainWindow.setFullScreen(false);
     const changed = mediaVideoVisible !== visible; mediaVideoVisible = visible;
+    if (changed) updateVideoScheduling();
     if (changed) applyPlayerLayout();
 }
 async function openMediaFiles(files) {
@@ -176,8 +200,13 @@ async function openStudio() {
     }
     studioOpening = require('../studio/window').createStudioWindow({
         hostWindow: mainWindow,
-        onStudio: () => { studioVisible = true; updateRemote(); updateTrayMenu(); },
-        onPlayer: () => { studioVisible = false; updateRemote(); applyPlayerLayout(); nativeMedia?.render(); mainWindow?.webContents.send('source-change', activeSource); updateTrayMenu(); },
+        beforeLinkedPlay:()=>{
+            if(activeSource!=='local') throw Error('Switch to LOCAL before reviewing this PLAYER session.');
+            localTransport().pause();
+            return {volume:localTransport().volume,muted:localControls.muted,output:settings.audioProfile?.output};
+        },
+        onStudio: () => { quickTools.resetPreview(); studioVisible = true; updateApplicationMenu(); updateVideoScheduling(); updateRemote(); updateTrayMenu(); },
+        onPlayer: () => { studioVisible = false; updateApplicationMenu(); updateVideoScheduling(); updateRemote(); applyPlayerLayout(); nativeMedia?.render(); mainWindow?.webContents.send('source-change', activeSource); updateTrayMenu(); },
         navigate: (mode) => { if (!['local', 'radio', 'ytm'].includes(mode)) throw new Error('INVALID_WORKSPACE'); showPlayerMode(mode); },
         root: process.env.TONFELD_STUDIO_ROOT || undefined,
         initialProject: (() => { const i = process.argv.indexOf('--framewright-project'); return i >= 0 ? process.argv[i + 1] : undefined; })(),
@@ -185,9 +214,57 @@ async function openStudio() {
     }).then((controller) => { studioController = controller; if (studioRequested) controller.window.show(); return controller; }).finally(() => { studioOpening = null; });
     return studioOpening;
 }
+const quickTools=new (require('./quick_tools').QuickTools)({
+    changed:()=>{if(mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('range-changed');},
+    source:()=>activeSource==='local' && !studioVisible && !linking ? {player:localTransport(),native:activeEngine()} : {},
+    store:()=>{
+        if(studioOpening || studioClosing || studioController?.isClosing()) throw Error('STUDIO is busy. Try again.');
+        return {workspace:studioController?.workspace,directory:path.join(app.getPath('userData'),'studio')};
+    },
+    notice:message=>mainWindow?.webContents.send('source-notice',message),
+    prompt:time=>mainWindow.webContents.send('quick-note',time),
+    choose:async(title,defaultPath,ext)=>{
+        const result=await dialog.showSaveDialog(mainWindow,{title,defaultPath,message:'Choose a new file name. Existing files are protected.',
+            filters:[{name:ext.toUpperCase(),extensions:[ext]}]});
+        return result.canceled?null:result.filePath;
+    }
+});
+function showQuickTools() {
+    if(mainWindow && !studioVisible && activeSource==='local')
+        Menu.buildFromTemplate(quickTools.menu()).popup({window:mainWindow});
+}
+let linking=false;
+async function continueInStudio() {
+    if(linking || studioVisible || activeSource!=='local') throw Error('Select a local file in PLAYER first.');
+    const api=require('../studio/player_link');
+    const transport=localTransport(), native=activeEngine();
+    const link=api.snapshot(transport,native,()=>activeSource==='local' && localTransport()===transport && activeEngine()===native);
+    link.muted=localControls.muted;
+    linking=true;
+    try {
+        transport.pause();
+        const controller=await openStudio();
+        controller.window.webContents.send('studio:player-enter');
+        const guard=link.guard;
+        link.guard=()=>{ guard(); if(!controller.window.active || transport.state.playing) throw Error('PLAYER changed during transfer.'); };
+        await api.fromPlayer(controller.workspace,link);
+        link.guard=guard;
+        controller.window.once('hide',()=>{
+            try { api.returnPosition(controller.workspace,link); }
+            catch { mainWindow?.webContents.send('source-notice','Source changed. PLAYER position was not updated.'); }
+        });
+        return controller;
+    } finally { linking=false; }
+}
+function requestContinue() {
+    continueInStudio().catch(error=>{
+        const target=studioVisible ? studioController?.window : mainWindow;
+        target?.webContents.send('source-notice',error.code || error.message);
+    });
+}
 function showStudio() { openStudio().catch((error) => { console.error('[STUDIO]', error); dialog.showErrorBox('STUDIO', error.message); }); }
 // Main-process entry point shared by the app menu and native qualification harness.
-module.exports = { openStudio, getFileMedia: () => fileMedia, getNativeMedia: () => nativeMedia };
+module.exports = { openStudio, continueInStudio, getFileMedia: () => fileMedia, getNativeMedia: () => nativeMedia };
 const internalYtm = () => settings.ytmMode !== 'companion';
 const ytmSnapshot = { track: null, state: null };
 let folderScan;
@@ -218,6 +295,84 @@ const launchYtm = createYtmLauncher({ openExternal: (url) => shell.openExternal(
 const localPlayer = new LocalPlayer();
 const { LocalControls } = require('./local_controls');
 const localControls = new LocalControls();
+const audioSettings = require('./audio_profile');
+let libraryAudio;
+const rack=require('./audio_rack');
+let rackVisible=false,outputChoices=rack.outputs([]),rackNotice='',lastDeviceScan=0;
+const activeEngine=()=>fileMedia?.active?nativeMedia:libraryAudio?.engine;
+function rackState(){
+    return rack.snapshot(settings.audioProfile,outputChoices,rackVisible,rackNotice);
+}
+function publishRack(){
+    if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('audio-rack-state',rackState());
+}
+function refreshOutputs(){
+    if(Date.now()-lastDeviceScan<350)return;
+    lastDeviceScan=Date.now();
+    let rows;
+    try{rows=rack.scan(activeEngine());}catch{rows=null;}
+    if(!rows){rackNotice='Output list unavailable';return;}
+    const next=rack.outputs(rows);
+    const changed=JSON.stringify([...next])!==JSON.stringify([...outputChoices]);
+    outputChoices=next;
+    const chosen=rackState().output;
+    if(!next.has(chosen)){
+        if(activeSource==='local')localTransport().pause();
+        rackNotice='Device disconnected · paused';
+        changeAudio({output:'auto'});
+    }else if(changed&&rackVisible)publishRack();
+}
+function showRack(visible){
+    rackVisible=visible&&activeSource==='local'&&!studioVisible;
+    if(rackVisible)refreshOutputs();
+    if(!mediaVideoVisible)applyPlayerLayout();
+    publishRack();
+}
+function startRack(){
+    if(settings.audioProfile?.output&&settings.audioProfile.output!=='auto')refreshOutputs();
+    let hadSignal=false;
+    const levels=setInterval(()=>{
+        const n=activeEngine();
+        const active=activeSource==='local'&&!studioVisible&&mainWindow?.isVisible()&&
+            !mainWindow.isMinimized?.()&&n?.loaded&&n.player&&n.state.playing;
+        if(!active&&!hadSignal)return;
+        let peaks=null;
+        if(active){
+            try{peaks=n.player.audioPeaks();}catch{peaks=null;}
+        }
+        hadSignal=!!active;
+        if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('audio-peaks',peaks);
+    },50);
+    const devices=setInterval(()=>{
+        if(activeEngine()?.player&&((rackVisible&&mainWindow?.isVisible())||settings.audioProfile?.output!=='auto'))refreshOutputs();
+    },3000);
+    levels.unref();devices.unref();
+    app.once('will-quit',()=>{clearInterval(levels);clearInterval(devices);});
+}
+
+const sleepTimer = new audioSettings.SleepTimer(() => {
+    if(activeSource==='local')localTransport().pause();
+}, updateApplicationMenu);
+function changeAudio(patch){
+    const profile=audioSettings.normalize({...settings.audioProfile,...patch});
+    try{
+        if(!Object.hasOwn(patch,'minutes')){
+            if(fileMedia?.active)nativeMedia?.applyProfile(profile);
+            else if(activeSource==='local')libraryAudio?.applyProfile(profile,localControls);
+            if(libraryAudio){
+                libraryAudio.profile=profile;
+                if(activeSource!=='local'||fileMedia?.active)libraryAudio.engine?.applyProfile(profile);
+            }
+        }
+        settings.audioProfile=profile;
+        saveSettings();
+    }catch(error){
+        rackNotice='Cannot apply audio settings';
+        mainWindow?.webContents.send('source-notice',rackNotice);
+    }
+    updateApplicationMenu();
+    if(rackVisible)publishRack();
+}
 const pluginRuntimeStatusQueue = [];
 const pluginRuntimeUiQueue = [];
 const playerStateBus = createEventBus({ dedupeWindowMs: 350 });
@@ -1136,7 +1291,7 @@ function applyPlayerLayout() {
     mainWindow.webContents.setZoomFactor(scale);
     mainWindow.setContentSize(
         Math.min(area.width, Math.round((libraryVisible ? 700 : vinylVisible ? 560 : 360) * scale)),
-        Math.min(area.height, Math.round((libraryVisible ? (vinylVisible ? 780 : 560) : vinylVisible ? 446 : 116) * scale))
+        Math.min(area.height, Math.round(((libraryVisible ? (vinylVisible ? 780 : 560) : vinylVisible ? 446 : 116) + (rackVisible ? 202 : 0)) * scale))
     );
     mainWindow.setBounds(fitToWorkArea({ ...mainWindow.getBounds(), x: original.x, y: original.y }, area));
     compactPlayerBounds = null;
@@ -1164,11 +1319,17 @@ function updateApplicationMenu() {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
         ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
         { label: 'File', submenu: [{ label: 'Open File…', accelerator: 'CommandOrControl+O', click: () => chooseMediaFile().catch((error) => fileOpenQueue.onError(error)) }, { role: 'close' }] }, { role: 'editMenu' },
+        {label:'Audio',submenu:[
+            {label:'Equalizer & Output',accelerator:'CommandOrControl+Shift+E',enabled:activeSource==='local'&&!studioVisible,click:()=>showRack(!rackVisible)},
+            ...audioSettings.audioMenu(settings.audioProfile,changeAudio,sleepTimer,updateApplicationMenu).submenu
+        ]},
         { label: 'Workspace', submenu: [
             { label: 'Local music', click: () => showPlayerMode('local') },
             { label: 'Radio', click: () => showPlayerMode('radio') },
             { label: 'YouTube Music', click: () => showPlayerMode('ytm') },
-            { type: 'separator' }, { label: 'STUDIO', accelerator: 'CommandOrControl+Shift+S', click: showStudio }
+            { type: 'separator' }, {label:'Quick Tools…',accelerator:'CommandOrControl+Alt+T',enabled:!studioVisible && activeSource==='local',click:showQuickTools},
+            { label: 'Continue in STUDIO', accelerator:'CommandOrControl+Alt+S', enabled: !studioVisible && activeSource==='local', click:requestContinue },
+            { label: 'STUDIO', accelerator: 'CommandOrControl+Shift+S', click: showStudio }
         ] },
         { label: 'View', submenu: [
             { label: 'Player size', submenu: playerSizeItems() },
@@ -1256,7 +1417,7 @@ function createWindow() {
     });
 
     mainWindow.once('ready-to-show', () => {
-        mainWindow.show();
+        if(!startupReview) mainWindow.show();
         broadcastVisibility();
         if (pluginRuntime) {
             pluginRuntime.getStatusSnapshot().forEach((status) => {
@@ -1270,6 +1431,7 @@ function createWindow() {
         flushPluginUiQueue();
     });
 
+    for (const event of ['show','hide','minimize','restore']) mainWindow.on(event, updateVideoScheduling);
     mainWindow.on('show', () => {
         nativeMedia?.render();
         embeddedYtm?.setVisualizerVisible(true);
@@ -1493,6 +1655,7 @@ function setupWebSocket() {
 }
 
 function sendPlayerCommand(command) {
+    if(linking || (studioVisible && studioController?.workspace.record.player)) return false;
     if (activeSource === 'local') return localTransport().command(command);
     if (activeSource === 'radio') return radioPlayer.command(command);
     if (internalYtm()) return !!embeddedYtm?.command(command);
@@ -1501,6 +1664,7 @@ function sendPlayerCommand(command) {
 
 function setPlaybackSource(source) {
     if (!['local', 'ytm', 'radio'].includes(source) || source === activeSource) return;
+    quickTools.resetPreview();
     if (fileMedia?.active) { fileMedia.deactivate(); setMediaVideo(false); }
     if (recordingSession?.request || radioRecorder?.recording) { recordingSession.cancel(); saveRadioRecording().catch(() => radioRecorder.publish('Unsaved recording. Press SAVE to keep it.')); }
     microphonePermissionUntil = 0;
@@ -1513,6 +1677,8 @@ function setPlaybackSource(source) {
         bridge.relayCommand({ v: 1, type: 'cmd', cmd: 'pause', id: `source-${Date.now()}` });
     }
     activeSource = source;
+    updateApplicationMenu();
+    if(source!=='local'&&rackVisible)showRack(false);
     updateRemote();
     if (source !== 'local' && vinylVisible) {
         vinylVisible = false; mainWindow?.webContents.send('vinyl-visible', false); applyPlayerLayout();
@@ -1689,10 +1855,15 @@ function setupLocalPlayback() {
         command = localControls.apply(command);
         if (command.action === 'unload') setMediaVideo(false);
         if (command.action === 'load') {
+            if(nativeMedia?.chain?.adopt(command)){
+                mainWindow.webContents.send('direct-media-command',{...command,backend:'mpv'});
+                return;
+            }
             setMediaVideo(command.mediaType === 'video'); nativeMedia?.close();
             const { NativeMedia } = require('./native_media');
             if (command.renderType !== 'gif' && NativeMedia.available()) {
                 nativeMedia ||= new NativeMedia({
+                    transport:fileMedia.player,
                     notice: text => mainWindow?.webContents.send('source-notice',text),
                     textures: require('electron').sharedTexture,
                     target: () => mainWindow.webContents.mainFrame,
@@ -1701,6 +1872,7 @@ function setupLocalPlayback() {
                     view: setMediaVideo, visible: () => !!mainWindow?.isVisible() && !studioVisible
                 });
                 mainWindow.webContents.send('direct-media-command', { ...command, backend: 'mpv' });
+                nativeMedia.profile=settings.audioProfile;
                 try { nativeMedia.load(fileMedia.records.get(command.id), command); }
                 catch (error) { nativeMedia.close(); mainWindow.webContents.send('direct-media-command', { ...command, backend: 'electron' }); mainWindow.webContents.send('source-notice', 'Native backend unavailable; trying built-in playback.'); }
                 return;
@@ -1715,7 +1887,14 @@ function setupLocalPlayback() {
     const fileHealthTimer = setInterval(() => { if (fileMedia?.active) fileMedia.checkCurrent().catch(() => {}); }, 2000); fileHealthTimer.unref();
     fileMedia.on('selection', (selection) => { if (fileMedia.active && activeSource === 'local') mainWindow?.webContents.send('local-selection', {...selection,id:fileMedia.player.current?.key || selection.id}); });
     fileMedia.on('track', (track) => { if (fileMedia.active && activeSource === 'local') publishPlayerEvent('track', track, { dedupeMs: 0 }); });
-    fileMedia.on('state', (state) => { if (fileMedia.active && activeSource === 'local') publishState(state); });
+    let wasPlaying = false;
+    fileMedia.on('state', state => {
+        if (state.playing !== wasPlaying) {
+            wasPlaying = state.playing;
+            updateVideoScheduling();
+        }
+        if (fileMedia.active && activeSource === 'local') publishState(state);
+    });
     fileMedia.on('volume', (volume) => { localPlayer.volume = volume; settings.localVolume = volume; saveSettings(); });
     const localMedia = createLocalMediaHandler((id, kind) => {
         if (kind === 'art') return collection.artwork(id);
@@ -1724,7 +1903,33 @@ function setupLocalPlayback() {
     });
     const radioMedia = createRadioMediaHandler((id) => radioLibrary.stations.get(id));
     protocol.handle('ytmamp-media', (request) => request.url.startsWith('ytmamp-media://file/') ? fileMedia.handle(request) : /^ytmamp-media:\/\/radio(?:-art|-check)?\//.test(request.url) ? radioMedia(request) : localMedia(request));
-    localPlayer.on('audio', (command) => { if (!fileMedia?.active) mainWindow?.webContents.send('local-audio-command', localControls.apply(command)); });
+    libraryAudio = new (require('./library_audio').LibraryAudio)(localPlayer,
+        command => mainWindow?.webContents.send('local-audio-command', command),
+        message => mainWindow?.webContents.send('source-notice', message));
+    libraryAudio.profile=settings.audioProfile;
+    app.once('will-quit', () => { sleepTimer.cancel();libraryAudio.close(); });
+    for(const player of [localPlayer,fileMedia.player]){
+        player.on('audio',command=>{
+            if(['load','unload'].includes(command.action) && player===localTransport()) {
+                quickTools.resetPreview();
+                quickTools.host.changed();
+            }
+            if(quickTools.loop.player===player && (command.action==='stop' ||
+                (command.action==='seek' && player.previewRange && (command.positionSec<player.previewRange.startSec || command.positionSec>=player.previewRange.endSec)))) {
+                quickTools.loop.stop();
+                quickTools.host.changed();
+            }
+        });
+        const sync=()=>{
+            const engine=player===localPlayer?libraryAudio.engine:nativeMedia;
+            if(engine?.chain&&!engine.chain.switching)engine.chain.sync();
+        };
+        player.on('queue',sync);
+        player.on('selection',sync);
+    }
+    localPlayer.on('audio', command => {
+        if (!fileMedia?.active) libraryAudio.dispatch(localControls.apply(command));
+    });
     localPlayer.on('catalog', (catalog) => mainWindow?.webContents.send('local-catalog', catalog));
     localPlayer.on('queue', (ids) => {
         try { if (!localLists.warning && !fileMedia?.active && (localPlayer.queueMode==='custom' || localPlayer.current) && JSON.stringify(ids) !== JSON.stringify(localLists.data.queue)) localLists.queue(ids, localPlayer.library.tracks); }
@@ -2013,7 +2218,7 @@ function setupIpc() {
                 nativeMedia?.loaded && nativeMedia.player === engine && nativeMedia.tracks === session;
             const run = fn => {
                 if (!valid()) return;
-                try { fn(); }
+                try { fn(); if(quickTools.mark)quickTools.current(); }
                 catch { nativeMedia.notice('Track unavailable. Check the file or subtitle format (8 external tracks maximum).'); }
             };
             const open = async () => {
@@ -2047,6 +2252,7 @@ function setupIpc() {
                 localTransport() !== player || player.current !== item || player.revision !== ref.revision) return;
             mainWindow.webContents.send('local-menu-action', {id:item.id,revision:player.revision,action});
         });
+        items.push({label:'Quick Tools',submenu:quickTools.menu()});
         items.push({label:'Chapters & Bookmarks',submenu:places});
         if (tracks.length) items.push({type:'separator'},...tracks);
         Menu.buildFromTemplate(items).popup({window:mainWindow});
@@ -2068,7 +2274,18 @@ function setupIpc() {
         }
     });
 
-    ipcMain.on('set-source', (event, source) => { if (!isPlayerSender(event)) return; if (source === 'studio') showStudio(); else setPlaybackSource(source); });
+    ipcMain.handle('player-range',async(event,data)=>{
+        if(!isPlayerSender(event) || studioVisible || activeSource!=='local')return null;
+        try {return await quickTools.timeline(data);}
+        catch {return null;}
+    });
+    ipcMain.on('quick-note',(event,text)=>{
+        if(isPlayerSender(event) && quickTools.draft) {
+            if(text===null) quickTools.draft=null;
+            else quickTools.start('save-note',text);
+        }
+    });
+    ipcMain.on('set-source', (event, source) => { if (!isPlayerSender(event)) return; if (source === 'tools') showQuickTools(); else if (source === 'continue') requestContinue(); else if (source === 'studio') showStudio(); else setPlaybackSource(source); });
     ipcMain.on('ytm-internal-report', (event, value) => embeddedYtm?.report(event, value));
     ipcMain.handle('local-list-action', (event, action, input) => {
         if (!isPlayerSender(event) || activeSource !== 'local' || typeof action !== 'string') return { error: 'Select LOCAL to manage playlists.' };
@@ -2077,6 +2294,17 @@ function setupIpc() {
             if (studioVisible || activeSource!=='local') throw Error('Select LOCAL to manage playlists.');
             return localListAction(action,input);
         }).catch(error=>({error:error.message}));
+    });
+    ipcMain.handle('audio-rack',(event,request)=>{
+        if(!isPlayerSender(event)||activeSource!=='local'||studioVisible)return null;
+        rackNotice='';
+        if(request?.action==='visible'&&typeof request.value==='boolean')showRack(request.value);
+        else if(request?.action==='refresh')refreshOutputs();
+        else if(rackVisible){
+            if(request?.action==='output')refreshOutputs();
+            changeAudio(rack.patchFor(request,outputChoices));
+        }else return null;
+        return rackState();
     });
     ipcMain.on('set-vinyl-visible', (event, visible) => {
         if (!isPlayerSender(event) || typeof visible !== 'boolean') return;
@@ -2100,7 +2328,9 @@ function setupIpc() {
         localPlayer.playTrack(id, typeof albumId === 'string' ? albumId : '');
     });
     ipcMain.on('local-audio-report', (event, report) => {
-        if (isPlayerSender(event) && activeSource === 'local') localTransport().receive(report);
+        if (!isPlayerSender(event) || activeSource !== 'local') return;
+        if (!fileMedia.active && libraryAudio?.engine) return;
+        localTransport().receive(report);
     });
     ipcMain.on('set-queue-visible', (event, visible) => {
         if (!isPlayerSender(event) || typeof visible !== 'boolean') return;
@@ -2122,10 +2352,12 @@ function setupIpc() {
 app.whenReady().then(() => {
     if (!primaryInstance) return;
     loadSettings();
+    settings.audioProfile=audioSettings.normalize(settings.audioProfile);
     applyAutostart({ startup: true });
     setupPlugins();
     setupLastFmScrobbling();
     setupLocalPlayback();
+    startRack();
     appUpdates = new AppUpdates({ current: require('../../package.json').version, directory: path.join(app.getPath('userData'), 'updates'), portable: process.platform === 'linux' && !!process.env.APPIMAGE });
     updatesWindow = new UpdatesWindow({ electron: require('electron'), updater: appUpdates,
         isRecording: () => !!(recordingSession?.request || radioRecorder?.recording || radioRecorder?.pending),
@@ -2147,7 +2379,7 @@ app.whenReady().then(() => {
     updateApplicationMenu();
     setupIpc();
     powerMonitor?.on('suspend', () => { if (activeSource === 'local') { if (fileMedia?.active) fileMedia.suspend(); else localPlayer.pause(); } });
-    powerMonitor?.on('resume', () => { if (activeSource === 'radio') mainWindow?.webContents.send('radio-location-refresh'); if (fileMedia?.active) fileMedia.resume().catch(() => {}); });
+    powerMonitor?.on('resume', () => { sleepTimer.check(); if (activeSource === 'radio') mainWindow?.webContents.send('radio-location-refresh'); if (fileMedia?.active) fileMedia.resume().catch(() => {}); });
     configurePlayerCastBridge({
         getPlayerSnapshot: () => ({
             track: playerState.track,
@@ -2166,7 +2398,10 @@ app.whenReady().then(() => {
     setupIntegrationServer();
     setupWebSocket();
     restoreLibrary();
-    if (process.argv.includes('--studio')) showStudio();
+    reviewReady=true;
+    if(startupReview)receiveReview(startupReview);
+    else if (process.argv.includes('--studio')) showStudio();
+    earlyReviews.splice(0).forEach(receiveReview);
 
     app.on('activate', function () {
         if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -2179,6 +2414,11 @@ app.on('window-all-closed', function () {
 });
 
 app.on('before-quit', (event) => {
+    if(quickTools.pending) {
+        event.preventDefault();
+        quickTools.start('cancel').then(()=>app.quit());
+        return;
+    }
     if (!radioQuitAccepted && (radioRecorder?.recording || radioRecorder?.pending)) {
         event.preventDefault();
         if (!radioQuitPrompt) {
@@ -2198,6 +2438,7 @@ app.on('before-quit', (event) => {
             .catch((error) => { studioClosing = false; isQuitting = false; dialog.showErrorBox('STUDIO could not save', error.message); });
         return;
     }
+    quickTools.resetPreview();
     appUpdates?.cancel();
     remotePlayback?.release();
     playbackPlaces?.flush();

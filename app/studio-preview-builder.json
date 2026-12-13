@@ -1,13 +1,13 @@
 {
   "extends": null,
-  "appId": "com.antonbiletskiy.tonfeld.studiopreview.time0261",
-  "productName": "TONFELD MEDIA Preview 0.26.1",
+  "appId": "com.antonbiletskiy.tonfeld.studiopreview.time0323",
+  "productName": "TONFELD MEDIA Preview 0.32.3",
   "extraMetadata": {
-    "name": "tonfeld-time-preview-0261",
-    "productName": "TONFELD MEDIA Preview 0.26.1",
+    "name": "tonfeld-time-preview-0323",
+    "productName": "TONFELD MEDIA Preview 0.32.3",
     "studioPreview": true,
-    "version": "0.26.1",
-    "studioPreviewBlock": "PLAYER-LIBRARY"
+    "version": "0.32.3",
+    "studioPreviewBlock": "PLAYER-STUDIO"
   },
   "directories": {
     "output": "studio-preview-dist",

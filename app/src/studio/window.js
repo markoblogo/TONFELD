@@ -5,8 +5,12 @@ const { createPrototype } = require('../studio-prototype/main');
 const { StudioWorkspace } = require('./workspace');
 const { failure } = require('../studio-prototype/session');
 
-async function createStudioWindow({ directory = path.join(app.getPath('userData'), 'studio'), root, show = true, onClosed, initialProject, hostWindow, onPlayer, onStudio, navigate } = {}) {
-    let workspace;
+async function createStudioWindow({ directory = path.join(app.getPath('userData'), 'studio'), root, show = true, onClosed, initialProject, hostWindow, beforeLinkedPlay, onPlayer, onStudio, navigate } = {}) {
+    let linked,workspace,browser,browserMode=false;
+    const layoutBrowser=()=>{
+        browser.visible=browserMode && controller.window.active;
+        browser.layout();
+    };
     const actions = {
         'session-new': (data) => workspace.createSession(data), 'session-select': (data) => workspace.selectSession(data),
         'session-rename': (data) => workspace.renameSession(data), 'range': (data) => workspace.setRange(data),
@@ -39,7 +43,13 @@ async function createStudioWindow({ directory = path.join(app.getPath('userData'
         windowFactory: hostWindow ? (options) => new (require('./pane').StudioPane)(hostWindow, options, { onPlayer, onStudio }) : undefined,
         capabilities: ['sessions', 'version-bound-notes', 'exact-still', 'transport', 'range-export', 'cancel', 'framewright-exchange', 'comparison-pairs', 'manual-correspondence', 'operator-verification', 'tonfeld-review/2', 'inspection-pack/1', 'tonfeld-selections/1'],
         sessionFactory: async (render, clear) => {
-            workspace = await StudioWorkspace.load({ directory, root, render, clear, embedded: !!hostWindow }); workspace.initializing = true; return workspace;
+            workspace = await StudioWorkspace.load({ directory, root,
+                render: request=>{
+                    if(request.control && workspace.record.player) return linked.control(request.control,request.control.action==='play'?beforeLinkedPlay?.():undefined);
+                    linked?.stop();
+                    return render(request);
+                },
+                clear:()=>{ linked?.stop(); return clear(); }, embedded: !!hostWindow }); workspace.initializing = true; return workspace;
         },
         handleRequest: async (method, route, data) => {
             if (workspace.initializing) throw failure('STUDIO_LOADING');
@@ -53,12 +63,38 @@ async function createStudioWindow({ directory = path.join(app.getPath('userData'
             return { handled: false };
         },
         handleCommand: async (action, data, { window }) => {
+            if(action==='player-drawn') { linked?.native?.acknowledge(data); return {handled:true,value:true}; }
+            if(action==='browser' && hostWindow){
+                if(!browser){
+                    const {Browser}=require('../browser/engine');
+                    browser=new Browser({host:hostWindow,output:path.join(app.getPath('downloads'),'TONFELD Browser')});
+                    hostWindow.on('resize',layoutBrowser);
+                    window.on('hide',layoutBrowser);
+                    window.on('show',()=>{
+                        for(const t of browser.tabs.values())hostWindow.contentView.addChildView(t.view);
+                        layoutBrowser();
+                    });
+                }
+                if(data.action==='visible'){
+                    browserMode=data.show===true;
+                    if(browserMode) linked?.stop();
+                    layoutBrowser();
+                    return {handled:true,value:true};
+                }
+                if(data.action==='show'){
+                    const file=browser.jobs.get(data.jobId)?.result?.file;
+                    if(file)shell.showItemInFolder(file);
+                    return {handled:true,value:!!file};
+                }
+                return {handled:true,value:await browser.command(data)};
+            }
             if (action === 'workspace' && navigate) { if (!['local','radio','ytm'].includes(data.mode)) throw failure('INVALID_WORKSPACE'); window.hide(); await navigate(data.mode); return { handled: true, value: true }; }
             if (action === 'app-hide' && hostWindow) { hostWindow.hide(); return { handled: true, value: true }; }
             if (action === 'app-quit' && hostWindow) { app.quit(); return { handled: true, value: true }; }
             if (action === 'app-maximize' && hostWindow) { if (hostWindow.isMaximized()) hostWindow.unmaximize(); else hostWindow.maximize(); return { handled: true, value: true }; }
             if (workspace.initializing && action === 'preview-state') return { handled: true, value: false };
             if (workspace.initializing) throw failure('STUDIO_LOADING');
+            if (action.startsWith('delivery-')) return { handled: true, value: await require('./delivery_workspace').deliveryCommand(workspace,action,data,window.ownerWindow||window) };
             if (actions[action]) return { handled: true, value: await actions[action](data) };
             if (action === 'comparison-reveal') {
                 const check = workspace.record.comparison?.verifications.find((v) => v.id === data.id);
@@ -74,6 +110,7 @@ async function createStudioWindow({ directory = path.join(app.getPath('userData'
             }
             if(action==='collection-reveal'){const file=await workspace.verifyCollectionExport();await shell.showItemInFolder(file);return {handled:true,value:true};}
             if (action === 'choose') {
+                if(workspace.record.player) throw failure('NEW_SESSION_REQUIRED','Create a new session to open another file.');
                 let revision = workspace.revision;
                 if (!workspace.root || workspace.record.scope === 'file') {
                     const folder = await dialog.showOpenDialog(window.ownerWindow || window, { title: 'Allow a media folder for this review', properties: ['openDirectory'] });
@@ -94,7 +131,13 @@ async function createStudioWindow({ directory = path.join(app.getPath('userData'
             return { handled: false };
         } });
     let closing = false, closePromise;
-    const close = () => { closing = true; closePromise ||= controller.close(); return closePromise; };
+    linked=new (require('./player_preview').PlayerPreview)(workspace,controller.window);
+    controller.window.on('hide',()=>linked.stop());
+    const close = () => { linked.stop(); closing = true; closePromise ||= (async()=>{
+        hostWindow?.removeListener('resize',layoutBrowser);
+        await browser?.close();
+        return controller.close();
+    })(); return closePromise; };
     controller.window.on('close', (event) => {
         if (closing) return;
         event.preventDefault(); controller.window.hide();
@@ -108,6 +151,6 @@ async function createStudioWindow({ directory = path.join(app.getPath('userData'
     }
     catch (error) { await close(); throw error; }
     finally { workspace.initializing = false; }
-    return { ...controller, workspace, close, isClosing: () => closing };
+    return { ...controller, workspace, linked, close, isClosing: () => closing };
 }
 module.exports = { createStudioWindow };

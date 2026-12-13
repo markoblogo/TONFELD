@@ -20,6 +20,7 @@
   if(command.revision!==revision)return;
   if(command.action==='unload'){epoch++;media.pause();media.removeAttribute('src');media.load();gif.unload();panel.hidden=true;id='';return;}
   if(nativeMode)return;
+  if(command.action==='range-loop'){if(gifMode)gif.previewRange=command.range;return;}
   if(command.action==='stop'||command.action==='frame'){
    desiredPlay=false;
    const token=epoch;

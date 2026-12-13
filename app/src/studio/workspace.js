@@ -36,7 +36,7 @@ class StudioWorkspace {
     makeEngine() {
         this.collectionImage = null;
         this.engine = new StudioSession({ root: this.record.root || '', output: path.join(this.directory, 'exports'),
-            inspectMedia: this.options.inspectMedia, render: this.options.render });
+            inspectMedia: this.record.player ? require("./player_link").inspector(this.options.inspectMedia,this.record.player) : this.options.inspectMedia, render: this.options.render });
         this.engine.id = this.record.id;
         const engine = this.engine;
         engine.allowedFile = this.record.scope === 'file' ? (this.record.source?.file || this.record.collectionLocation?.path) : null;
@@ -72,7 +72,7 @@ class StudioWorkspace {
         const live = this.engine.state();
         const notes = this.record.notes.map((note) => ({ ...note,
             stale: live.sourceError === 'SOURCE_CHANGED' || note.materialRevision !== (live.material?.revision || this.record.source?.revision) }));
-        return { ...live, studio: true, embedded: !!this.options.embedded, sessionId: this.record.id, revision: this.revision, title: this.record.title,
+        return { ...live, player: this.record.player || null, delivery: require('./delivery_workspace').publicDelivery(this.record), studio: true, embedded: !!this.options.embedded, sessionId: this.record.id, revision: this.revision, title: this.record.title,
             material: live.material || this.record.source?.summary || null, ready: !this.initializing, busy: this.busy || !!this.initializing, range: this.record.range, saveError: this.saveError || null,
             job: live.job || this.record.job, notes, comparison: this.comparisonState(), binding: this.record.binding && { subject: this.record.binding.subject, name: path.basename(path.dirname(this.record.binding.project)),
                 lastTransfer: this.record.binding.lastTransfer },
@@ -80,6 +80,7 @@ class StudioWorkspace {
             sessions: this.store.data.sessions.map((s) => ({ id: s.id, title: s.title, sourceName: s.source?.summary?.name || null, updatedAt: s.updatedAt })) };
     }
     async grantRoot(root, expectedRevision = this.revision) {
+        if(this.record.player) throw failure('NEW_SESSION_REQUIRED');
         if (this.record.comparison) throw failure('AB_NEW_SESSION_REQUIRED');
         this.check(expectedRevision);
         return this.exclusive(async () => {
@@ -95,6 +96,7 @@ class StudioWorkspace {
         return { file, revision, summary: this.engine.state().material };
     }
     async open(file, { expectedRevision = this.revision } = {}) {
+        if(this.record.player) throw failure('NEW_SESSION_REQUIRED');
         if (this.record.comparison) throw failure('AB_NEW_SESSION_REQUIRED');
         this.check(expectedRevision);
         return this.exclusive(async () => {
@@ -125,7 +127,7 @@ class StudioWorkspace {
                 if (await digest(real) !== saved.source.revision) throw failure('SOURCE_CHANGED');
                 await this.engine.open(real);
                 const time = saved.position?.actualTime ?? saved.position?.timeSec;
-                if (Number.isFinite(time)) await this.engine.seek({ timeSec: Math.min(Math.max(time, this.material.frames[0].time), this.material.duration - 1e-8), expectedRevision: this.engine.revision });
+                if (Number.isFinite(time)) await this.engine.seek({ timeSec: Math.min(Math.max(time, this.material.frames[0]?.time ?? 0), this.material.duration - 1e-8), expectedRevision: this.engine.revision });
                 await this.verifyOutputs();
             } catch (error) {
                 this.engine.material = null; this.engine.position = null;
@@ -143,12 +145,13 @@ class StudioWorkspace {
     }
     setRange({ startSec, endSec, expectedRevision }) {
         this.check(expectedRevision);
-        if (!this.material || !Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < this.material.frames[0].time ||
+        if (!this.material?.video || !Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < this.material.frames[0].time ||
             endSec <= startSec || endSec > this.material.duration + 1e-8) throw failure('INVALID_RANGE');
         this.commit((record) => { record.range = { startSec, endSec }; });
         return this.state();
     }
     async addNote(params) {
+        if(this.material?.video===null) throw failure('VIDEO_REQUIRED');
         this.check(params.expectedRevision);
         return this.exclusive(async () => {
             await this.engine.validateSource(true);
@@ -189,7 +192,7 @@ class StudioWorkspace {
         const note = this.record.notes.find((n) => n.id === id);
         if (!note) throw failure('UNKNOWN_NOTE');
         if (!this.material || note.materialRevision !== this.material.revision) throw failure('NOTE_VERSION_MISMATCH');
-        return this.seek({ frameIndex: note.frameIndex, expectedRevision });
+        return this.seek({ ...(this.material.video ? {frameIndex:note.frameIndex} : {timeSec:note.startSec}), expectedRevision });
     }
     async createSession({ title = 'Untitled review', expectedRevision }) {
         this.check(expectedRevision);
@@ -317,7 +320,7 @@ class StudioWorkspace {
                 if (engine.material.revision !== source.sha256) throw failure('FRAMEWRIGHT_SOURCE_CHANGED');
                 const retained = this.sourceRecord();
                 this.commit((record) => {
-                    record.root = path.dirname(source.file); record.scope = 'file'; record.source = retained;
+                    delete record.player; record.root = path.dirname(source.file); record.scope = 'file'; record.source = retained;
                     if (!record.versions.some((v) => v.revision === retained.revision)) record.versions.push(retained);
                     record.versions = record.versions.slice(-100);
                     record.position = engine.position; record.range = null; record.job = null;
@@ -332,12 +335,12 @@ class StudioWorkspace {
             }
         }).then(() => this.state());
     }
-    async exportFramewright({ expectedRevision }) {
+    async exportFramewright({ expectedRevision, prepareOnly = false }) {
         this.check(expectedRevision);
-        if (!this.record.binding?.subject) throw failure('FRAMEWRIGHT_IMPORT_REQUIRED');
+        if (!prepareOnly && !this.record.binding?.subject) throw failure('FRAMEWRIGHT_IMPORT_REQUIRED');
         return this.exclusive(async () => {
             await this.engine.validateSource(true);
-            if (this.record.binding.importedRevision !== this.material.revision) throw failure('FRAMEWRIGHT_SOURCE_CHANGED');
+            if (this.record.binding?.subject && this.record.binding.importedRevision !== this.material.revision) throw failure('FRAMEWRIGHT_SOURCE_CHANGED');
             await this.verifyOutputs();
             if (this.record.job?.phase === 'unavailable') throw failure('OUTPUT_UNAVAILABLE');
             const record = this.record, files = [];
@@ -361,7 +364,7 @@ class StudioWorkspace {
                 files.push(...await this.comparisonEvidenceFiles());
             }
             const packet = { schema: comparison ? 'tonfeld-review/2' : 'tonfeld-review/1', sessionId: record.id, sessionRevision: record.revision, title: record.title,
-                subject: record.binding.subject, materialRevision: this.material.revision, material: this.engine.state().material,
+                subject: record.binding?.subject || null, materialRevision: this.material.revision, material: this.engine.state().material,
                 range: record.range, notes: this.state().notes.filter((n) => !n.stale),
                 staleNoteCount: this.state().notes.filter((n) => n.stale).length, files, ...(comparison ? { comparison } : {}),
                 analysis: { listening: 'not-performed', creativeAcceptance: 'not-asserted', sourceQuality: 'review-pending' } };
@@ -371,6 +374,7 @@ class StudioWorkspace {
             const file = path.join(directory, sha + '.json');
             try { await fs.writeFile(file, text, { flag: 'wx', mode: 0o600 }); }
             catch (error) { if (error.code !== 'EEXIST' || await digest(file) !== sha) throw error; }
+            if (prepareOnly) return { packetPath: file, packetSha256: sha, schema: packet.schema, subject: packet.subject };
             const result = await this.framewright('exchange', record.binding.project, record.binding.subject, file);
             this.commit((row) => { row.binding.lastTransfer = { ...result, packetSha256: sha, recordedAt: new Date().toISOString() };
                 if (row.comparison) row.comparison.lastTransfer = row.binding.lastTransfer; }, false);
@@ -384,7 +388,10 @@ class StudioWorkspace {
             this.flushPreview(); await this.engine.validateSource();
             const result = await this.options.render({ control: { action, timeSec: this.engine.position?.actualTime ?? this.engine.position?.timeSec ?? 0 } });
             if (result.playing !== (action === 'play') || !Number.isFinite(result.timeSec)) throw failure('TRANSPORT_NOT_CONFIRMED');
-            this.engine.position = { mode: result.playing ? 'continuous-preview' : 'paused-preview', timeSec: result.timeSec };
+            if(this.record.player && !result.playing && this.material.video) {
+                const timeSec=Math.max(this.material.frames[0].time,Math.min(result.timeSec,this.material.duration-1e-7));
+                await this.engine.seek({timeSec,expectedRevision:this.engine.revision});
+            } else this.engine.position = { mode: result.playing ? 'continuous-preview' : 'paused-preview', timeSec: result.timeSec };
             this.commit((record) => { record.position = this.engine.position; updatePosition(record, record.position); });
         }).then(() => this.state());
     }

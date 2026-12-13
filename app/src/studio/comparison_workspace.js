@@ -68,7 +68,7 @@ module.exports = {
     async configureComparison({ aSubject, bSubject, expectedRevision }) {
         this.check(expectedRevision);
         if (!this.record.binding?.project) throw failure('NO_FRAMEWRIGHT_PROJECT');
-        if (this.record.comparison) throw failure('AB_NEW_SESSION_REQUIRED', 'Create another session to keep this comparison and its checks.');
+        if (this.record.player || this.record.comparison) throw failure('AB_NEW_SESSION_REQUIRED', 'Create another session to keep this comparison and its checks.');
         if (![aSubject, bSubject].every((v) => typeof v === 'string' && v.length <= 300) || aSubject === bSubject) throw failure('AB_INVALID_PAIR');
         return this.exclusive(async () => {
             this.flushPreview(); const project = this.record.binding.project;

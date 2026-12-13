@@ -3,7 +3,7 @@ const path = require('node:path');
 const { run, probe } = require('./media');
 const { digest, failure } = require('./session');
 
-async function exportPacket(session, job, params) {
+async function exportPacket(session, job, params, {inputArgs=[], destinationName=job.id}={}) {
     const material = session.material;
     const { frames, origin, video, audio, file } = material;
     const { startSec, endSec } = params;
@@ -19,13 +19,13 @@ async function exportPacket(session, job, params) {
     const absoluteStart = start + origin, absoluteEnd = end + origin;
     const signal = job.controller.signal;
     const assertActive = () => { if (signal.aborted) throw failure('CANCELLED'); };
-    await session.validateSource(true);
+    await session.validateSource(true,signal);
     await fs.mkdir(session.output, { recursive: true, mode: 0o700 });
     const space = await fs.statfs(session.output);
     if (space.bavail * space.bsize < 512 * 1024 * 1024) throw failure('LOW_DISK_SPACE');
     const staging = await fs.mkdtemp(path.join(session.output, '.partial-'));
-    const destination = path.join(session.output, job.id);
-    const common = ['-v', 'error', '-nostdin', '-n', '-protocol_whitelist', 'file,pipe,fd', '-copyts', '-i', file];
+    const destination = path.join(session.output, destinationName);
+    const common = ['-v', 'error', '-nostdin', '-n', '-protocol_whitelist', 'file,pipe,fd', '-copyts', ...inputArgs, '-i', file];
     const output = (name) => path.join(staging, name);
     const progress = (phase, fraction) => { job.phase = phase; job.progress = fraction; };
     try {
@@ -63,7 +63,7 @@ async function exportPacket(session, job, params) {
         const expectedFrames = (endIndex < 0 ? frames.length : endIndex) - startIndex;
         if (Number(counted.streams[0]?.nb_read_frames) !== expectedFrames) throw failure('EXPORT_FRAME_COUNT_MISMATCH');
         const versions = (await run('ffmpeg', ['-version'], { signal })).split('\n')[0];
-        await session.validateSource(true);
+        await session.validateSource(true,signal);
         assertActive();
         const receipt = { schema: 'tonfeld-studio-prototype/1', createdAt: new Date().toISOString(), sessionId: session.id,
             materialId: material.id, materialRevision: material.revision, source: { name: material.name, video, audio, timelineOrigin: origin },

@@ -50,6 +50,8 @@ class PlaybackPlaces {
         else if (!this.timer) this.timer = setTimeout(()=>this.flush(),5000);
     }
     attach(player) {
+        player.hasResume=(file,version)=>this.data.resume && !this.blocked &&
+            this.data.files[keyFor(file,version)]?.position>=3000;
         player.on('audio',command=>{
             if (command.action==='load' || command.action==='unload') {
                 this.flush();

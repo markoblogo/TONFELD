@@ -82,3 +82,35 @@ test('rapid exit during a native fullscreen resize is applied once',()=>{
  assert.deepEqual(changes,[true,false]);assert.equal(state.plays,0);
  n.close();
 });
+test('a late Electron release keeps the retired surface alive without touching the new clip',async()=>{
+ const {n,state}=fixture();
+ let freed=0;
+ n.player.renderSharedTexture=(width,height)=>({codedSize:{width,height},releaseSurface(){freed++}});
+ n.render();
+ const release=state.release;
+ n.close();await tick();
+ assert.equal(freed,0);
+ release();release();
+ assert.equal(freed,1);
+ assert.equal(n.acknowledged,0);
+});
+test('failed import returns the native surface even without an Electron callback',()=>{
+ const {n}=fixture();
+ let freed=0;
+ n.player.renderSharedTexture=(width,height)=>({codedSize:{width,height},releaseSurface(){freed++}});
+ n.textures.importSharedTexture=()=>{throw Error('import')};
+ n.render();n.close();
+ assert.equal(freed,1);
+});
+test('delayed timer cannot reset a healthy stream after the texture completes',async()=>{
+ const {n,state}=fixture();
+ n.render();await tick();
+ const lease=n.lease;
+ n.timeoutTexture(lease);
+ state.release();n.acknowledge({...state.tag,drawn:true});
+ await tick();
+ assert.ok(!n.failing);
+ assert.equal(n.gpu,true);
+ assert.equal(n.acknowledged,1);
+ n.close();
+});

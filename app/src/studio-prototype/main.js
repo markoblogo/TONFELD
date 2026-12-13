@@ -105,6 +105,8 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         '/index.html': [path.join(__dirname, 'index.html'), 'text/html'],
         '/renderer.mjs': [path.join(__dirname, 'renderer.mjs'), 'text/javascript'],
         '/collection_renderer.mjs': [path.join(__dirname, 'collection_renderer.mjs'), 'text/javascript'],
+        '/browser_renderer.mjs': [path.join(__dirname, 'browser_renderer.mjs'), 'text/javascript'],
+        '/delivery_renderer.mjs': [path.join(__dirname, 'delivery_renderer.mjs'), 'text/javascript'],
         '/style.css': [path.join(__dirname, 'style.css'), 'text/css'],
         '/mediabunny.mjs': [path.join(__dirname, '../../node_modules/mediabunny/dist/bundles/mediabunny.mjs'), 'text/javascript']
     };

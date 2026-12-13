@@ -34,19 +34,19 @@ async function validateLocation(pin,{full=true}={}){
   return true;
  }catch(error){if(['ENOENT','ENOTDIR','EACCES','EPERM'].includes(error.code))throw failure('SOURCE_UNAVAILABLE');throw error;}
 }
-async function scan(chosen,{probe=defaultProbe,signal}={}){
+async function scan(chosen,{probe=defaultProbe,signal,flat=false}={}){
  const root=await fs.realpath(chosen),stat=await fs.lstat(root,{bigint:true});if(!stat.isDirectory())throw failure('NOT_DIRECTORY');
  const rootWitness={dev:String(stat.dev),ino:String(stat.ino)},files=[],skipped=[];const active=()=>{if(signal?.aborted)throw failure('CANCELLED');};
  async function walk(folder,depth){
   active();const list=await fs.readdir(folder,{withFileTypes:true});list.sort((a,b)=>Buffer.compare(Buffer.from(a.name),Buffer.from(b.name)));
   for(const entry of list){active();const file=path.join(folder,entry.name);if(entry.name.startsWith('.'))continue;
    if(entry.isSymbolicLink()){skipped.push({name:entry.name,reason:'SYMLINK'});continue;}
-   if(entry.isDirectory()){if(depth>=MAX_DEPTH)throw failure('COLLECTION_DEPTH_LIMIT');await walk(file,depth+1);}
+   if(entry.isDirectory()){if(flat)continue;if(depth>=MAX_DEPTH)throw failure('COLLECTION_DEPTH_LIMIT');await walk(file,depth+1);}
    else if(entry.isFile()&&EXT.test(entry.name)){files.push(file);if(files.length>MAX_FILES)throw failure('COLLECTION_FILE_LIMIT');}
   }
  }
  await walk(root,0);const entries=[],cache=new Map();
- for(const file of files){active();const s=await fs.lstat(file,{bigint:true});if(!s.isFile()||!s.size||await fs.realpath(file)!==file)throw failure('SOURCE_CHANGED');
+ for(const file of files){active();const s=await fs.lstat(file,{bigint:true});if(!s.isFile()||!s.size||(flat&&s.nlink!==1n)||await fs.realpath(file)!==file)throw failure('SOURCE_CHANGED');
   const before=witness(s),sha256=await digest(file,{signal});active();let info,error;
   try{info=cache.get(sha256)||metadata(await probe(file,{signal}),sha256,Number(s.size));cache.set(sha256,info);}catch(e){if(e.code==='CANCELLED')throw e;error=e.code||'UNSUPPORTED_MEDIA';}active();
   const row={path:file,root,rootWitness,witness:before,sha256,sourceId:'sha256:'+sha256,name:path.basename(file),kind:info?.source.kind||(/\.(png|jpe?g)$/iu.test(file)?'image':'video'),status:error?'unsupported':'available',...(info||{}),...(error?{error}:{})};

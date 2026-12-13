@@ -130,7 +130,11 @@
         }
         $('library-folder-filter').value = roots.some((root) => root.id === selectedRoot) ? selectedRoot : '';
     }
-    $('source-select').addEventListener('change', (event) => api.setSource(event.target.value));
+    $('source-select').addEventListener('change', (event) => {
+        const value=event.target.value;
+        if(value==='continue'||value==='tools') event.target.value=source;
+        api.setSource(value);
+    });
     $('open-folder').addEventListener('click', () => { setVisible(true); api.openMusicFolder(); });
     $('queue-toggle').addEventListener('click', () => setVisible(!visible));
     $('library-collapse').addEventListener('click', () => { setVisible(false); $('queue-toggle').focus(); });
@@ -144,7 +148,7 @@
     $('library-refresh').addEventListener('click', () => api.refreshLibrary());
     $('queue-more').addEventListener('click', appendResults);
     $('cancel-scan').addEventListener('click', () => api.cancelFolderScan());
-    api.onSourceChange((value) => { source = value; $('source-select').value = value; $('queue-toggle').disabled = value === 'ytm' && !internalYtm; $('open-folder').hidden = value !== 'local'; $('open-ytm').hidden = value !== 'ytm'; setVisible(visible && value !== 'ytm'); updateSelection(); });
+    api.onSourceChange((value) => { source = value; for(const id of ['continue','tools']) $('source-select').querySelector('[value="'+id+'"]').hidden=value!=='local'; $('source-select').value = value; $('queue-toggle').disabled = value === 'ytm' && !internalYtm; $('open-folder').hidden = value !== 'local'; $('open-ytm').hidden = value !== 'ytm'; setVisible(visible && value !== 'ytm'); updateSelection(); });
     api.onLocalCatalog((catalog) => {
         tracks = catalog.tracks; roots = catalog.roots || [];
         if (albumId && !tracks.some((track) => track.albumId === albumId)) albumId = '';

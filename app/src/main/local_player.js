@@ -144,6 +144,13 @@ class LocalPlayer extends EventEmitter {
         if (!report || !this.current || report.revision !== this.revision || report.id !== this.current.id ||
             !Number.isFinite(report.positionSec) || report.positionSec < 0 ||
             !Number.isFinite(report.durationSec) || report.durationSec < 0 || typeof report.playing !== 'boolean') return false;
+        const range=this.previewRange;
+        if(range && range.id===report.id && range.revision===report.revision && !report.error &&
+            (report.ended || (!range.native && report.playing && report.positionSec>=range.endSec))) {
+            this.command({cmd:'seek',valueSec:range.startSec});
+            if(report.ended)this.emit('audio',{action:'play',revision:this.revision});
+            return true;
+        }
         this.state = { positionSec: report.positionSec, durationSec: report.durationSec, playing: report.playing };
         if (typeof report.error === 'string' && report.error) this.state.error = report.error.slice(0, 160);
         this.emit('state', { ...this.state });

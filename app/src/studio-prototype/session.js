@@ -28,17 +28,22 @@ class StudioSession {
         if (!stat.isFile()) throw failure('NOT_FILE');
         return real;
     }
-    async open(file) {
+    async open(file, { signal } = {}) {
         await this.lock(async () => {
             const real = await this.resolve(file);
             const signature = await this.signature(real);
-            const revision = await digest(real);
+            const revision = await digest(real, { signal });
             const media = await this.inspectMedia(real);
             if (await this.signature(real) !== signature) throw failure('SOURCE_CHANGED');
             this.material = { id: createHash('sha256').update(real).digest('hex'), revision, file: real, name: path.basename(real), signature, ...media };
             this.position = null; this.job = null; this.sourceError = null; this.revision++;
             if (this.render) {
-                try { await this.present(0, { load: true }); }
+                try {
+                    if(this.material.video===null) {
+                        await this.render({clear:true});
+                        this.position={mode:'paused-preview',timeSec:0};
+                    } else await this.present(0, { load: true });
+                }
                 catch (error) { this.material = null; this.position = null; this.revision++; throw error; }
             }
         });
@@ -48,12 +53,12 @@ class StudioSession {
         const stat = await fs.stat(file, { bigint: true });
         return [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
     }
-    async validateSource(full = false) {
+    async validateSource(full = false, signal) {
         if (!this.material) throw failure('NO_MATERIAL');
         const { file, signature, revision } = this.material;
         try {
             if (await this.resolve(file) !== file || await this.signature(file) !== signature ||
-                full && await digest(file) !== revision) throw failure('SOURCE_CHANGED');
+                full && await digest(file, { signal }) !== revision) throw failure('SOURCE_CHANGED');
         } catch (error) {
             this.position = null;
             this.sourceError = error.code === 'ENOENT' ? 'SOURCE_UNAVAILABLE' : error.code;
@@ -88,6 +93,12 @@ class StudioSession {
             this.checkRevision(expectedRevision);
             await this.validateSource();
             const frames = this.material.frames;
+            if(this.material.video===null) {
+                if(frameIndex!==undefined || !Number.isFinite(timeSec) || timeSec<0 || timeSec>=this.material.duration) throw failure('INVALID_TIME');
+                await this.render({clear:true});
+                this.position={mode:'paused-preview',timeSec};
+                return;
+            }
             let index = frameIndex;
             if (index === undefined) {
                 if (!Number.isFinite(timeSec) || timeSec < frames[0].time || timeSec >= this.material.duration) throw failure('INVALID_TIME');

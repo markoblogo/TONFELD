@@ -12,7 +12,7 @@ module.exports={
  },
  collectionCommit(change){const data=structuredClone(this.store.data);change(data.collection,data);data.generation++;this.store.save(data);this.collectionError=null;},
  async chooseCollection(folder,expectedRevision=this.revision){
-  this.check(expectedRevision);return this.exclusive(async()=>{this.collectionScanController=new AbortController();try{const next=await scan(folder,{probe:this.options.collectionProbe||probe,signal:this.collectionScanController.signal});this.collectionCommit((old,data)=>{data.collection={...next,labels:old?.labels||{},selections:old?.selections||[],sessionId:old?.sessionId||null,lastExport:old?.lastExport||null,draft:null};});}catch(error){if(error.code==='ABORT_ERR')throw failure('CANCELLED');throw error;}finally{this.collectionScanController=null;}}).then(()=>this.state());
+  this.check(expectedRevision);return this.exclusive(async()=>{this.collectionScanController=new AbortController();try{const next=await scan(folder,{flat:this.options.flatCollection,probe:this.options.collectionProbe||probe,signal:this.collectionScanController.signal});this.collectionCommit((old,data)=>{data.collection={...next,labels:old?.labels||{},selections:old?.selections||[],sessionId:old?.sessionId||null,lastExport:old?.lastExport||null,draft:null};});}catch(error){if(error.code==='ABORT_ERR')throw failure('CANCELLED');throw error;}finally{this.collectionScanController=null;}}).then(()=>this.state());
  },
  cancelCollectionScan(){this.collectionScanController?.abort();return true;},
  queryCollection(filter){if(!this.store.data.collection)throw failure('COLLECTION_REQUIRED');return groups(this.store.data.collection,filter);},

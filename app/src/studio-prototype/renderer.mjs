@@ -1,3 +1,5 @@
+import './browser_renderer.mjs';
+import { createDeliveryUI } from './delivery_renderer.mjs';
 import { createCollectionUI } from './collection_renderer.mjs';
 import { Input, UrlSource, ALL_FORMATS, CanvasSink, EncodedPacketSink } from './mediabunny.mjs';
 const $ = (id) => document.getElementById(id);
@@ -5,15 +7,17 @@ const canvas = $('frame'), video = $('preview');
 let input, sink, material, offset = 0, currentState, rendering = false, commandBusy = false;
 let confirmedIndex = 0;
 let editingNote = null, notesKey = '', sessionsKey = '', rangeKey = '';
+let audioPreview=false;
 let activePanel = 'notes';
 let abMappingKey = '', abNotesKey = '', abChecksKey = '';
 const status = (text, error = false) => { $('status').textContent = text; document.querySelector('footer').classList.toggle('error', error); };
-window.studio.onSourceNotice?.(message => status(message, true));
+window.studio.onSourceNotice?.(message => status(message, !message.startsWith('Framewright') && !message.startsWith('Opening')));
 const command = (action, data) => window.studio.command(action, data);
 const iconPaths = {
     play: 'M6 3l14 9-14 9z', pause: 'M8 4v16M16 4v16',
     previous: 'M5 4v16M19 4l-10 8 10 8z', next: 'M19 4v16M5 4l10 8-10 8z',
     eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+    download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4', copy: 'M8 8h12v13H8z M15 5V3H4v13h1',
     folder: 'M3 7V4h7l3 3h8v13H3z', plus: 'M12 4v16M4 12h16',
     save: 'M4 3h13l3 3v15H4z M8 3v6h8V3M8 21v-8h8v8',
     arrow: 'M4 12h16M14 6l6 6-6 6', close: 'M5 5l14 14M19 5L5 19',
@@ -38,6 +42,21 @@ for (const [id,name,label] of [
 $('workspace-select').onchange=()=>{ const mode=$('workspace-select').value; $('workspace-select').value='studio'; if(mode!=='studio')command('workspace',{mode}).catch(e=>status(e.message,true)); };
 for(const action of ['hide','maximize','quit'])$('app-'+action).onclick=()=>command('app-'+action).catch(e=>status(e.message,true));
 
+window.studio.onPlayerEnter?.(()=>{
+    if(document.body.classList.contains('web-mode')) $('web-toggle').click();
+    activePanel='notes';
+    video.pause();
+    status('Opening PLAYER source…');
+});
+window.studio.onPlayerFrame?.(({rgba,width,height,sequence,id,revision})=>{
+    try {
+        if(rendering || !currentState?.player || currentState.material?.id!==id) return;
+        if(canvas.width!==width || canvas.height!==height) {canvas.width=width; canvas.height=height;}
+        canvas.hidden=false; canvas.style.visibility='visible'; video.hidden=true;
+        const pixels=new Uint8ClampedArray(rgba.buffer,rgba.byteOffset,rgba.byteLength);
+        canvas.getContext('2d',{alpha:false}).putImageData(new ImageData(pixels,width,height),0,0);
+    } finally { command('player-drawn',{sequence,id,revision}).catch(()=>{}); }
+});
 window.studio.onFrame(async (request) => {
     rendering = true;
     try {
@@ -88,6 +107,9 @@ window.studio.onFrame(async (request) => {
         if (material?.id !== request.material.id || material.revision !== request.material.revision) throw new Error('Source revision mismatch.');
         const result = await sink.getCanvas(request.frame.time + offset + 1e-8);
         if (!result || Math.abs(result.timestamp - offset - request.frame.time) > 0.00001) throw new Error('Decoded frame differs from requested source PTS.');
+        if(canvas.width!==material.video.width || canvas.height!==material.video.height) {
+            canvas.width=material.video.width; canvas.height=material.video.height;
+        }
         canvas.getContext('2d', { alpha: false }).drawImage(result.canvas, 0, 0);
         canvas.style.visibility = 'visible'; $('empty').hidden = true; confirmedIndex = request.frame.index;
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -103,6 +125,11 @@ window.studio.onFrame(async (request) => {
 });
 
 function refresh(state) {
+    if(audioPreview && state?.material?.video!==null) {
+        $('empty').textContent='One frame. One moment. Exact.';
+        $('mode').title='';
+        audioPreview=false;
+    }
     currentState = state;
     refreshStudio(state);
     const photo=state?.collection?.preview?.kind==='image';
@@ -111,20 +138,36 @@ function refresh(state) {
     const active = !photo && !!state?.material && !state?.sourceError;
     const busy = commandBusy || rendering || !!state?.busy;
     for (const id of ['previous', 'next', 'go-frame', 'go-time', 'play', 'pause', 'export']) $(id).disabled = !active || busy;
-    $('open').disabled = busy || !!state?.comparison;
+    $('open').disabled = busy || !!state?.comparison || !!state?.player;
+    if(state?.player) $('open').title='Create a new session to open another file';
+    else $('open').title='Open a local video';
     if (state?.sourceError) status(state.sourceError + ': reopen the source to continue.', true);
     if (!active) return;
     const m = state.material;
     if (state.studio && state.position?.mode !== 'confirmed-still') $('export').disabled = true;
-    $('source-name').textContent = m.name;
-    $('source-info').textContent = m.video.width + ' × ' + m.video.height + ' · ' + m.frameCount + ' frames · ' + m.duration.toFixed(3) + ' s · ' + (m.audio ? 'source audio' : 'no source audio');
-    $('frame-index').max = m.frameCount - 1;
+    $('source-name').textContent = state.delivery?.heading || m.name;
+    $('source-name').title = state.delivery ? state.delivery.heading+' · '+m.name : m.name;
+    if(state.player) {
+        const {audio,sub,audioDelay,subDelay}=state.player;
+        $('source-info').textContent=['PLAYER',m.duration.toFixed(3)+' s','Audio '+(audio?.id??'off')+(audioDelay?' ('+audioDelay+' s)':''),
+            'Subs '+(sub?.id??'off')+(subDelay?' ('+subDelay+' s)':'')].join(' · ');
+        if(!m.video) {
+            for(const id of ['previous','next','go-frame','export','save-range','note-save']) $(id).disabled=true;
+            $('empty').hidden=false;
+            $('empty').textContent='AUDIO  ·  '+(state.position?.timeSec??0).toFixed(3)+' s';
+            $('mode').title='Audio preview · Use Play or Go to time';
+            if(!audioPreview) status('Audio preview · Use Play or Go to time.');
+            audioPreview=true;
+            if(document.activeElement!==$('time')) $('time').value=(state.position?.timeSec??0).toFixed(3);
+        }
+    } else $('source-info').textContent = m.video.width + ' × ' + m.video.height + ' · ' + m.frameCount + ' frames · ' + m.duration.toFixed(3) + ' s · ' + (m.audio ? 'source audio' : 'no source audio');
+    $('frame-index').max = Math.max(0,m.frameCount - 1);
     if (state.position?.mode === 'confirmed-still') {
         $('position').textContent = 'Frame ' + state.position.frameIndex + ' · ' + state.position.actualTime.toFixed(6) + ' s';
         $('mode').textContent = 'CONFIRMED STILL';
         if (document.activeElement !== $('frame-index')) $('frame-index').value = state.position.frameIndex;
         if (document.activeElement !== $('time')) $('time').value = state.position.actualTime.toFixed(6);
-    } else { $('position').textContent = 'Preview · ' + video.currentTime.toFixed(3) + ' s'; $('mode').textContent = 'CONTINUOUS PREVIEW'; }
+    } else { $('position').textContent = 'Preview · ' + (state.player ? state.position?.timeSec??0 : video.currentTime).toFixed(3) + ' s'; $('mode').textContent = state.position?.mode==='paused-preview'?'PAUSED':'CONTINUOUS PREVIEW'; }
     const job = state.job;
     if (job) {
         $('progress').value = job.progress;
@@ -145,6 +188,7 @@ async function act(action, data) {
     catch (error) { status(error.message, true); }
     finally { commandBusy = false; refresh(await command('state')); }
 }
+const deliveryUI=createDeliveryUI({act,status,decorate:iconButton,getState:()=>currentState,show:()=>{activePanel='framewright';}});
 const collectionUI=createCollectionUI({act,getState:()=>currentState,status,decorate:iconButton});
 const seek = (data) => act('seek', { ...data, expectedRevision: currentState.revision });
 $('open').onclick = () => { status('Reading source and checking frame timestamps…'); act('choose'); };
@@ -153,12 +197,18 @@ $('next').onclick = () => seek({ frameIndex: Math.min(currentState.material.fram
 $('go-frame').onclick = () => seek({ frameIndex: Number($('frame-index').value) });
 $('go-time').onclick = () => seek({ timeSec: Number($('time').value) });
 $('play').onclick = async () => {
+    if(currentState.player) return act('transport',{action:'play',expectedRevision:currentState.revision});
     canvas.hidden = true; video.hidden = false;
     video.currentTime = currentState.position?.actualTime ?? video.currentTime;
     try { await video.play(); status('Continuous audiovisual preview. Pause & exact frame confirms a source frame.'); }
     catch (error) { status(error.message, true); }
 };
-$('pause').onclick = () => { const timeSec = video.currentTime; video.pause(); seek({ timeSec: Math.min(timeSec, currentState.material.duration - 1e-6) }); };
+$('pause').onclick = async () => {
+    if(currentState.player) {
+        if(currentState.position?.mode==='confirmed-still') return;
+        return act('transport',{action:'pause',expectedRevision:currentState.revision});
+    }
+    const timeSec = video.currentTime; video.pause(); seek({ timeSec: Math.min(timeSec, currentState.material.duration - 1e-6) }); };
 for (const name of ['play', 'pause', 'timeupdate']) video.addEventListener(name, () => {
     if (!rendering && material && !video.hidden) command('preview-state', { materialId: material.id, playing: !video.paused, timeSec: video.currentTime });
 });
@@ -169,7 +219,7 @@ setInterval(async () => { try { refresh(await command('state')); } catch { /* Cl
 await command('ready');
 
 function refreshStudio(state) {
-    for (const id of ['workspace-select','app-hide','app-maximize','app-quit']) $(id).hidden = !state?.embedded;
+    for (const id of ['web-toggle','workspace-select','app-hide','app-maximize','app-quit']) $(id).hidden = !state?.embedded;
     if (!state?.studio) return;
     document.title = 'TONFELD · STUDIO';
     document.body.classList.add('studio-mode'); $('studio-mode').textContent = 'STUDIO / REVIEW';
@@ -208,6 +258,7 @@ function refreshStudio(state) {
         }));
     }
     refreshComparison(state);
+    deliveryUI(state,commandBusy||state.busy);
     collectionUI.refresh(state); $('studio-collection').hidden=activePanel!=='collection';
     $('studio-comparison').hidden = activePanel !== 'comparison';
     $('export-panel').hidden = activePanel !== 'export'; $('studio-notes').hidden = activePanel !== 'notes'; $('studio-framewright').hidden = activePanel !== 'framewright';

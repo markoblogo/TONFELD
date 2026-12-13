@@ -24,6 +24,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -131,11 +132,17 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
  public:
   static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     Napi::Function ctor = DefineClass(env, "MpvPlayer", {
+      InstanceMethod("audioDevices", &MpvPlayer::AudioDevices),
+      InstanceMethod("setAudioDevice", &MpvPlayer::SetAudioDevice),
+      InstanceMethod("audioPeaks", &MpvPlayer::AudioPeaks),
+      InstanceMethod("audioProfile", &MpvPlayer::AudioProfile),
+      InstanceMethod("queueAudio", &MpvPlayer::QueueAudio),
       InstanceMethod("open", &MpvPlayer::Open),
       InstanceMethod("play", &MpvPlayer::Play),
       InstanceMethod("pause", &MpvPlayer::Pause),
       InstanceMethod("stop", &MpvPlayer::Stop),
       InstanceMethod("seek", &MpvPlayer::Seek),
+      InstanceMethod("setRangeLoop", &MpvPlayer::SetRangeLoop),
       InstanceMethod("chapters", &MpvPlayer::Chapters),
       InstanceMethod("tracks", &MpvPlayer::Tracks),
       InstanceMethod("changeTrack", &MpvPlayer::ChangeTrack),
@@ -187,6 +194,9 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
     set_option("audio-display", "no");
     set_option("pause", "yes");
     set_option("keep-open", "yes");
+    set_option("gapless-audio", "weak");
+    set_option("replaygain-clip", "no");
+    set_option("replaygain-fallback", "0");
     const char* hwdec = std::getenv("MPV_HWDEC");
 #ifdef _WIN32
     set_option("hwdec", hwdec && hwdec[0] ? hwdec : "no");
@@ -326,6 +336,97 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
     }
   }
 
+  // Main process only. No mpv command or filter string crosses renderer IPC.
+  Napi::Value AudioDevices(const Napi::CallbackInfo& info) {
+    auto env = info.Env();
+    auto devices = Napi::Array::New(env);
+    mpv_node list{};
+    if (!handle_ || mpv_get_property(handle_, "audio-device-list", MPV_FORMAT_NODE, &list) < 0)
+      return env.Null();
+    if (list.format == MPV_FORMAT_NODE_ARRAY) {
+      auto rows = list.u.list;
+      for (int i = 0; i < rows->num && i < 128; ++i) {
+        if (rows->values[i].format != MPV_FORMAT_NODE_MAP) continue;
+        auto map = rows->values[i].u.list;
+        auto device = Napi::Object::New(env);
+        for (int j = 0; j < map->num; ++j) {
+          std::string key(map->keys[j]);
+          const auto& v = map->values[j];
+          if ((key == "name" || key == "description") && v.format == MPV_FORMAT_STRING)
+            device.Set(key, Napi::String::New(env, v.u.string));
+        }
+        devices.Set(i, device);
+      }
+    }
+    mpv_free_node_contents(&list);
+    return devices;
+  }
+
+  Napi::Value SetAudioDevice(const Napi::CallbackInfo& info) {
+    auto env = info.Env();
+    if (!handle_ || !info[0].IsString()) return env.Undefined();
+    const auto name = info[0].As<Napi::String>().Utf8Value();
+    if (name != "auto" && name.rfind("coreaudio/", 0) != 0) {
+      Napi::TypeError::New(env,"Invalid output").ThrowAsJavaScriptException();
+      return env.Undefined();
+    }
+    int ret = mpv_set_property_string(handle_, "audio-device", name.c_str());
+    if (ret < 0) throw_mpv_error(env, "Audio output", ret);
+    return env.Undefined();
+  }
+
+  Napi::Value AudioPeaks(const Napi::CallbackInfo& info) {
+    auto env = info.Env();
+    mpv_node map{};
+    if (!handle_ || mpv_get_property(handle_, "af-metadata/tf", MPV_FORMAT_NODE, &map) < 0)
+      return env.Null();
+    auto peaks = Napi::Array::New(env);
+    if (map.format == MPV_FORMAT_NODE_MAP) {
+      auto fields = map.u.list;
+      for (int i = 0; i < fields->num; ++i) {
+        const auto& v = fields->values[i];
+        if (v.format != MPV_FORMAT_STRING) continue;
+        const std::string key(fields->keys[i]);
+        int ch = key == "lavfi.astats.1.Peak_level" ? 0 :
+                 key == "lavfi.astats.2.Peak_level" ? 1 : -1;
+        if (ch < 0) continue;
+        char* end = nullptr;
+        const auto db = std::strtod(v.u.string, &end);
+        peaks.Set(ch, Napi::Number::New(env, end != v.u.string && std::isfinite(db)
+            ? std::clamp(db, -90.0, 6.0) : -90.0));
+      }
+    }
+    mpv_free_node_contents(&map);
+    return peaks;
+  }
+
+  Napi::Value AudioProfile(const Napi::CallbackInfo& info) {
+    auto env = info.Env();
+    if (!handle_ || !info[0].IsString() || !info[1].IsString()) return env.Undefined();
+    const auto mode = info[0].As<Napi::String>().Utf8Value();
+    const auto filter = info[1].As<Napi::String>().Utf8Value();
+    if (mode != "no" && mode != "track" && mode != "album") {
+      Napi::TypeError::New(env,"Invalid ReplayGain mode").ThrowAsJavaScriptException();
+      return env.Undefined();
+    }
+    int ret = mpv_set_property_string(handle_, "replaygain", mode.c_str());
+    if (ret >= 0) ret = mpv_set_property_string(handle_, "af", filter.c_str());
+    if (ret < 0) throw_mpv_error(env, "Audio profile", ret);
+    return env.Undefined();
+  }
+
+  Napi::Value QueueAudio(const Napi::CallbackInfo& info) {
+    auto env = info.Env();
+    if (!handle_) return env.Undefined();
+    int ret = command({"playlist-clear"});
+    if (ret >= 0 && info[0].IsNumber()) {
+      const auto fd = info[0].As<Napi::Number>().Int32Value();
+      ret = command({"loadfile", "fd://" + std::to_string(fd), "append"});
+    }
+    if (ret < 0) throw_mpv_error(env, "Queue audio", ret);
+    return env.Undefined();
+  }
+
   Napi::Value Open(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
     if (info.Length() < 1 || !info[0].IsString()) {
@@ -361,6 +462,31 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
     return env.Undefined();
   }
 
+  Napi::Value SetRangeLoop(const Napi::CallbackInfo& info) {
+    auto env = info.Env();
+    if (info.Length() && (info.Length()!=2 || !info[0].IsNumber() || !info[1].IsNumber() ||
+        !(info[0].As<Napi::Number>().DoubleValue() >= 0 &&
+          info[1].As<Napi::Number>().DoubleValue() > info[0].As<Napi::Number>().DoubleValue() &&
+          info[1].As<Napi::Number>().DoubleValue() <= 86400))) {
+      Napi::TypeError::New(env,"Invalid playback range").ThrowAsJavaScriptException();
+      return env.Undefined();
+    }
+    auto clear = [&]() {
+      int b=mpv_set_property_string(handle_, "ab-loop-b", "no");
+      int a=mpv_set_property_string(handle_, "ab-loop-a", "no");
+      return b<0 ? b : a;
+    };
+    int result=clear();
+    if (result>=0 && info.Length()) {
+      double a=info[0].As<Napi::Number>().DoubleValue(), b=info[1].As<Napi::Number>().DoubleValue();
+      result=mpv_set_property(handle_, "ab-loop-a", MPV_FORMAT_DOUBLE, &a);
+      if (result>=0) result=mpv_set_property(handle_, "ab-loop-b", MPV_FORMAT_DOUBLE, &b);
+      if (result<0) clear();
+    }
+    if (result<0) throw_mpv_error(env,"setRangeLoop",result);
+    return env.Undefined();
+  }
+
   Napi::Value Seek(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
     if (info.Length() < 1 || !info[0].IsNumber()) {
@@ -368,7 +494,13 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
       return env.Undefined();
     }
     double seconds = info[0].As<Napi::Number>().DoubleValue();
-    int ret = command({"seek", std::to_string(seconds), "absolute"});
+    // MPEG-TS can land on the keyframe after the requested PTS. Ask
+    // the demuxer for preroll without moving the user's target time.
+    char* format = mpv_get_property_string(handle_, "file-format");
+    bool transport = format && std::string(format) == "mpegts";
+    mpv_free(format);
+    if (transport) mpv_set_property_string(handle_, "hr-seek-demuxer-offset", "2");
+    int ret = command({"seek", std::to_string(seconds), transport ? "absolute+exact" : "absolute"});
     if (ret < 0) throw_mpv_error(env, "seek", ret);
     return env.Undefined();
   }
@@ -410,7 +542,7 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
     for (int i = 0; i < count && i < 256; ++i) {
       auto prefix = "track-list/" + std::to_string(i) + "/";
       auto row = Napi::Object::New(env);
-      for (const char* key : {"type", "id", "lang", "title", "codec", "selected", "external", "forced", "default"}) {
+      for (const char* key : {"type", "id", "lang", "title", "codec", "ff-index", "selected", "external", "forced", "default"}) {
         char* text = mpv_get_property_string(handle_, (prefix + key).c_str());
         if (text) {
           row.Set(key, Napi::String::New(env, text));
@@ -657,6 +789,11 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
     colorSpace.Set("range", "full");
 
     Napi::Object textureInfo = Napi::Object::New(env);
+    // Electron may import the handle after mpv is closed or resized. The
+    // extra retain belongs to this transfer, independent of the GL target.
+    auto pin = std::shared_ptr<const void>(CFRetain(surface_), CFRelease);
+    textureInfo.Set("releaseSurface", Napi::Function::New(env,
+        [pin = std::move(pin)](const Napi::CallbackInfo&) mutable { pin.reset(); }));
     textureInfo.Set("id", std::to_string(reinterpret_cast<uintptr_t>(surface_)));
     textureInfo.Set("pixelFormat", "bgra");
     textureInfo.Set("codedSize", size);

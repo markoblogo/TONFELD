@@ -42,10 +42,10 @@ async function verifyInspection(directory, expected) {
     }
     return { manifest, manifestSha256: await digest(manifestFile) };
 }
-async function exportInspection(session, job, request, subject) {
+async function exportInspection(session, job, request, subject, { inputArgs = [], checkpoint } = {}) {
     const material = session.material, start = performance.now(), signal = job.controller.signal;
     const active = () => { if (signal.aborted) throw failure('CANCELLED'); };
-    await session.validateSource(true); active();
+    await session.validateSource(true, signal); active();
     await fs.mkdir(session.output, { recursive: true, mode: 0o700 });
     const outputRoot = await fs.realpath(session.output);
     const destination = path.join(outputRoot, 'inspection-' + request.id);
@@ -57,7 +57,7 @@ async function exportInspection(session, job, request, subject) {
             source.subject !== (subject || null) || source.file !== material.file || source.origin !== material.origin ||
             JSON.stringify(cached.timesSec) !== JSON.stringify(request.timesSec) || JSON.stringify(cached.requests) !== JSON.stringify(request.requests)) throw failure('OUTPUT_CHANGED');
         const verified = await verifyInspection(destination, cached);
-        await session.validateSource(true); active();
+        await session.validateSource(true, signal); active();
         return { kind: 'inspection', directory: destination, receipt: cached, manifestSha256: verified.manifestSha256,
             metrics: { elapsedMs: performance.now() - start, fileCount: cached.files.length + 1, bytes: cached.files.reduce((sum, f) => sum + f.bytes, Buffer.byteLength(raw)), reused: true } };
     } catch (error) { if (error.code !== 'ENOENT') throw error;
@@ -70,8 +70,9 @@ async function exportInspection(session, job, request, subject) {
     try {
         const unique = [...new Map(request.requests.map((r) => [r.frameIndex, r])).values()].sort((a, b) => a.frameIndex - b.frameIndex);
         job.phase = 'frames'; job.progress = 0.05;
+        if (checkpoint) await checkpoint();
         const select = unique.map((r) => 'eq(n\\,' + r.frameIndex + ')').join('+');
-        await run('ffmpeg', ['-v', 'error', '-nostdin', '-n', '-protocol_whitelist', 'file,pipe,fd', '-copyts', '-i', material.file,
+        await run('ffmpeg', ['-v', 'error', '-nostdin', '-n', '-protocol_whitelist', 'file,pipe,fd', '-copyts', ...inputArgs, '-i', material.file,
             '-map', '0:' + material.video.index, '-vf', 'select=' + select, '-frames:v', String(unique.length),
             '-fps_mode', 'passthrough', '-threads', '2', path.join(staging, 'decoded-%03d.png')], { signal, timeout: 300000 });
         for (let i = 0; i < unique.length; i++) await fs.rename(path.join(staging, 'decoded-' + String(i + 1).padStart(3, '0') + '.png'), path.join(staging, unique[i].file));
@@ -90,6 +91,7 @@ async function exportInspection(session, job, request, subject) {
         job.phase = 'validating'; job.progress = 0.85;
         const names = [...unique.map((r) => r.file), ...new Set(request.requests.map((r) => r.sheet))];
         for (const name of names) {
+            if (checkpoint) await checkpoint();
             active(); const file = await regular(staging, name), metadata = await probe(file, { signal });
             const image = metadata.streams[0];
             if (image.codec_name !== 'png' || name.startsWith('frame-') && (image.width !== material.video.width || image.height !== material.video.height)) throw failure('INSPECTION_GEOMETRY_MISMATCH');
@@ -101,7 +103,7 @@ async function exportInspection(session, job, request, subject) {
         const raw = JSON.stringify(manifest, null, 2) + '\n';
         await fs.writeFile(path.join(staging, 'manifest.json'), raw, { mode: 0o600 });
         const verified = await verifyInspection(staging, manifest);
-        await session.validateSource(true); active();
+        await session.validateSource(true, signal); active();
         job.phase = 'committing'; await fs.rename(staging, destination);
         return { kind: 'inspection', directory: destination, receipt: manifest, manifestSha256: verified.manifestSha256,
             metrics: { elapsedMs: performance.now() - start, fileCount: names.length + 1,

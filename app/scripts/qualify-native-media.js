@@ -14,11 +14,11 @@ const wait=async(fn,label)=>{const end=Date.now()+10000;while(Date.now()<end){if
   try{
    const start=performance.now();native.load({filePath:p.join(root,fixture.name),signature:signature(await fs.stat(p.join(root,fixture.name)))},{id:'test',revision:1,volume:0});
    await wait(()=>state.error||state.durationSec>0,'duration');assert.ok(!state.error,state.error);row.readyMs=performance.now()-start;
-   native.command({action:'play'});await wait(()=>state.error||state.positionSec>0.15,'advance');assert.ok(!state.error,state.error);
-   native.command({action:'pause'});await wait(()=>!state.playing,'pause');await delay(300);const paused=state.positionSec;await delay(200);row.pauseDriftSec=Math.abs(state.positionSec-paused);assert.ok(row.pauseDriftSec<0.08);
-   native.command({action:'seek',positionSec:1});await wait(()=>Math.abs(state.positionSec-1)<0.15,'seek');
+   native.command({revision:1,action:'play'});await wait(()=>state.error||state.positionSec>0.15,'advance');assert.ok(!state.error,state.error);
+   native.command({revision:1,action:'pause'});await wait(()=>!state.playing,'pause');await delay(300);const paused=state.positionSec;await delay(200);row.pauseDriftSec=Math.abs(state.positionSec-paused);assert.ok(row.pauseDriftSec<0.08);
+   native.command({revision:1,action:'seek',positionSec:1});await wait(()=>Math.abs(state.positionSec-1)<0.15,'seek');
    if(fixture.kind==='video'){await wait(()=>frames>0,'pixels');assert.ok(video);assert.ok(lastFrame.rgba.some(v=>v>0));row.frameSha256=crypto.createHash('sha256').update(lastFrame.rgba).digest('hex');}
-   if(fixture.name==='h264.mp4'){native.command({action:'play'});await wait(()=>native.atEnd,'native end');replayRequested=true;native.command({action:'play'});await wait(()=>replayObserved,'replay after EOF');row.replayAfterEof=true;}
+   if(fixture.name==='h264.mp4'){native.command({revision:1,action:'play'});await wait(()=>native.atEnd,'native end');replayRequested=true;native.command({revision:1,action:'play'});await wait(()=>replayObserved,'replay after EOF');row.replayAfterEof=true;}
    row.result='pass';row.duration=state.durationSec;row.position=state.positionSec;row.frames=frames;row.codec=native.codec;row.video=video;
   }catch(e){row.result='fail';row.error=e.message;row.lastState=state;row.atEnd=native.atEnd;row.pendingReplay=native.pendingReplay;}finally{native.close();}
   console.log(row.name,row.result,row.error||'');
