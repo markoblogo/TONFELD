@@ -10,6 +10,10 @@ async function history(browser){
     if(await fs.realpath(root).catch(()=>null)!==root)return [];
     const items=[];
     const existing=new Set([...browser.jobs.values()].map(j=>j.result?.file));
+    for(const r of browser.downloads?.flat||[]){
+        if(existing.has(r.file)||!await require('./flat').intact(root,r))continue;
+        items.push({id:r.flatId,kind:r.kind,bytes:r.bytes,phase:'Saved',date:r.createdAt,result:r});
+    }
     for(const dir of (await fs.readdir(root,{withFileTypes:true})).filter(e=>e.isDirectory()&&/^(download|post|image|audio|preview|subtitles)-[a-f0-9-]{36}$/.test(e.name)).slice(-256)){
         const folder=path.join(root,dir.name),info=path.join(folder,'source.json');
         try{

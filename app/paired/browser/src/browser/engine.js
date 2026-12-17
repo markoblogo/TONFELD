@@ -249,6 +249,11 @@ class Browser {
                 if(prior){await retire();return prior;}
             }
             signal.throwIfAborted();
+            if(picker&&this.host){
+                const result=await require('./flat').publish(picker,root,file,receipt,url,job.id,signal);
+                await retire();
+                return result;
+            }
             await fs.writeFile(path.join(dir,'source.json'),JSON.stringify(receipt,null,2),{mode:0o600});
             signal.throwIfAborted();
             await fs.rename(dir,destination);

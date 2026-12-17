@@ -1,5 +1,5 @@
 'use strict';
-const {check,address}=require('./policy');
+const {check}=require('./policy');
 
 // Use physical key codes in both the trusted panel and the page.
 function shortcut(key){
@@ -26,19 +26,12 @@ function personal(Base){
             const {wc,id}=t;
             const active=()=>this.visible&&!this.covered&&this.selected===id&&this.tabs.has(id);
             listen(wc,this.shortcut,active);
-            wc.on('context-menu',(_,p)=>{
-                if(!active())return;
-                const items=[];
-                if(p.isEditable)items.push({role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'});
-                else if(p.selectionText)items.push({role:'copy'});
-                if(p.linkURL)try{
-                    const url=address(p.linkURL,t.origins).href;
-                    items.push({label:'Open Link in Background Tab',click:()=>this.follow(t,url,true)});
-                }catch{}
-                if(!p.isEditable)items.push(...['back','forward','reload'].map(action=>({
-                    label:action[0].toUpperCase()+action.slice(1),click:()=>{if(active())this.shortcut(action)}
-                })));
-                require('electron').Menu.buildFromTemplate(items).popup({window:this.host});
+            wc.on('context-menu',(event,p)=>{
+                if(!active()||wc.isDestroyed())return;
+                event.preventDefault();
+                const {Menu,clipboard}=require('electron');
+                const items=require('./context-actions').actions(this,t,p,clipboard);
+                if(items.length)Menu.buildFromTemplate(items).popup({window:this.host});
             });
         }
         follow(t,url,background){

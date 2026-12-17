@@ -18,19 +18,21 @@ async function identity(file,directory=false){
 class Downloads{
     constructor(owner,file){
         this.owner=owner;this.file=path.join(path.dirname(file),'browser-downloads.json');
-        this.active=new Map();this.recent=[];this.pending=new Set();this.waiters=new Set();
+        this.flat=[];this.active=new Map();this.recent=[];this.pending=new Set();this.waiters=new Set();
         this.held=false;
         try{
             const data=JSON.parse(fs.readFileSync(this.file,'utf8'));
             if(data.folder&&path.isAbsolute(data.folder)&&data.identity){
                 this.custom=data.folder;this.identity=data.identity;
             }
+            if(Array.isArray(data.flat))this.flat=data.flat.filter(r=>r&&typeof r.file==='string'&&typeof r.name==='string'&&
+                /^[a-f0-9-]{36}$/.test(r.flatId)&&/^[a-f0-9]{64}$/.test(r.sha256)).slice(0,256);
             this.recent=data.recent.filter(x=>x.phase==='complete'&&typeof x.file==='string'&&path.isAbsolute(x.file)).slice(0,80);
         }catch(e){if(e.code!=='ENOENT')owner.notice='Download history unavailable'}
     }
     get folder(){return this.custom||this.owner.output}
     save(){
-        saveSettingsFile(this.file,{folder:this.custom,identity:this.identity,recent:this.recent.filter(x=>x.phase==='complete').slice(0,80)});
+        saveSettingsFile(this.file,{flat:this.flat,folder:this.custom,identity:this.identity,recent:this.recent.filter(x=>x.phase==='complete').slice(0,80)});
     }
     async choose(dir){
         const folder=dir?await fsp.realpath(dir):null;

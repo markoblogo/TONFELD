@@ -50,13 +50,7 @@ function observe(browser,t){
             browser.shortcut({notice:'Added to downloads'});
         }catch{browser.shortcut('scan');}
     };
-    wc.on('context-menu',(event,p)=>{
-        if(!['audio','video','image'].includes(p.mediaType)||t.blocked)return;
-        event.preventDefault();
-        const page=wc.getURL();
-        require('electron').Menu.buildFromTemplate([{label:'Download '+p.mediaType,click:()=>{if(!wc.isDestroyed()&&page===wc.getURL())save(p.srcURL);}},
-            {label:'Media…',click:()=>browser.shortcut('scan')}]).popup({window:browser.host});
-    });
+    t.saveMedia=save;
     wc.ipc.on('tf:save-media',(e,url,page)=>{
         if(e.senderFrame===wc.mainFrame&&page===wc.getURL())save(url);
     });

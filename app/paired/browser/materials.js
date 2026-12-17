@@ -28,6 +28,10 @@ async function resolve(browser,{jobId,variant}){
     const job=browser.jobs.get(jobId);
     const r=job?.phase==='complete'?job.result:browser.historyFiles?.get(jobId);
     check(r?.file&&r.sha256,'NOT_READY');
+    if(r.flatId){
+        check(variant!=='mp4'&&await require('./src/browser/flat').intact(await browser.downloads.target(),r),'SOURCE_CHANGED');
+        return {...r,key:'flat-'+r.flatId,name:'download.'+ext(r.file)};
+    }
     const folder=path.dirname(r.file),key=path.basename(folder);
     const root=path.dirname(folder);
     check((root===browser.output||root===await browser.downloads.target())&&
