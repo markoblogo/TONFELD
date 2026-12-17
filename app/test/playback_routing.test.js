@@ -22,7 +22,9 @@ async function appFixture(t, argv = process.argv) {
     const bounds = { x: 1000, y: 600, width: 360, height: 116 };
     let zoomFactor = 1;
     let visible = true;
+    let minimized = false;
     const window = { getBounds: () => ({ ...bounds }),
+        isMinimized: () => minimized, minimize() { minimized = true; }, restore() { minimized = false; },
         isDestroyed: () => false, isVisible: () => visible, isFullScreen: () => false,
         hide: () => { visible = false; }, show: () => { visible = true; }, focus() {}, setAlwaysOnTop() {}, setMinimumSize() {}, setResizable() {}, setMaximizable() {}, setFullScreenable() {},
         setContentSize: (width, height) => Object.assign(bounds, { width, height }),
@@ -186,7 +188,8 @@ test('hide keeps local audio running; tray restore and YouTube auto-show respect
     assert.equal(fixture.visible(), false);
     assert.equal(fixture.snapshot().state.playing, true);
     assert.equal(fixture.messages.filter((message) => message.name === 'local-audio-command').length, before);
-    vm.runInContext('toggleWindow()', fixture.context);
+    vm.runInContext('mainWindow.minimize(); toggleWindow()', fixture.context);
+    assert.equal(vm.runInContext('mainWindow.isMinimized()', fixture.context), false);
     assert.equal(fixture.visible(), true);
     fixture.handlers.get('set-source')(fixture.event, 'ytm');
     fixture.handlers.get('hide-window')(fixture.event);
