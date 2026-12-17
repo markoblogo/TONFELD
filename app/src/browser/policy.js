@@ -25,7 +25,7 @@ function address(raw,origins){
 function publicSource(raw){
     try{return new URL(raw).origin;}catch{return '';}
 }
-function secure(session,origins,agent=false){
+function secure(session,origins,agent=false,login=null){
     session.setPermissionCheckHandler(()=>false);
     session.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
     session.setDevicePermissionHandler(()=>false);
@@ -35,7 +35,10 @@ function secure(session,origins,agent=false){
         try{
             if(/^(blob|data):/.test(d.url) && !['mainFrame','subFrame'].includes(d.resourceType))return done({});
             const u=address(d.url,origins);
-            if(agent){
+            if(login&&d.method==='POST'){
+                check(d.resourceType==='mainFrame'&&login.post?.url===u.href&&login.post.expires>Date.now(),'LOGIN_DENIED');
+                login.post=null;
+            }else if(agent){
                 check(!/(^|\.)accounts\.google\./i.test(u.hostname),'LOGIN_IN_BROWSER');
                 check(['GET','HEAD','OPTIONS'].includes(d.method)||
                     d.method==='POST'&&u.hostname==='www.youtube.com'&&/^\/youtubei\/v1\/(player|next|search|browse)$/.test(u.pathname),'READ_ONLY');

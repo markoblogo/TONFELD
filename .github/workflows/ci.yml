@@ -4,6 +4,7 @@ name: CI
     branches:
       - main
   pull_request: null
+  workflow_dispatch: {}
 permissions:
   contents: read
   pull-requests: write
@@ -48,9 +49,6 @@ jobs:
       - name: Test
         run: node ../scripts/ci-smoke-summary.js
         working-directory: app
-      - name: Package app
-        working-directory: app
-        run: npm run pack
       - name: Inspect live local-station directory (optional service diagnostic)
         continue-on-error: true
         working-directory: app
@@ -62,23 +60,16 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           YTMAMP_LOCATION_ARCH: arm64
         run: npm run dist:mac -- --arm64
-      - name: Verify Apple Silicon signatures and ZIP
-        run: >
-          codesign --verify --deep --strict --verbose=2 app/dist/mac-arm64/TONFELD.app
-
-          codesign -d --entitlements - --xml app/dist/mac-arm64/TONFELD.app > "$RUNNER_TEMP/ytmamp-entitlements.plist"
-
-          /usr/libexec/PlistBuddy -c 'Print com.apple.security.device.audio-input'
-          "$RUNNER_TEMP/ytmamp-entitlements.plist"
-
-          /usr/libexec/PlistBuddy -c 'Print NSMicrophoneUsageDescription'
-          app/dist/mac-arm64/TONFELD.app/Contents/Info.plist
-
-          app/dist/mac-arm64/TONFELD.app/Contents/Resources/native/ytmamp-location --check
-
-          ditto -x -k app/dist/TONFELD-${APP_VERSION}-mac.zip "$RUNNER_TEMP/ytmamp-preview-verify"
-
-          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/ytmamp-preview-verify/TONFELD.app"
+      - name: Verify PLAYER and Browser in both Mac archives
+        working-directory: app
+        shell: bash
+        run: |
+          npm run check:pair
+          for bundle in dist/mac-arm64/*.app; do
+            codesign -d --entitlements - --xml "$bundle" > "$RUNNER_TEMP/tonfeld-entitlements.plist"
+            test "$(/usr/libexec/PlistBuddy -c 'Print com.apple.security.device.audio-input' "$RUNNER_TEMP/tonfeld-entitlements.plist")" = true
+            "$bundle/Contents/Resources/native/ytmamp-location" --check
+          done
       - name: Test metadata in signed Apple Silicon package
         working-directory: app
         env:
@@ -88,7 +79,9 @@ jobs:
           "$PWD/dist/mac-arm64/TONFELD.app"
       - name: Verify bundled media package
         working-directory: app
-        run: node scripts/verify-media-package.js "$PWD/dist/mac-arm64/TONFELD.app"
+        run: |
+          node scripts/verify-media-package.js "$PWD/dist/mac-arm64/TONFELD.app"
+          node scripts/verify-media-package.js "$PWD/dist/mac-arm64/TONFELD Browser.app"
       - name: Generated Mac desktop smokes
         timeout-minutes: 8
         working-directory: app
@@ -116,11 +109,15 @@ jobs:
           NODE
       - name: Bundle matching browser companion
         run: zip -r app/dist/TONFELD-${APP_VERSION}-extension.zip extension
+      - name: Hash verified preview files
+        working-directory: app/dist
+        run: shasum -a 256 TONFELD-*-mac.dmg TONFELD-*-mac.zip TONFELD-*-extension.zip > SHA256SUMS
       - name: Upload Apple Silicon preview
         uses: actions/upload-artifact@v7
         with:
           name: TONFELD-${{ env.APP_VERSION }}-macos-arm64
           path: |
+            app/dist/SHA256SUMS
             app/dist/TONFELD-${{ env.APP_VERSION }}-mac.dmg
             app/dist/TONFELD-${{ env.APP_VERSION }}-mac.zip
             app/dist/TONFELD-${{ env.APP_VERSION }}-extension.zip

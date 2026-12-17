@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const DIRS = ['app/src', 'app/scripts', 'app/test', 'extension/src', 'extension/popup'];
+const DIRS = ['app/src', 'app/paired', 'app/scripts', 'app/test', 'extension/src', 'extension/popup'];
 
 function collectJsFiles(dir) {
     const out = [];
@@ -11,7 +11,7 @@ function collectJsFiles(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) out.push(...collectJsFiles(full));
-        else if (entry.isFile() && /\.(js|mjs)$/.test(entry.name)) out.push(full);
+        else if (entry.isFile() && /\.(js|mjs|cjs)$/.test(entry.name)) out.push(full);
     }
     return out;
 }

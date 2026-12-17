@@ -1,0 +1,90 @@
+'use strict';
+const {app,BrowserWindow,Menu,ipcMain,shell} = require('electron');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {activatePeer} = require('./launch');
+const {guarded,LIMIT}=require('./stability');
+const qa=process.argv.includes('--preview-test');
+const {personal,listen}=require('./src/browser/personal');
+const {downloadable}=require('./src/browser/downloads');
+const Desktop=guarded(downloadable(personal(require('./src/browser/desktop').Desktop)),qa?{...LIMIT,navigation:1300}:LIMIT);
+let arm;
+const hostPath = path.join(__dirname,'panel','index.html');
+let win, desktop, closing;
+function reveal() {
+    if (!win || win.isDestroyed() || closing) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+}
+function owner(event) {
+    if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+        event.senderFrame !== win.webContents.mainFrame || event.senderFrame.url !== pathToFileURL(hostPath).href)
+        throw Error('UNTRUSTED_FRAME');
+}
+async function command(event,data) {
+    owner(event);
+    if (closing) throw Error('CLOSING');
+    switch (data.action) {
+        case 'spaces': case 'control': return desktop.command(data);
+        case 'visible': desktop.visible = !!data.show; desktop.layout(); return true;
+        case 'restore':
+            desktop.opened=true;
+            return 0;
+        case 'show': {
+            const file=desktop.jobs.get(data.jobId)?.result?.file ||
+                (desktop.historyFiles?.has(data.jobId) ? (await require('./src/browser/history').verified(desktop,data.jobId)).file : null);
+            if(file) shell.showItemInFolder(file);
+            return !!file;
+        }
+        case 'handoff': return require('./handoff').send(desktop,data);
+        case 'quit': setImmediate(()=>app.quit());return true;
+        case 'minimize': win.minimize();return true;
+        case 'maximize': win.isMaximized()?win.unmaximize():win.maximize();return true;
+        default: return desktop.command(data);
+    }
+}
+function create() {
+    win = new BrowserWindow({width:1120,height:740,minWidth:890,minHeight:520,
+        frame:false, show:false,backgroundColor:'#111111',title:app.getName(),
+        webPreferences:{preload:path.join(__dirname,'browser-preload.js'),sandbox:true,
+            nodeIntegration:false,contextIsolation:true,webSecurity:true,webviewTag:false}});
+    const wc=win.webContents;
+    wc.setWindowOpenHandler(()=>({action:'deny'}));
+    wc.on('will-navigate',e=>e.preventDefault());
+    wc.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
+    wc.session.setPermissionCheckHandler(()=>false);
+    desktop = new Desktop({host:win,file:path.join(app.getPath('userData'),'browser-library.json'),
+        output:path.join(app.getPath(qa?'userData':'downloads'),app.getName()),
+        shortcut:k=>{if(!wc.isDestroyed())wc.send('preview:key',k);}});
+    listen(wc,desktop.shortcut,()=>!closing);
+    arm=require('./host-support').supervise(win,desktop);
+    ipcMain.handle('preview:browser', command);
+    ipcMain.handle('preview:player',event=>{owner(event);return activatePeer();});
+    win.on('resize',()=>desktop.layout());
+    win.once('ready-to-show',reveal);
+    win.on('close',e=>{if(closing!=='done'){e.preventDefault();if(!closing)app.quit();}});
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+        {label:'Browser',submenu:[{label:'PLAYER',accelerator:'Cmd+Shift+P',click:()=>activatePeer().catch(()=>desktop.notice="PLAYER unavailable")},{role:'hide'},{role:'quit'}]},
+        {role:'editMenu'},{role:'windowMenu'}
+    ]));
+    win.loadFile(hostPath);
+}
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+    app.on('activate',reveal);
+    app.on('second-instance',reveal);
+    app.on('before-quit',e=>{
+        if (!desktop || closing==='done') return;
+        e.preventDefault();
+        if (closing) return;
+        closing='pending';
+        arm?.();
+        desktop.finish().then(state=>{
+            closing='done';
+            if(state==='interrupted')app.exit(0);
+            else app.quit();
+        }).catch(()=>app.exit(1));
+    });
+    app.whenReady().then(create);
+}

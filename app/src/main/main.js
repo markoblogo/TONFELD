@@ -18,6 +18,8 @@ const { RadioRecorder } = require('./radio_recorder');
 const { RecordingSession } = require('./recording_session');
 const { createRadioMediaHandler } = require('./radio_network');
 const buildInfo = require('../../package.json');
+const pairedPlayer=buildInfo.pairRole==='PLAYER';
+const pairTest=pairedPlayer&&process.argv.includes('--preview-test');
 if (buildInfo.studioPreview) app.setPath('userData', app.getPath('userData'));
 require('./brand_identity').configureBrandIdentity(app);
 const { studioScheme, markRegistered } = require('../studio/scheme');
@@ -75,6 +77,7 @@ function receiveReview(request) {
     reviewChain=reviewChain.then(async()=>{
         const controller=await openStudio();
         const wc=controller.window.webContents;
+        wc.send('studio:browser',false);
         wc.send('source-notice','Opening Framewright delivery…');
         try {
             await require('../studio/delivery_workspace').openDelivery(controller.workspace,request);
@@ -159,7 +162,7 @@ async function openMediaFiles(files) {
         if (recordingSession?.request || radioRecorder?.recording || radioRecorder?.pending) throw new Error('Save or discard the current recording before opening a file.');
         const workspace = studioController?.workspace;
         if (workspace?.position?.mode === 'continuous-preview') await workspace.transport({ action: 'pause', expectedRevision: workspace.revision });
-        studioRequested = false; studioController?.window.hide();
+        reader?.hide(); studioRequested = false; studioController?.window.hide();
         setPlaybackSource('local'); localPlayer.pause(); fileMedia.player.volume = localPlayer.volume;
         vinylVisible = false; libraryVisible = false;
         mainWindow.webContents.send('vinyl-visible', false);
@@ -176,9 +179,28 @@ let activeSource = 'local';
 let ytmStatus = 'Need YTM Tab';
 let embeddedYtm;
 let appUpdates, updatesWindow;
+let reader;
+function showReader() {
+    if(pairedPlayer && studioVisible && !studioClosing && !studioController?.workspace?.busy){
+        studioRequested=false;studioController.window.hide();
+    }
+    if (!mainWindow || studioVisible || studioRequested || mainWindow.isFullScreen() || pipRestore) {
+        mainWindow?.webContents.send('source-change',activeSource);
+        return;
+    }
+    try {
+        if (!reader || reader.destroyed) reader=require('../reader/controller').createReader(mainWindow,()=>{
+            applyPlayerLayout();
+            mainWindow.webContents.send('source-change',activeSource);
+            nativeMedia?.render();
+        });
+        reader.show();
+    } catch (error) { dialog.showErrorBox('READER',error.message); }
+}
 let studioVisible = false;
 let studioRequested = false;
 function showPlayerMode(source = activeSource) {
+    reader?.hide();
     studioRequested = false;
     studioController?.window.hide();
     if (['local', 'radio', 'ytm'].includes(source)) setPlaybackSource(source);
@@ -186,6 +208,7 @@ function showPlayerMode(source = activeSource) {
     showPlayerWindow();
 }
 async function openStudio() {
+    reader?.hide();
     if (pipRestore) togglePip();
     studioRequested = true;
     if (studioOpening) return studioOpening.then((controller) => { if (studioRequested) controller.window.show(); return controller; });
@@ -262,7 +285,12 @@ function requestContinue() {
         target?.webContents.send('source-notice',error.code || error.message);
     });
 }
-function showStudio() { openStudio().catch((error) => { console.error('[STUDIO]', error); dialog.showErrorBox('STUDIO', error.message); }); }
+function showBrowser() {
+    if(pairedPlayer)return require('../../launch').activatePeer();
+    openStudio().then(c=>{ if(studioRequested)c.window.webContents.send('studio:browser',true); })
+        .catch(error=>dialog.showErrorBox('BROWSER',error.message));
+}
+function showStudio() { openStudio().then(c=>c.window.webContents.send('studio:browser',false)).catch((error) => { console.error('[STUDIO]', error); dialog.showErrorBox('STUDIO', error.message); }); }
 // Main-process entry point shared by the app menu and native qualification harness.
 module.exports = { openStudio, continueInStudio, getFileMedia: () => fileMedia, getNativeMedia: () => nativeMedia };
 const internalYtm = () => settings.ytmMode !== 'companion';
@@ -1114,6 +1142,7 @@ function applyLinuxAutostart() {
 }
 
 function applyAutostart({ startup = false } = {}) {
+    if(pairTest)return true;
     // Alternate profiles must not change the installed app's system login item.
     if (startup && process.argv.some(arg => arg === '--user-data-dir' || arg.startsWith('--user-data-dir='))) return true;
     try {
@@ -1166,6 +1195,7 @@ function boundsAreVisible(bounds) {
 }
 
 function saveWindowBounds() {
+    if(reader?.active)return;
     if (!mainWindow || studioVisible || mediaVideoVisible) return;
     const bounds = mainWindow.getBounds();
     settings.windowBounds = { x: bounds.x, y: bounds.y };
@@ -1272,6 +1302,7 @@ function playerSizeItems() {
 }
 
 function applyPlayerLayout() {
+    if(reader?.active)return;
     if (pipRestore) return;
     if (!mainWindow || studioVisible || mainWindow.isFullScreen()) return;
     const original = !mediaVideoVisible && compactPlayerBounds ? compactPlayerBounds : mainWindow.getBounds();
@@ -1298,6 +1329,7 @@ function applyPlayerLayout() {
 }
 
 function fitPlayerToDisplay() {
+    if(reader?.active)return;
     if (!mainWindow || studioVisible || mainWindow.isFullScreen()) return;
     const bounds = mainWindow.getBounds();
     const area = screen.getDisplayMatching(bounds).workArea;
@@ -1329,6 +1361,8 @@ function updateApplicationMenu() {
             { label: 'YouTube Music', click: () => showPlayerMode('ytm') },
             { type: 'separator' }, {label:'Quick Tools…',accelerator:'CommandOrControl+Alt+T',enabled:!studioVisible && activeSource==='local',click:showQuickTools},
             { label: 'Continue in STUDIO', accelerator:'CommandOrControl+Alt+S', enabled: !studioVisible && activeSource==='local', click:requestContinue },
+            { label: 'BROWSER', accelerator:'CommandOrControl+Shift+B', click: showBrowser },
+            { label: 'READER', accelerator:'CommandOrControl+Shift+R', click: showReader },
             { label: 'STUDIO', accelerator: 'CommandOrControl+Shift+S', click: showStudio }
         ] },
         { label: 'View', submenu: [
@@ -1555,7 +1589,9 @@ function hidePlayerWindow() {
 function showPlayerWindow() {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     hiddenByUser = false;
+    if(mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
+    mainWindow.focus();
 }
 
 function toggleWindow() {
@@ -1651,7 +1687,7 @@ function setupWebSocket() {
         },
         onError: (error) => console.error('[WS] Error:', error.message)
     });
-    bridge.start();
+    if(!pairTest&&buildInfo.studioPreviewBlock!=='BROWSER')bridge.start();
 }
 
 function sendPlayerCommand(command) {
@@ -2163,7 +2199,19 @@ function setupIpc() {
         if (isPlayerSender(event) && fileMedia?.active && data?.id === fileMedia.player.current?.id && data.revision === fileMedia.player.revision) nativeMedia?.setViewport(data);
     });
     ipcMain.on('file-media-frame-ready', (event, data) => { if (isPlayerSender(event)) nativeMedia?.acknowledge(data); });
-    ipcMain.on('file-media-ready', (event) => { if (isPlayerSender(event) && !mediaRendererReady) { mediaRendererReady = true; fileOpenQueue.setReady(openMediaFiles); } });
+    ipcMain.on('file-media-ready', (event) => { if (isPlayerSender(event) && !mediaRendererReady) { mediaRendererReady = true; fileOpenQueue.setReady(openMediaFiles);
+            if(pairedPlayer)require('../../handoff').listen(async(file,meta,signal)=>{
+                if(isQuitting || linking || studioClosing || studioController?.workspace?.busy)throw Error('BUSY');
+                if(meta.to==='player'){
+                    await openMediaFiles([file]);
+                    if(fileMedia.player.current?.filePath!==file)throw Error('PLAYER_OPEN_FAILED');
+                    return false;
+                }
+                const pane=await openStudio();
+                const duplicate=await require('../../receive').review(pane.workspace,file,meta,signal,mainWindow);
+                pane.window.webContents.send('studio:player-enter');
+                return duplicate;
+            }); } });
     ipcMain.on('file-media-view', (event, data) => {
         if (!isPlayerSender(event) || !fileMedia?.active || data?.id !== fileMedia.player.current?.id || data.revision !== fileMedia.player.revision) return;
         setMediaVideo(data.video === true);
@@ -2285,7 +2333,7 @@ function setupIpc() {
             else quickTools.start('save-note',text);
         }
     });
-    ipcMain.on('set-source', (event, source) => { if (!isPlayerSender(event)) return; if (source === 'tools') showQuickTools(); else if (source === 'continue') requestContinue(); else if (source === 'studio') showStudio(); else setPlaybackSource(source); });
+    ipcMain.on('set-source', (event, source) => { if (!isPlayerSender(event)) return; if (source === 'browser') showBrowser(); else if (source === 'reader') showReader(); else if (source === 'tools') showQuickTools(); else if (source === 'continue') requestContinue(); else if (source === 'studio') showStudio(); else setPlaybackSource(source); });
     ipcMain.on('ytm-internal-report', (event, value) => embeddedYtm?.report(event, value));
     ipcMain.handle('local-list-action', (event, action, input) => {
         if (!isPlayerSender(event) || activeSource !== 'local' || typeof action !== 'string') return { error: 'Select LOCAL to manage playlists.' };
@@ -2370,7 +2418,7 @@ app.whenReady().then(() => {
             updatePhase = state.phase; updateTrayMenu();
         }
     });
-    if (app.isPackaged && !buildInfo.studioPreview && settings.checkForUpdates && Date.now() - settings.updateLastChecked > 86400000) {
+    if (app.isPackaged && !pairTest && !buildInfo.studioPreview && settings.checkForUpdates && Date.now() - settings.updateLastChecked > 86400000) {
         const timer = setTimeout(() => { if (settings.checkForUpdates) appUpdates.check(); }, 15000); timer.unref?.();
     }
     createWindow();
@@ -2395,7 +2443,7 @@ app.whenReady().then(() => {
             return sent ? { ok: true } : { ok: false, error: 'command_send_failed' };
         }
     });
-    setupIntegrationServer();
+    if(!pairTest)setupIntegrationServer();
     setupWebSocket();
     restoreLibrary();
     reviewReady=true;

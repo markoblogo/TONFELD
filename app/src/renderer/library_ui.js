@@ -132,7 +132,7 @@
     }
     $('source-select').addEventListener('change', (event) => {
         const value=event.target.value;
-        if(value==='continue'||value==='tools') event.target.value=source;
+        if(value==='continue'||value==='tools'||value==='reader'||value==='browser') event.target.value=source;
         api.setSource(value);
     });
     $('open-folder').addEventListener('click', () => { setVisible(true); api.openMusicFolder(); });

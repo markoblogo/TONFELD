@@ -1,0 +1,43 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {Library,destination,stored}=require('../src/browser/library');
+const {Spaces}=require('../src/browser/spaces');
+test('address bar distinguishes search from supported locations',()=>{
+    assert.equal(destination('example.org/path'),'https://example.org/path');
+    assert.equal(destination('127.0.0.1:8937/review.html'),'http://127.0.0.1:8937/review.html');
+    assert.equal(new URL(destination('café дім')).searchParams.get('q'),'café дім');
+    for(const input of ['javascript:alert(1)','file:///tmp/file','http://example.org','https://user:pass@example.org'])assert.throws(()=>destination(input));
+});
+test('session restore excludes local FW, login and token parameters',t=>{
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tf-web-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const file=path.join(dir,'library.json'),library=new Library(file);
+    const urls=['https://example.org/?v=42&token=private#private','https://accounts.google.com/','http://127.0.0.1:8937/review.html','https://example.org/callback?code=private'];
+    for(const url of urls)library.visit(url,'Resource');
+    library.visit(urls[0],'Updated');
+    library.star(urls[0],'Bookmark');
+    library.save({tabs:urls.map((url,id)=>({url,id})),selected:0});
+    const restored=new Library(file);
+    assert.deepEqual(restored.restore,['https://example.org/?v=42']);
+    assert.equal(restored.selected,restored.restore[0]);
+    assert.equal(restored.history.length,1);
+    assert.equal(restored.favorites.length,1);
+    assert.equal(stored('https://x:y@example.org'),null);
+    assert.ok(!fs.readFileSync(file,'utf8').includes('private'));
+    restored.star(urls[0],'Bookmark');assert.equal(restored.favorites.length,0);
+});
+test('workspace isolation, independent pause, stop and revocation',async()=>{
+    const spaces=new Spaces(id=>({id,tabs:new Map(),close:async()=>{},status:()=>({tabs:[],jobs:[]})}));
+    const a=spaces.add('First').space,b=spaces.add('Second').space;
+    assert.notEqual(spaces.engine(a),spaces.engine(b));
+    await spaces.control({action:'pause',id:a});
+    assert.throws(()=>spaces.engine(a),/SPACE_PAUSED/);
+    assert.equal(spaces.engine(b).id,b);
+    await spaces.control({action:'resume',id:a});
+    assert.equal(spaces.engine(a).id,a);
+    await spaces.control({action:'stop',id:a});
+    assert.throws(()=>spaces.engine(a),/UNKNOWN_SPACE/);
+    assert.equal(spaces.list().length,1);
+    await spaces.close();assert.deepEqual(spaces.list(),[]);
+});

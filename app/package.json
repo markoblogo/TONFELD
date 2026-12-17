@@ -1,6 +1,6 @@
 {
   "name": "ytmamp",
-  "version": "0.32.4",
+  "version": "0.41.6",
   "description": "TONFELD: a compact media player for Apple Silicon Mac, with local audio/video, radio, YouTube Music and review tools.",
   "author": {
     "name": "markoblogo",
@@ -18,7 +18,8 @@
     "clean": "node scripts/clean.js",
     "prebuild": "npm run clean",
     "dist": "npm run dist:mac",
-    "dist:mac": "npm run clean && electron-builder --mac --arm64 --publish never",
+    "dist:mac": "node scripts/pair/build.cjs",
+    "check:pair": "node scripts/pair/verify.cjs",
     "lint": "node scripts/check-js.js",
     "test": "node --test && npm run test:smoke",
     "test:smoke": "node --test test/integration_api_smoke.test.js",
@@ -26,7 +27,7 @@
     "test:library:desktop": "electron scripts/smoke-library.js",
     "test:radio:desktop": "electron scripts/smoke-radio.js",
     "check": "npm run lint && npm test",
-    "pack": "npm run clean && electron-builder --mac --arm64 --dir --publish never",
+    "pack": "node scripts/pair/build.cjs --dir",
     "prepack": "node scripts/build-mac-location.js",
     "predist:mac": "node scripts/build-mac-location.js",
     "test:vinyl:desktop": "electron scripts/smoke-vinyl-playlists.js",
@@ -51,6 +52,7 @@
     "ws": "8.23.1"
   },
   "devDependencies": {
+    "@electron/asar": "3.4.1",
     "electron": "44.11.1",
     "electron-builder": "26.15.3",
     "node-addon-api": "8.5.0"
@@ -90,11 +92,16 @@
         {
           "from": "native/bin/tonfeld-contact-sheets",
           "to": "native/tonfeld-contact-sheets"
+        },
+        {
+          "from": "native/bin/tonfeld-pointer",
+          "to": "native/tonfeld-pointer"
         }
       ],
       "extendInfo": {
         "NSLocationUsageDescription": "Find nearby radio stations for the local FM dial when you choose Use device location.",
-        "NSMicrophoneUsageDescription": "Record your voice as a dictaphone when you press REC in LOCAL mode."
+        "NSMicrophoneUsageDescription": "Record your voice when you enable the microphone in LOCAL or BROWSER.",
+        "NSAudioCaptureUsageDescription": "Record Mac audio only when selected for a screencast."
       },
       "identity": "-",
       "target": [
