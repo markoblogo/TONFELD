@@ -7,6 +7,10 @@
 
 A compact retro media player for local audio/video, collections, online radio and YouTube Music. Formerly **YTMamp**. Without an incoming file, starts paused in LOCAL mode. Play files directly or from their original music folders.
 
+**[Watch the TONFELD demo on YouTube](https://youtu.be/YEk6wQTMyag)** · Framewright reviews ZERO CENSUS frame by frame.
+
+<a href="https://youtu.be/YEk6wQTMyag"><img src="https://i.ytimg.com/vi/YEk6wQTMyag/maxresdefault.jpg" alt="Watch Framewright review ZERO CENSUS in TONFELD" width="640"></a>
+
 ## Download
 
 [Download the latest stable version for Apple Silicon](https://github.com/markoblogo/TONFELD/releases/latest). Requires macOS 27.2 or later. Choose the DMG or ZIP for Mac. Check the version on the release page before installing.
