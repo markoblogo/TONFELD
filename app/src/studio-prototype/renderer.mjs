@@ -39,7 +39,10 @@ for (const [id,name,label] of [
     ['framewright-refresh','refresh','Refresh Framewright sources'],['app-hide','hide','Hide TONFELD'],
     ['app-maximize','maximize','Maximize or restore STUDIO'],['app-quit','close','Quit TONFELD']
 ]) iconButton(id,name,label);
-$('workspace-select').onchange=()=>{ const mode=$('workspace-select').value; $('workspace-select').value='studio'; if(mode!=='studio')command('workspace',{mode}).catch(e=>status(e.message,true)); };
+$('workspace-select').onchange=()=>{ const mode=$('workspace-select').value; const web=document.body.classList.contains('web-mode');
+    $('workspace-select').value=web?'browser':'studio';
+    if(['browser','studio'].includes(mode)){ if(web!==(mode==='browser')) $('web-toggle').click(); return; }
+    command('workspace',{mode}).catch(e=>status(e.message,true)); };
 for(const action of ['hide','maximize','quit'])$('app-'+action).onclick=()=>command('app-'+action).catch(e=>status(e.message,true));
 
 window.studio.onPlayerEnter?.(()=>{

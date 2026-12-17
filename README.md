@@ -9,7 +9,9 @@ A compact retro media player for local audio/video, collections, online radio an
 
 ## Download
 
-[TONFELD 0.32.4 for Apple Silicon](https://github.com/markoblogo/TONFELD/releases/tag/v0.32.4) requires macOS 27.2+. Choose the DMG or app ZIP. The [release notes](docs/releases/v0.32.4.md) describe ad hoc signing, installation and the separate matching media sources.
+[Download the latest stable version for Apple Silicon](https://github.com/markoblogo/TONFELD/releases/latest). Requires macOS 27.2 or later. Choose the DMG or ZIP for Mac. Check the version on the release page before installing.
+
+[Version 0.41.7](docs/releases/v0.41.7.md) packages **TONFELD.app** (PLAYER, STUDIO and Reader) and **TONFELD Browser.app** together. Either app can run alone. Browser supports tabs, media downloads, screencasts and sending files to PLAYER or STUDIO. The [0.32.4 release](docs/releases/v0.32.4.md) contains only the player.
 
 Open files directly, drop them on the window or Dock, use the timeline and media keys, switch tracks and subtitles, and save bookmarks. The mixed queue, recents, favourites and playlists work alongside radio and YouTube Music.
 
@@ -44,7 +46,7 @@ Internal YT recording needs no companion and captures neither microphone nor all
 
 ## Install and update
 
-Quit the older player. On Mac, open the DMG and drag TONFELD into Applications, replacing the app, then reopen. Keep the existing app profile: it holds settings, collections, playlists, saved stations/cities and the internal music session. The legacy application ID and profile paths remain compatible.
+Finish any recordings and quit both apps. Back up your closed profiles and previous apps. Copy both apps from the same package into Applications, keeping their names unchanged. The switch buttons require matching versions in one folder. Private preview profiles remain separate. See [profile paths and rollback](docs/updating.md).
 
 The first update-capable version needs one manual installation. Thereafter use **Help / Check for updates** or the tray/menu-bar entry. Review the version and changes, explicitly download, then open the verified system installer. Optional once-daily startup checks do not download or interrupt music. A recording must be saved/discarded before installation. See [updating, integrity checks and recovery](docs/updating.md).
 
@@ -84,8 +86,9 @@ npm ci
 npm run build:media
 npm run check
 npm audit --audit-level=high
-npm run pack
-npm start
+export TONFELD_PAIR_OUT="$(mktemp -d)"
+npm run dist:mac
+npm run check:pair
 ```
 
 [Contributing](CONTRIBUTING.md) explains the generated Electron checks and native-test boundaries. Building needs an Apple Silicon Mac, Xcode command-line tools and the documented Homebrew SDK; the packaged player carries its runtime. Brand vectors/raster assets need no runtime font download. No new runtime dependency was added for vinyl, internal music or managed updates.

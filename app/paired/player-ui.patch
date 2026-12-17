@@ -1,0 +1,26 @@
+--- a/src/renderer/index.html
++++ b/src/renderer/index.html
+@@ -13,5 +13,5 @@
+     <div id="container" class="tf-panel">
+         <div id="top-region" class="tf-titlebar">
+-            <img id="brand-wordmark" src="assets/tonfeld-wordmark.svg" alt="TONFELD" width="56" height="9">
++            <button class="tf-title-action" id="peer-browser" title="Show BROWSER · ⌘⇧B">BROWSER</button>
+             <select id="source-select" class="tf-mode-select" aria-label="TONFELD mode" title="Choose a TONFELD mode">
+                 <option value="local">LOCAL</option>
+--- a/src/renderer/library_ui.js
++++ b/src/renderer/library_ui.js
+@@ -131,4 +131,5 @@
+         $('library-folder-filter').value = roots.some((root) => root.id === selectedRoot) ? selectedRoot : '';
+     }
++    $('peer-browser').onclick=()=>api.setSource('browser');
+     $('source-select').addEventListener('change', (event) => {
+         const value=event.target.value;
+--- a/src/studio-prototype/browser_renderer.mjs
++++ b/src/studio-prototype/browser_renderer.mjs
+@@ -174,5 +174,5 @@
+     }
+ }
+-$('toggle').onclick=guard(()=>enter(!active));
++$('toggle').onclick=()=>call('activate').catch(e=>console.warn(e.message));
+ window.studio.onBrowser?.(show=>guard(()=>enter(show))());
+ $('go').onclick=guard(async()=>{

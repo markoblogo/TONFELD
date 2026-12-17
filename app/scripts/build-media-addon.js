@@ -12,3 +12,6 @@ execFileSync('xcrun',['swiftc',path.join(root,'native/macos/ContactSheets.swift'
 execFileSync('/usr/bin/codesign',['--force','--sign','-',sheets],{stdio:'inherit'});
 execFileSync(sheets,['--check'],{stdio:'inherit'});
 console.log('TONFELD_NATIVE_MEDIA_READY');
+const pointer=path.join(root,'native/bin/tonfeld-pointer');
+execFileSync('xcrun',['swiftc',path.join(root,'native/macos/CapturePointer.swift'),'-O','-module-cache-path',path.join(root,'native/bin/SheetModuleCache'),'-target','arm64-apple-macosx12.0','-o',pointer],{stdio:'inherit'});
+execFileSync('/usr/bin/codesign',['--force','--sign','-',pointer],{stdio:'inherit'});

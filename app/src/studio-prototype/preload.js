@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('studio', {
     command: (action, data) => ipcRenderer.invoke('studio:command', action, data),
     onSourceNotice: (callback) => ipcRenderer.on('source-notice', (_event, message) => callback(message)),
+    onBrowser: fn=>ipcRenderer.on('studio:browser',(_e,show)=>fn(show)),
+    onBrowserKey: fn=>ipcRenderer.on('studio:browser-key',(_e,key)=>fn(key)),
     onPlayerEnter: callback=>ipcRenderer.on('studio:player-enter',()=>callback()),
     onPlayerFrame: callback=>ipcRenderer.on('studio:player-frame',(_event,frame)=>callback(frame)),
     onFrame: (callback) => ipcRenderer.on('studio:frame', (_event, request) => callback(request)),

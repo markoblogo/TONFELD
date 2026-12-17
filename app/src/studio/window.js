@@ -64,10 +64,20 @@ async function createStudioWindow({ directory = path.join(app.getPath('userData'
         },
         handleCommand: async (action, data, { window }) => {
             if(action==='player-drawn') { linked?.native?.acknowledge(data); return {handled:true,value:true}; }
+            if(action==='browser' && require('../../package.json').pairRole==='PLAYER'){
+                if(data.action==='activate'){
+                    await require('../../launch').activatePeer();
+                    return {handled:true,value:true};
+                }
+                throw failure('BROWSER_SEPARATE');
+            }
             if(action==='browser' && hostWindow){
                 if(!browser){
-                    const {Browser}=require('../browser/engine');
-                    browser=new Browser({host:hostWindow,output:path.join(app.getPath('downloads'),'TONFELD Browser')});
+                    const {Desktop}=require('../browser/desktop');
+                    browser=new Desktop({host:hostWindow,
+                        file:path.join(app.getPath('userData'),'browser-library.json'),
+                        shortcut:key=>window.webContents.send('studio:browser-key',key),
+                        output:path.join(app.getPath('downloads'),'TONFELD Browser')});
                     hostWindow.on('resize',layoutBrowser);
                     window.on('hide',layoutBrowser);
                     window.on('show',()=>{
@@ -78,11 +88,24 @@ async function createStudioWindow({ directory = path.join(app.getPath('userData'
                 if(data.action==='visible'){
                     browserMode=data.show===true;
                     if(browserMode) linked?.stop();
+                    if(window.active)hostWindow.setTitle(browserMode?'TONFELD · BROWSER':'TONFELD · STUDIO');
                     layoutBrowser();
                     return {handled:true,value:true};
                 }
+                if(data.action==='review-download'){
+                    const result=browser.jobs.get(data.jobId)?.result||browser.historyFiles?.get(data.jobId);
+                    if(!result||!/[.](mp4|mov|webm|mkv)$/i.test(result.file)||!result.tracks.some(t=>t.type==='video'))throw failure('VIDEO_REQUIRED');
+                    const file=result.file,revision=workspace.revision;
+                    if(await fs.realpath(file)!==file||path.dirname(path.dirname(file))!==browser.output||
+                        await require('../studio-prototype/session').digest(file,{})!==result.sha256)throw failure('SOURCE_CHANGED');
+                    await workspace.createSession({title:'Browser · '+result.name,expectedRevision:revision});
+                    await workspace.grantRoot(path.dirname(file),workspace.revision);
+                    await workspace.open(file,{expectedRevision:workspace.revision});
+                    return {handled:true,value:true};
+                }
                 if(data.action==='show'){
-                    const file=browser.jobs.get(data.jobId)?.result?.file;
+                    const file=browser.jobs.get(data.jobId)?.result?.file||
+                        (browser.historyFiles?.has(data.jobId)?(await require('../browser/history').verified(browser,data.jobId)).file:null);
                     if(file)shell.showItemInFolder(file);
                     return {handled:true,value:!!file};
                 }

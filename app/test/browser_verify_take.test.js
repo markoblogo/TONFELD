@@ -1,0 +1,22 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises'),path=require('node:path');
+const {randomUUID,createHash}=require('node:crypto');
+const {verifyTake}=require('../src/browser/verify-take');
+test('completed take lookup checks identifiers, SHA and local files',async t=>{
+    const home=await fs.realpath(await fs.mkdtemp(path.join(require('node:os').tmpdir(),'take-check-')));
+    t.after(()=>fs.rm(home,{recursive:true,force:true}));
+    const space=randomUUID(),job=randomUUID(),dir=path.join(home,'Output','Browser',space,'record-'+job);
+    await fs.mkdir(dir,{recursive:true});
+    const file=path.join(dir,'recording.webm'),receipt=path.join(dir,'source.json');
+    const sha256=createHash('sha256').update('abc').digest('hex');
+    await fs.writeFile(receipt,JSON.stringify({name:'recording.webm',kind:'record',schema:'tonfeld-browser/1',bytes:3,sha256}));
+    await fs.writeFile(file,'abc');
+    assert.equal((await verifyTake(home,space,job)).sha256,sha256);
+    await assert.rejects(verifyTake(home,'..',job),/TAKE_IDS_REQUIRED/);
+    await fs.writeFile(file,'xyz');
+    await assert.rejects(verifyTake(home,space,job),/TAKE_CHANGED/);
+    await fs.unlink(file);
+    await fs.symlink(receipt,file);
+    await assert.rejects(verifyTake(home,space,job),/INVALID_TAKE/);
+});

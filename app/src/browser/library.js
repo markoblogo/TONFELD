@@ -1,0 +1,84 @@
+'use strict';
+const fs=require('node:fs');
+const {address,check}=require('./policy');
+const {saveSettingsFile}=require('../main/settings_file');
+
+function destination(input){
+    const value=String(input||'').trim();
+    check(value&&value.length<=8192,'ENTER_ADDRESS');
+    if(/^127\.0\.0\.1:\d+/.test(value))return address('http://'+value).href;
+    if(/^[a-z][a-z0-9+.-]*:/i.test(value))return address(value).href;
+    if(!/\s/.test(value)&&value.split('/')[0].includes('.'))return address('https://'+value).href;
+    return 'https://duckduckgo.com/?q='+encodeURIComponent(value);
+}
+function stored(raw){
+    try{
+        const u=address(raw);
+        if(u.protocol!=='https:'||/(^|\.)accounts\.google\./i.test(u.hostname)||/\/(oauth2?|authorize|callback|login|sign-?in|reset|password|logout|signout|register)(\/|$)/i.test(u.pathname))return null;
+        u.hash='';
+        for(const key of [...u.searchParams.keys()]){
+            if(/token|auth|code|pass|key|session|secret|signature|^sig$|^state$|^utm_/i.test(key))u.searchParams.delete(key);
+        }
+        return u.href;
+    }catch{return null;}
+}
+function label(raw,url,title){
+    return raw!==url || !title || title===raw ? url : String(title).slice(0,150);
+}
+function entries(items){
+    return (Array.isArray(items)?items:[]).flatMap(item=>{
+        const url=stored(item?.url);
+        return url?[{url,title:label(item.url,url,item.title)}]:[];
+    });
+}
+class Library{
+    constructor(file){
+        this.file=file;
+        const data=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
+        this.history=entries(data.history).slice(0,250);
+        this.favorites=entries(data.favorites);
+        this.restore=[...new Set([...(data.tabs||[]),...(data.pending||[])].map(stored).filter(Boolean))].slice(0,40);
+        this.selected=stored(data.selected);
+        this.closed=[];
+        this.excluded=new Set();
+    }
+    remember(raw){
+        const url=stored(raw);
+        if(url&&!this.excluded.has(url))this.closed=[url,...this.closed].slice(0,16);
+    }
+    forget(group,url){
+        check(['restore','history','favorites'].includes(group),'INVALID_GROUP');
+        if(group==='history'){
+            this.excluded.add(url);
+            this.closed=this.closed.filter(x=>x!==url);
+            this.restore=this.restore.filter(x=>x!==url);
+        }
+        this[group]=this[group].filter(x=>(x.url||x)!==url);
+    }
+    clear(tabs){
+        this.history=[];this.restore=[];this.closed=[];
+        this.excluded=new Set(tabs.map(t=>stored(t.url)).filter(Boolean));
+    }
+    visit(raw,title){
+        const url=stored(raw);
+        title=label(raw,url,title);
+        if(url)this.excluded.delete(url);
+        if(url)this.history=[{url,title:title||url},...this.history.filter(i=>i.url!==url)].slice(0,250);
+    }
+    star(raw,title){
+        const url=stored(raw);
+        check(url,'CANNOT_SAVE_ADDRESS');
+        title=label(raw,url,title);
+        if(this.favorites.some(f=>f.url===url))this.favorites=this.favorites.filter(f=>f.url!==url);
+        else this.favorites.unshift({url,title:title||url});
+    }
+    save(state){
+        const live=state.tabs.filter(t=>!t.private&&!this.excluded.has(stored(t.url)));
+        const tabs=[...new Set(live.map(t=>stored(t.url)).filter(Boolean))].slice(0,8);
+        const pending=this.restore.filter(url=>!tabs.includes(url)).slice(0,32);
+        const current=stored(live.find(t=>t.id===state.selected)?.url);
+        const selected=current||(pending.includes(this.selected)?this.selected:tabs[0]);
+        saveSettingsFile(this.file,{tabs,pending,selected,history:this.history,favorites:this.favorites});
+    }
+}
+module.exports={Library,destination,stored};

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>TONFELD · READER</title>
+<link rel="stylesheet" href="../renderer/components/player-controls.css">
+<link rel="stylesheet" href="reader.css">
+</head>
+<body class="tf-panel">
+<header class="tf-titlebar">
+<img class="tf-wordmark" src="../renderer/assets/tonfeld-wordmark.svg" alt="TONFELD">
+<b>READER</b><span id="folder"></span><button id="leave" title="Return to PLAYER">‹ Player</button>
+</header>
+<section><button id="choose" title="Choose reading folder">Folder…</button>
+<select id="books" aria-label="Text file"></select><button id="refresh" title="Reload folder and current book" aria-label="Refresh">⟳</button></section>
+<nav><button id="read">Read</button><button id="speed">Speed</button>
+<select id="mode" aria-label="Reading unit"><option>1 word</option><option>2 words</option><option>Line</option></select>
+<select id="face" aria-label="Font"><option>Serif</option><option>Sans</option><option>Mono</option></select>
+<button id="less" title="Smaller">A−</button><button id="more" title="Larger">A+</button>
+<button id="mark" title="Set or remove bookmark">☆</button><button id="back" title="Return to bookmark">↩</button></nav>
+<div id="status" role="status" hidden></div>
+<main id="box" tabindex="0" aria-label="Reading area"><article id="page"></article><div id="flash" hidden></div>
+<div id="empty"><strong>Choose a reading folder</strong><small>TXT · MD · MARKDOWN &nbsp; / &nbsp; UTF-8 · CP1251</small><button id="start">Choose folder…</button></div></main>
+<footer><button id="prev" title="Previous">◀</button><button id="play" title="Play or pause speed reading (Space)">▶</button><button id="next" title="Next">▶|</button>
+<input id="pos" type="range" min="0" aria-label="Reading position"><output id="pct">0%</output>
+<button id="down" title="Slower">−</button><output id="rate">350 WPM</output><button id="up" title="Faster">+</button></footer>
+<script src="model.js"></script><script src="reader.js"></script></body></html>

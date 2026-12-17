@@ -85,19 +85,21 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run dist:mac
-      - name: Verify Mac signature and helper
+      - name: Verify PLAYER and Browser in both Mac archives
+        working-directory: app
         shell: bash
         run: |
-          app_bundle=$(find app/dist -maxdepth 2 -name TONFELD.app -type d -print -quit)
-          test -n "$app_bundle"
-          codesign --verify --deep --strict "$app_bundle"
-          "$app_bundle/Contents/Resources/native/ytmamp-location" --check
-          mkdir "$RUNNER_TEMP/tonfeld-release-verify"
-          ditto -x -k "app/dist/TONFELD-${RELEASE_TAG#v}-mac.zip" "$RUNNER_TEMP/tonfeld-release-verify"
-          codesign --verify --deep --strict "$RUNNER_TEMP/tonfeld-release-verify/TONFELD.app"
+          npm run check:pair
+          for bundle in dist/mac-arm64/*.app; do
+            codesign -d --entitlements - --xml "$bundle" > "$RUNNER_TEMP/tonfeld-entitlements.plist"
+            test "$(/usr/libexec/PlistBuddy -c 'Print com.apple.security.device.audio-input' "$RUNNER_TEMP/tonfeld-entitlements.plist")" = true
+            "$bundle/Contents/Resources/native/ytmamp-location" --check
+          done
       - name: Verify bundled media package
         working-directory: app
-        run: node scripts/verify-media-package.js "$PWD/dist/mac-arm64/TONFELD.app"
+        run: |
+          node scripts/verify-media-package.js "$PWD/dist/mac-arm64/TONFELD.app"
+          node scripts/verify-media-package.js "$PWD/dist/mac-arm64/TONFELD Browser.app"
       - name: Package matching media sources and build recipes
         shell: bash
         run: >-

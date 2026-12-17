@@ -1,0 +1,43 @@
+/* Shared, literal TONFELD PLAYER components. Both modes import this file. */
+
+button {
+    background: linear-gradient(180deg, #444 0%, #222 100%);
+    border: 1px solid #555;
+    color: #ccc;
+    padding: 2px 5px;
+    font-size: 9px;
+    cursor: pointer;
+    border-radius: 2px;
+    text-transform: uppercase;
+    min-width: 34px;
+    -webkit-app-region: no-drag;
+    pointer-events: auto;
+}
+
+button.mini-btn {
+    min-width: 28px;
+    padding: 2px 3px;
+    font-size: 8px;
+}
+
+button:hover {
+    border-color: #888;
+    color: #fff;
+}
+
+button:active {
+    background: #111;
+    box-shadow: inset 0 0 5px #000;
+}
+
+.tf-panel{border:1px solid #3c3c3e;background:linear-gradient(180deg,#2b2b2b 0%,#000 100%);overflow:hidden}
+.tf-titlebar{height:20px;min-height:20px;max-height:20px;background:#333;border-bottom:1px solid #444;display:flex;align-items:center;padding:0 5px;-webkit-app-region:drag;color:#888;font-weight:bold;letter-spacing:1px;font-size:9px}
+.tf-mode-select,.tf-title-action{-webkit-app-region:no-drag;font:inherit;letter-spacing:0;color:#b9f6b9;background:#171a17;border:1px solid #555;padding:0 3px;height:16px;min-height:16px;border-radius:0}
+.tf-mode-select{width:74px;margin:0 0 0 5px}.tf-wordmark{width:56px;height:9px;display:block}
+.tf-window-controls{margin-left:auto;display:flex;gap:5px;align-items:center}
+button.tf-window-control{-webkit-app-region:no-drag;cursor:pointer;color:#888;font-size:10px;padding:0 3px;border:1px solid transparent;background:transparent;box-shadow:none;min-width:14px;width:18px;height:16px;min-height:16px;line-height:12px;border-radius:0}
+button.tf-window-control:hover{color:#b9f6b9;border-color:#555;background:#222}button.tf-window-control.tf-quit:hover{color:#f00;border-color:#444;background:#222}
+.tf-lcd{background:#000;border:1px solid #333;color:#0f0;box-shadow:inset 1px 1px 2px #000}
+.tf-button-selected{background:#111;box-shadow:inset 0 0 5px #000;color:#0f0}
+
+html.file-drop-ready { outline: 2px solid #6f6; outline-offset: -2px; }

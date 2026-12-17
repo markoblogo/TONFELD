@@ -1,5 +1,10 @@
 # TONFELD changelog
 
+## 0.41.7 · Mac arm64
+
+- Package PLAYER, STUDIO and Reader alongside a separately launchable Browser with two-way switching and media handoff.
+- Add a combined context menu for links and media, direct file saving, download history, screencasting, recovery and MP4 export. [Installation and release notes](docs/releases/v0.41.7.md).
+
 ## 0.32.4 · Mac arm64
 
 - Integrate daily Mac playback and library fixes, local audio controls, PLAYER to STUDIO transfer, Quick Tools, visual ranges and hover previews. [Release notes](docs/releases/v0.32.4.md).
