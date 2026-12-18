@@ -47,7 +47,7 @@
   },
   "dependencies": {
     "mediabunny": "1.66.7",
-    "music-metadata": "12.4.0",
+    "music-metadata": "13.2.2",
     "parse5": "7.3.0",
     "ws": "8.23.1"
   },
