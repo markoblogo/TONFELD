@@ -28,10 +28,14 @@ class NativeMedia{
  load(item,command,recovery=null){
   this.close();this.id=command.id;this.revision=command.revision;this.width=0;this.height=0;this.frames=0;this.atEnd=false;this.initialPosition=command.initialPosition||0;this.pendingReplay='';this.enginePaused=true;this.inFlight=0;this.renderPending=false;
   this.state={positionSec:0,durationSec:0,playing:false};this.renderTotalMs=0;this.acknowledged=0;const serial=++this.serial;
-  if(fs.realpathSync(item.filePath)!==item.filePath)throw Error('Selected media path changed. Open it again.');
-  this.fd=fs.openSync(item.filePath,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
-  const stat=fs.fstatSync(this.fd);if(!stat.isFile()||signature(stat)!==item.signature)throw Error('Selected media file changed. Open it again.');
-  this.item={filePath:item.filePath,signature:item.signature};
+  if(item.stream){
+   this.item=item;
+  }else{
+   if(fs.realpathSync(item.filePath)!==item.filePath)throw Error('Selected media path changed. Open it again.');
+   this.fd=fs.openSync(item.filePath,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+   const stat=fs.fstatSync(this.fd);if(!stat.isFile()||signature(stat)!==item.signature)throw Error('Selected media file changed. Open it again.');
+   this.item={filePath:item.filePath,signature:item.signature};
+  }
   this.source={...command};this.manual=false;
   this.tracks=recovery?.tracks || new (require('./media_tracks').TrackSession)();
   this.recovery=recovery;
@@ -40,11 +44,12 @@ class NativeMedia{
   this.fallback=recovery?.reason||null;
   this.gpu=!recovery&&command.mediaType==='video'&&!!this.textures&&!!this.target;
   const {MpvPlayer}=require(binding);
+  const hls=!!item.stream && /\.m3u8$/i.test(new URL(item.stream).pathname);
   if(this.gpu){
-   try{this.player=new MpvPlayer({mode:'shared-texture'});}
+   try{this.player=new MpvPlayer({hls,mode:'shared-texture'});}
    catch{this.gpu=false;this.fallback='init';}
   }
-  if(!this.gpu)this.player=new MpvPlayer({mode:'software'});
+  if(!this.gpu)this.player=new MpvPlayer({hls,mode:'software'});
   this.player.setEventCallback(()=>{if(serial===this.serial)this.events();});
   this.player.setUpdateCallback(()=>{if(serial===this.serial)this.render();});
   if(this.gpu&&this.visible())this.waitForDraw();
@@ -52,7 +57,7 @@ class NativeMedia{
   this.player.setSpeed(command.speed??1);
   this.output='auto';this.filter='';
   this.applyProfile(this.profile);
-  this.player.open('fd://'+this.fd);
+  this.player.open(item.stream || 'fd://'+this.fd);
   // Next / Previous and EOF select with autoplay and no separate play command.
   if(!recovery && command.autoplay)this.command({action:'play',revision:this.revision});
   this.loadTimer=setTimeout(()=>{if(serial===this.serial&&!this.loaded)this.error('Media did not become ready in time.');},15000);this.loadTimer.unref();

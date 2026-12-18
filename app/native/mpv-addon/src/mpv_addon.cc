@@ -164,8 +164,10 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
   explicit MpvPlayer(const Napi::CallbackInfo& info)
       : Napi::ObjectWrap<MpvPlayer>(info) {
     Napi::Env env = info.Env();
+    bool hls = false;
     if (info.Length() >= 1 && info[0].IsObject()) {
       Napi::Object options = info[0].As<Napi::Object>();
+      hls = options.Get("hls").IsBoolean() && options.Get("hls").As<Napi::Boolean>().Value();
       if (options.Has("mode") && options.Get("mode").IsString()) {
         mode_ = options.Get("mode").As<Napi::String>().Utf8Value();
       }
@@ -187,6 +189,18 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
     for (const auto& option : required_options) {
       int status = mpv_set_option_string(handle_, option[0], option[1]);
       if (status < 0) { throw_mpv_error(env, option[0], status); return; }
+    }
+    // Only a user-confirmed HTTP(S) HLS source may resolve media segments.
+    if (hls) {
+      const char* streaming[][2] = {
+        {"demuxer", "lavf"}, {"demuxer-lavf-format", "hls"},
+        {"demuxer-lavf-o", "protocol_whitelist=[http,https,tcp,tls]"},
+        {"network-timeout", "6"}, {"access-references", "yes"}
+      };
+      for (const auto& option : streaming) {
+        int status = mpv_set_option_string(handle_, option[0], option[1]);
+        if (status < 0) { throw_mpv_error(env, option[0], status); return; }
+      }
     }
     set_option("terminal", "no");
     set_option("msg-level", "all=warn");
@@ -494,10 +508,10 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
       return env.Undefined();
     }
     double seconds = info[0].As<Napi::Number>().DoubleValue();
-    // MPEG-TS can land on the keyframe after the requested PTS. Ask
+    // MPEG-TS and program streams can land on the keyframe after the requested PTS. Ask
     // the demuxer for preroll without moving the user's target time.
     char* format = mpv_get_property_string(handle_, "file-format");
-    bool transport = format && std::string(format) == "mpegts";
+    bool transport = format && (std::string(format) == "mpegts" || std::string(format) == "mpeg");
     mpv_free(format);
     if (transport) mpv_set_property_string(handle_, "hr-seek-demuxer-offset", "2");
     int ret = command({"seek", std::to_string(seconds), transport ? "absolute+exact" : "absolute"});
@@ -657,11 +671,18 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
   Napi::Value Statistics(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
     Napi::Object result = Napi::Object::New(env);
-    for (const char* name : {"speed", "volume", "avsync", "audio-pts", "video-pts", "estimated-vf-fps", "frame-drop-count", "decoder-frame-drop-count"}) {
+    for (const char* name : {"speed", "volume", "avsync", "audio-pts", "video-pts", "estimated-vf-fps", "container-fps", "width", "height", "audio-params/samplerate", "audio-params/channel-count", "frame-drop-count", "decoder-frame-drop-count"}) {
       double value = 0;
       if (handle_ && mpv_get_property(handle_, name, MPV_FORMAT_DOUBLE, &value) >= 0)
         result.Set(name, Napi::Number::New(env, value));
       else result.Set(name, env.Null());
+    }
+    for (const char* name : {"file-format", "video-format", "audio-codec-name"}) {
+      char* value = handle_ ? mpv_get_property_string(handle_, name) : nullptr;
+      if (value) {
+        result.Set(name, Napi::String::New(env, value));
+        mpv_free(value);
+      }
     }
     return result;
   }

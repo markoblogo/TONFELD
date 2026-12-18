@@ -48,6 +48,14 @@ function actions(browser,t,p,clipboard){
             }catch{}
             group(pageItems);
         }
+        if(!t.blocked&&!t.loginBlocked&&browser.library){
+            const tools=require('./daily-menu').tools(browser,t);
+            const extra=[];
+            if(page.startsWith('https:'))extra.push({label:p.selectionText?'Translate Selection…':'Translate Page…',
+                click:tools.translate(p.selectionText||undefined)});
+            extra.push({label:'Save Full Page as PNG…',click:tools.capture});
+            group(extra);
+        }
         group(['back','forward','reload'].map(key=>action(key[0].toUpperCase()+key.slice(1),()=>browser.shortcut(key))));
     }
     return items;

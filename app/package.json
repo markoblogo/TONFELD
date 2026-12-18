@@ -1,6 +1,6 @@
 {
   "name": "ytmamp",
-  "version": "0.41.7",
+  "version": "0.41.14",
   "description": "TONFELD: a compact media player for Apple Silicon Mac, with local audio/video, radio, YouTube Music and review tools.",
   "author": {
     "name": "markoblogo",
@@ -180,6 +180,16 @@
           "ts",
           "mts",
           "m2ts",
+          "wma",
+          "mka",
+          "ac3",
+          "mpg",
+          "mpeg",
+          "flv",
+          "wmv",
+          "ogv",
+          "3gp",
+          "vob",
           "gif"
         ],
         "name": "TONFELD media",

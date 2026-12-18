@@ -1,7 +1,11 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const LIMIT = Object.freeze({navigation:15000, hung:4000, finalize:5000, cancel:2000, cache:256*1024*1024});
+const LIMIT = Object.freeze({navigation:15000, scan:4000, hung:4000, finalize:5000, cancel:2000, cache:256*1024*1024});
+function navigationLimits(args){
+    return args.includes('--preview-test')&&args.includes('--short-navigation-test')
+        ?{...LIMIT,navigation:1300}:LIMIT;
+}
 function bounded(promise, ms, expire) {
     let timer;
     return Promise.race([
@@ -92,7 +96,7 @@ function guarded(Desktop,limits=LIMIT) {
             const discard=reason=>{
                 if(!live())return;
                 this.notice=reason;
-                if(!tab.blocked&&tab.lastVisit){
+                if(!tab.blocked&&!tab.loginBlocked&&tab.lastVisit){
                     this.library.remember(tab.lastVisit);
                     if(this.library.closed.length)this.notice+=' Try ⌘⇧T.';
                 }
@@ -124,15 +128,38 @@ function guarded(Desktop,limits=LIMIT) {
         async loadPage(tab,url){
             const token=Symbol();
             tab.navigation=token;
+            // YouTube replaces the first home document while loadURL is pending.
+            // Keep the original deadline and wait for the real successor, never retry.
+            const wc=tab.wc;
+            let detach;
+            const navigation=wc.loadURL(url).catch(error=>{
+                const refresh='https://www.youtube.com/?themeRefresh=1';
+                if(error.code!=='ERR_ABORTED'||error.url!==refresh||
+                    !['https://youtube.com/','https://www.youtube.com/'].includes(url)||
+                    tab.navigation!==token||wc.isDestroyed()||!wc.isLoadingMainFrame())throw error;
+                return new Promise((resolve,reject)=>{
+                    const finish=()=>[refresh,'https://www.youtube.com/'].includes(wc.getURL())?resolve():reject(error);
+                    const fail=()=>reject(error);
+                    const failed=(_event,_code,_message,_url,main)=>{if(main)fail()};
+                    wc.once('did-finish-load',finish);
+                    wc.once('destroyed',fail);
+                    wc.on('did-fail-load',failed);
+                    detach=()=>{
+                        wc.off('did-finish-load',finish);
+                        wc.off('destroyed',fail);
+                        wc.off('did-fail-load',failed);
+                    };
+                });
+            });
             try {
-                await bounded(tab.wc.loadURL(url),limits.navigation,()=>{
+                await bounded(navigation,limits.navigation,()=>{
                     if(tab.navigation===token&&!tab.wc.isDestroyed())tab.wc.stop();
                 });
             }catch(e){
                 if(tab.navigation!==token)return;
                 if(e.message==='DEADLINE_EXCEEDED')this.notice='Page timed out. Please retry.';
                 throw e;
-            }
+            }finally{detach?.()}
         }
         start(...args){
             if(this.stopping)throw Error('CLOSING');
@@ -168,6 +195,7 @@ function guarded(Desktop,limits=LIMIT) {
         }
         async command(p){
             if(this.stopping)throw Error('CLOSING');
+            if(p.action==='snapshot')return bounded(super.command(p),limits.scan??LIMIT.scan);
             if(p.action==='status'){
                 const s=this.status();this.notice='';return s;
             }
@@ -199,4 +227,4 @@ function guarded(Desktop,limits=LIMIT) {
         }
     };
 }
-module.exports={guarded,bounded,shutdown,throttle,Journal,LIMIT};
+module.exports={navigationLimits,guarded,bounded,shutdown,throttle,Journal,LIMIT};

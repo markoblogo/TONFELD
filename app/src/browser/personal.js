@@ -49,10 +49,17 @@ function personal(Base){
             }
             s.previous=this.library.restore.length;
             s.undo=this.library.closed.length;
+            s.searchProvider=require('./library').engines[this.library.engine]?.[0]||'DuckDuckGo';
             return s;
         }
         async command(p){
             const lib=this.library,a=p.action;
+            if(a==='dailyMenu'||a==='importFavorites'){
+                const tools=require('./daily-menu').tools(this,this.tabs.get(this.selected));
+                if(a==='importFavorites')return (await tools.importFile())||0;
+                require('electron').Menu.buildFromTemplate(tools.menu).popup({window:this.host});
+                return true;
+            }
             if(a==='library')return {history:lib.history,favorites:lib.favorites,restore:lib.restore.map(url=>({
                 url,title:lib.history.find(i=>i.url===url)?.title||new URL(url).hostname,current:url===lib.selected
             }))};
@@ -94,7 +101,7 @@ function personal(Base){
             }
             if(a==='close'){
                 const t=this.tab(p.tab);
-                if(!t.blocked){
+                if(!t.blocked&&!t.loginBlocked){
                     lib.remember(t.wc.getURL());
                     if(lib.closed.length&&lib.closed[0]===t.wc.getURL())lib.forget('restore',lib.closed[0]);
                 }

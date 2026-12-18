@@ -1,6 +1,8 @@
 'use strict';
 // Sandboxed preload. There is no page-facing API. Never read a website's passwords.
 const {ipcRenderer}=require('electron');
+// Media visibility is independent of the stricter credential grant rules.
+const mediaBlocked=()=>!!document.activeElement?.matches('input[type=password],input[autocomplete~="one-time-code" i],input[autocomplete~="new-password" i],input[name="otp" i]');
 if(process.isMainFrame){
     const visible=n=>n.isConnected&&n.checkVisibility({opacityProperty:true,visibilityProperty:true})&&
         n.getClientRects().length&&!n.closest('[inert],[hidden],[aria-hidden=true]')&&!n.disabled&&!n.readOnly;
@@ -25,14 +27,17 @@ if(process.isMainFrame){
     let previous;
     function signal(){
         const {blocked,login,action,submit}=inspect();
-        const value={blocked,login,action,submit:!!submit};
+        const value={blocked,mediaBlocked:mediaBlocked(),login,action,submit:!!submit};
         const key=JSON.stringify(value);
         if(previous!==key){previous=key;ipcRenderer.send('tf-login-state',value);}
     }
     addEventListener('DOMContentLoaded',()=>{
         signal();
         let pending;
-        new MutationObserver(()=>{if(!pending)pending=setTimeout(()=>{pending=null;signal();},100);})
+        const refresh=()=>{if(!pending)pending=setTimeout(()=>{pending=null;signal();},100);};
+        addEventListener('focusin',signal,true);
+        addEventListener('focusout',signal,true);
+        new MutationObserver(refresh)
             .observe(document.documentElement,{subtree:true,attributes:true,childList:true});
     },{once:true});
     addEventListener('pageshow',()=>{previous=null;signal();});
@@ -67,7 +72,7 @@ if(process.isMainFrame&&process.argv.includes('--tonfeld-desktop-media')){
     addEventListener('pointermove',e=>{
         if(!e.isTrusted||e.target===control)return;
         const n=e.target;
-        if(!(n instanceof HTMLMediaElement||n instanceof HTMLImageElement)||document.querySelector('input[type=password],[autocomplete=one-time-code]'))return hide();
+        if(!(n instanceof HTMLMediaElement||n instanceof HTMLImageElement)||mediaBlocked())return hide();
         if(target===n&&control?.isConnected)return;
         hide();
         const r=n.getBoundingClientRect();

@@ -157,18 +157,27 @@ function setMediaVideo(visible) {
     if (changed) updateVideoScheduling();
     if (changed) applyPlayerLayout();
 }
+async function preparePlayerSource() {
+    if (recordingSession?.request || radioRecorder?.recording || radioRecorder?.pending) throw new Error('Save or discard the current recording before opening a file.');
+    const workspace = studioController?.workspace;
+    if (workspace?.position?.mode === 'continuous-preview') await workspace.transport({ action: 'pause', expectedRevision: workspace.revision });
+    reader?.hide(); studioRequested = false; studioController?.window.hide();
+    setPlaybackSource('local'); localPlayer.pause(); fileMedia.player.volume = localPlayer.volume;
+    vinylVisible = false; libraryVisible = false;
+    mainWindow.webContents.send('vinyl-visible', false);
+    mainWindow.webContents.send('source-change', 'local');
+    showPlayerWindow(); mainWindow.focus();
+}
 async function openMediaFiles(files) {
-    return mediaQueue.run(()=>mediaQueue.open(files, async () => {
-        if (recordingSession?.request || radioRecorder?.recording || radioRecorder?.pending) throw new Error('Save or discard the current recording before opening a file.');
-        const workspace = studioController?.workspace;
-        if (workspace?.position?.mode === 'continuous-preview') await workspace.transport({ action: 'pause', expectedRevision: workspace.revision });
-        reader?.hide(); studioRequested = false; studioController?.window.hide();
-        setPlaybackSource('local'); localPlayer.pause(); fileMedia.player.volume = localPlayer.volume;
-        vinylVisible = false; libraryVisible = false;
-        mainWindow.webContents.send('vinyl-visible', false);
-        mainWindow.webContents.send('source-change', 'local');
-        showPlayerWindow(); mainWindow.focus();
-    }));
+    return mediaQueue.run(()=>mediaQueue.open(files,preparePlayerSource));
+}
+function openStream(item) {
+    return mediaQueue.run(async()=>{
+        if (!require('./native_media').NativeMedia.available()) throw Error('Native playback is required for streams.');
+        await preparePlayerSource();
+        fileMedia.install([item],item);
+        publishLocalLists();
+    });
 }
 let tray;
 let bridge;
@@ -1350,7 +1359,11 @@ function updateApplicationMenu() {
     };
     Menu.setApplicationMenu(Menu.buildFromTemplate([
         ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
-        { label: 'File', submenu: [{ label: 'Open File…', accelerator: 'CommandOrControl+O', click: () => chooseMediaFile().catch((error) => fileOpenQueue.onError(error)) }, { role: 'close' }] }, { role: 'editMenu' },
+        { label: 'File', submenu: [{ label: 'Open File…', accelerator: 'CommandOrControl+O', click: () => chooseMediaFile().catch((error) => fileOpenQueue.onError(error)) },
+            ...require('./player_file_menu').sourceMenu({dialog,clipboard,owner:()=>mainWindow,
+                queue:()=>mediaQueue,openStream,engine:()=>activeSource==='local'?activeEngine():null,
+                openList:paths=>mediaQueue.run(()=>mediaQueue.open(paths,preparePlayerSource,true))}),
+            { role: 'close' }] }, { role: 'editMenu' },
         {label:'Audio',submenu:[
             {label:'Equalizer & Output',accelerator:'CommandOrControl+Shift+E',enabled:activeSource==='local'&&!studioVisible,click:()=>showRack(!rackVisible)},
             ...audioSettings.audioMenu(settings.audioProfile,changeAudio,sleepTimer,updateApplicationMenu).submenu
@@ -1910,7 +1923,12 @@ function setupLocalPlayback() {
                 mainWindow.webContents.send('direct-media-command', { ...command, backend: 'mpv' });
                 nativeMedia.profile=settings.audioProfile;
                 try { nativeMedia.load(fileMedia.records.get(command.id), command); }
-                catch (error) { nativeMedia.close(); mainWindow.webContents.send('direct-media-command', { ...command, backend: 'electron' }); mainWindow.webContents.send('source-notice', 'Native backend unavailable; trying built-in playback.'); }
+                catch (error) { nativeMedia.close();
+                    if (fileMedia.records.get(command.id)?.stream) {
+                        mainWindow.webContents.send('source-notice','Cannot open network stream.');
+                        return;
+                    }
+                    mainWindow.webContents.send('direct-media-command', { ...command, backend: 'electron' }); mainWindow.webContents.send('source-notice', 'Native backend unavailable; trying built-in playback.'); }
                 return;
             }
         } else if (nativeMedia?.player) {
