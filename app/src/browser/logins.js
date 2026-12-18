@@ -12,14 +12,15 @@ const preload=path.join(__dirname,'login-preload.js');
 function observe(t,onChange){
     const wc=t.wc;
     function reset(){
-        t.form=null;t.known=false;t.blocked=true;
+        t.form=null;t.known=false;t.loginBlocked=true;t.blocked=true;
         onChange?.();
     }
     reset();
     wc.on('did-start-navigation',(_e,_url,inPlace,main)=>{if(main&&!inPlace)reset();});
     wc.ipc.on('tf-login-state',(e,info)=>{
         if(wc.isDestroyed()||e.senderFrame!==wc.mainFrame)return;
-        t.known=true;t.blocked=info.blocked;t.form=null;
+        t.known=true;t.loginBlocked=info.blocked;
+        t.blocked=onChange ? (info.mediaBlocked??info.blocked) : info.blocked;t.form=null;
         if(info.login){
             try{
                 if(loginPage(wc.getURL())===info.login&&site(info.action)===site(info.login))
@@ -70,7 +71,7 @@ class Logins{
                 for(const job of this.owner.jobs.values())
                     if(job.tab===t.id&&job.kind==='record'&&!job.finished)job.abort.abort();
             }
-            if(t.known&&!t.blocked&&t.pending){
+            if(t.known&&!t.loginBlocked&&t.pending){
                 try{t.offer=site(t.wc.getURL())===t.pending.origin;}catch{t.offer=false;}
                 if(!t.offer)this.discard(t);
             }

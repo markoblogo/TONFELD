@@ -434,7 +434,9 @@ class Browser {
                 return this.start({id:null},'record',p.seconds??600,null,null,null,null,{config,markers:[],macSource,surface});
             }
             if(!this.host){
-                check(!wc.mainFrame.framesInSubtree.some(f=>f!==wc.mainFrame&&f.url.startsWith('https://accounts.google.')),'PRIVATE_PAGE');
+                // A blocked sign-in helper frame does not make the entire video private.
+                // Agent requests to Google Accounts remain denied by secure().
+                check(!/^https:\/\/accounts\.google\./i.test(wc.getURL()),'PRIVATE_PAGE');
                 if(p.quality){
                     check((keepCanvas||!t.view.isVisible())&&![...this.jobs.values()].some(j=>!j.finished),'BROWSER_BUSY');
                     // Preserve page layout for 720p. Resize the video, never the CSS viewport.

@@ -66,7 +66,7 @@ app.whenReady().then(async()=>{
     report.electron=process.versions.electron;
     report.adapter=process.env.TONFELD_QA_MAIN?'candidate':'installed';
     for(const row of report.rows){
-        const f=path.join(root,row.file),audio=Object.hasOwn({mp3:1,wav:1,flac:1,m4a:1,aac:1,ogg:1,opus:1,aif:1,aiff:1},row.ext);
+        const f=path.join(root,row.file),audio=Object.hasOwn({mp3:1,wav:1,flac:1,m4a:1,aac:1,ogg:1,opus:1,aif:1,aiff:1,wma:1,mka:1,ac3:1},row.ext);
         if(audio||row.ext==='gif'){
             row.library=Object.hasOwn(AUDIO_TYPES,'.'+row.ext);
             const mime=AUDIO_TYPES['.'+row.ext]||(audio?'audio/aiff':'image/gif');

@@ -7,7 +7,18 @@ const {EventEmitter}=require('node:events');
 const {LocalPlayer}=require('./local_player');
 const {parseRange}=require('./local_media');
 const TYPES={mp3:['audio','audio/mpeg'],wav:['audio','audio/wav'],flac:['audio','audio/flac'],m4a:['audio','audio/mp4'],aac:['audio','audio/aac'],ogg:['audio','audio/ogg'],opus:['audio','audio/ogg'],aiff:['audio','audio/aiff'],aif:['audio','audio/aiff'],
- mp4:['video','video/mp4'],m4v:['video','video/mp4'],mov:['video','video/quicktime'],mkv:['video','video/x-matroska'],webm:['video','video/webm'],avi:['video','video/x-msvideo'],ts:['video','video/mp2t'],mts:['video','video/mp2t'],m2ts:['video','video/mp2t'],gif:['video','image/gif']};
+ mp4:['video','video/mp4'],m4v:['video','video/mp4'],mov:['video','video/quicktime'],mkv:['video','video/x-matroska'],webm:['video','video/webm'],avi:['video','video/x-msvideo'],ts:['video','video/mp2t'],mts:['video','video/mp2t'],m2ts:['video','video/mp2t'],
+ 'wma':['audio','audio/x-ms-wma'],
+ 'mka':['audio','audio/x-matroska'],
+ 'ac3':['audio','audio/ac3'],
+ 'mpg':['video','video/mpeg'],
+ 'mpeg':['video','video/mpeg'],
+ 'flv':['video','video/x-flv'],
+ 'wmv':['video','video/x-ms-wmv'],
+ 'ogv':['video','video/ogg'],
+ '3gp':['video','video/3gpp'],
+ 'vob':['video','video/mpeg'],
+ gif:['video','image/gif']};
 const extensions=Object.keys(TYPES),MAX_FILES=128;
 const fail=(code,message=code)=>Object.assign(new Error(message),{code});
 // Finder updates last-used xattrs after delivery: ctime is not a content timestamp.
@@ -61,11 +72,11 @@ class FileMedia extends EventEmitter{
   if(selected)player.command({cmd:'playPause'});
  }
  reference(){
-  const item=this.player.current;if(!this.active||!item)return null;
+  const item=this.player.current;if(!this.active||!item||!item.filePath)return null;
   return {schema:'tonfeld-media-reference/1',source:{kind:'local-file',id:item.id,path:item.filePath,versionKind:'stat',version:item.signature},timeline:{unit:'seconds',positionSec:this.player.state.positionSec,durationSec:this.player.state.durationSec},capabilities:{play:item.available!==false,pause:true,seek:item.available!==false,video:item.kind==='video',exactEvidence:false}};
  }
  async checkCurrent(){
-  const item=this.player.current,revision=this.player.revision;if(!this.active||!item)return true;if(item.available===false)return false;
+  const item=this.player.current,revision=this.player.revision;if(!this.active||!item||item.stream)return true;if(item.available===false)return false;
   try{const real=await fs.realpath(item.filePath),stat=await fs.stat(item.filePath);await fs.access(item.filePath,constants.R_OK);if(real!==item.filePath||!stat.isFile()||signature(stat)!==item.signature)throw fail('SOURCE_CHANGED');return true;}
   catch(error){
    if(!this.active||this.player.current!==item||this.player.revision!==revision)return true;
@@ -93,4 +104,4 @@ class FileMedia extends EventEmitter{
   }catch(e){await handle?.close().catch(()=>{});return new Response(null,{status:e.code==='ENOENT'?404:409});}
  }
 }
-module.exports={FileMedia,FileOpenQueue,pathsFromArguments,extensions,signature};
+module.exports={TYPES,FileMedia,FileOpenQueue,pathsFromArguments,extensions,signature};

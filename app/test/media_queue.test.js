@@ -68,3 +68,20 @@ test('Recent list deduplicates and clears without deleting saved references',asy
     assert.equal(restart().snapshot().opened.length,2);
 });
 
+
+test('playlist replaces the previous queue atomically and invalid paths leave it intact',async t=>{
+    const {q,paths,restart}=fixture(t);
+    await q.open([paths[0]]);
+    await q.open([paths[2],paths[1]],undefined,true);
+    const ids=[...q.queue];
+    assert.equal(ids.length,2);
+    assert.equal(q.files.player.current.filePath,paths[2]);
+    await assert.rejects(q.open([paths[0],paths[1]+'.missing'],undefined,true));
+    assert.deepEqual(q.queue,ids);
+    assert.deepEqual(restart().queue,ids);
+    const file=paths[0]+'.m3u8';
+    const {exportList,readList}=require('../src/main/player_sources');
+    await exportList(file,q);
+    assert.deepEqual(await readList(file),[paths[2],paths[1]]);
+    await assert.rejects(exportList(file,q),{code:'EEXIST'});
+});

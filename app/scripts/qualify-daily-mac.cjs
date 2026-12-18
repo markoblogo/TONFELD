@@ -8,7 +8,8 @@ const bundle=process.env.TONFELD_QA_BUNDLE || '/Applications/TONFELD.app';
 const plist=path.join(bundle,'Contents/Info.plist');
 const info=key=>JSON.parse(run('/usr/bin/plutil',['-extract',key,'json','-o','-',plist]));
 const fixtures={mp3:'libmp3lame',wav:'pcm_s16le',flac:'flac',m4a:'aac',aac:'aac',ogg:'vorbis',opus:'libopus',aiff:'pcm_s16be',aif:'pcm_s16be',
-    mp4:'libx264',m4v:'libx264',mov:'libx264',mkv:'libx264',webm:'libvpx-vp9',avi:'mpeg4',ts:'libx264',mts:'libx264',m2ts:'libx264',gif:'gif'};
+    mp4:'libx264',m4v:'libx264',mov:'libx264',mkv:'libx264',webm:'libvpx-vp9',avi:'mpeg4',ts:'libx264',mts:'libx264',m2ts:'libx264',gif:'gif',
+    wma:'wmav2',mka:'flac',ac3:'ac3',mpg:'mpeg2video',mpeg:'mpeg2video',flv:'flv',wmv:'wmv2',ogv:'libvpx','3gp':'libx264',vob:'mpeg2video'};
 const extensions=Object.keys(fixtures);
 const group=info('CFBundleDocumentTypes').find(x=>x.CFBundleTypeName==='TONFELD media');
 assert.equal(group.CFBundleTypeRole,'Viewer');
@@ -18,10 +19,10 @@ for(const a of [group.CFBundleTypeExtensions,require('../src/main/file_media').e
 console.log(root);
 const files=extensions.map(ext=>{
     const f=path.join(root,'Проба 01.'+ext);
-    const video=extensions.indexOf(ext)>=extensions.indexOf('mp4');
+    const video=require('../src/main/file_media').TYPES[ext][0]==='video';
     const fmt={mts:'mpegts',m2ts:'mpegts',ts:'mpegts',m4v:'mp4',aif:'aiff'}[ext];
     run(path.join(bundle,'Contents/Resources/media/bin/ffmpeg'),['-nostdin','-v','error','-f','lavfi','-i',
-        video?'testsrc2=size=160x90:rate=20:duration=2':'sine=frequency=350:duration=2:sample_rate=48000',
+        video?'testsrc2=size=160x90:rate=25:duration=2':'anoisesrc=duration=2:sample_rate=48000:amplitude=0.005',
         video?'-c:v':'-c:a',fixtures[ext],...(ext==='ogg'?['-ac','2','-strict','experimental']:[]),
         ...(fmt?['-f',fmt]:[]),f]);
     return f;

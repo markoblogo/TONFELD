@@ -59,6 +59,9 @@ async function assemble(tmp) {
         for (const k of ['entitlements','entitlementsInherit']) config.mac[k] = source(config.mac[k]);
         for (const r of config.mac.extraResources) r.from = source(r.from);
         config.mac.extraResources.push({from:peer,to:'peer.node'});
+        if (role === 'PLAYER') config.mac.extraResources.push({
+            from:source('native/bin/tonfeld-default-player'),to:'native/tonfeld-default-player'
+        });
         if (role === 'Browser') {
             delete config.fileAssociations;
             config.extraFiles = [{from:watch,to:'MacOS/quit-watch'}];

@@ -1,5 +1,12 @@
 # TONFELD changelog
 
+## Unreleased · 0.41.14
+
+- Expand PLAYER file support, stream handling and default-player controls on Apple Silicon.
+- Add Browser search providers, translation, full-page PNG capture and bookmark import. Keep tab controls responsive while media discovery runs.
+- Allow media on pages with passive sign-in elements. Guard active password and verification-code fields.
+- Include the optional Browser MCP worker, isolated service profiles and guest recording tests.
+
 ## 0.41.7 · Mac arm64
 
 - Package PLAYER, STUDIO and Reader alongside a separately launchable Browser with two-way switching and media handoff.

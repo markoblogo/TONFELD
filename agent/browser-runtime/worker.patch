@@ -1,0 +1,191 @@
+--- a/record.js
++++ b/record.js
+@@ -41,7 +41,7 @@
+                 const time=meta.mediaTime*1000;
+                 streak=previous&&time>previous&&time-previous<=50?streak+1:0;
+                 previous=time;
+-                if(streak>=6){clearTimeout(timer);resolve(true)}
++                if(streak>=(limitMs?24:6)){clearTimeout(timer);resolve(true)}
+                 else token=video.requestVideoFrameCallback(tick);
+             }
+             token=video.requestVideoFrameCallback(tick);
+@@ -143,16 +143,28 @@
+         }))).then(()=>{flushedAt=performance.now()});
+         return stopPromise;
+     };
++    // A presentation already in flight when the encoder attaches is not
++    // necessarily encoded. Attach just after a fresh compositor callback.
++    if(limitMs)await new Promise(resolve=>video.requestVideoFrameCallback(resolve));
+     const requestedAt=performance.now();
+     let epoch=requestedAt,firstFrameAt,lastFrameAt,frameToken,startEventAt;
+     // The encoder and the IPC loop may start at different times. Use a fresh
+     // presentation, not an old preview or delivery of the first data chunk.
++    let mediaOrigin,mediaElapsed=0,reason;
+     const firstFrame=limitMs?new Promise(resolve=>{
+         const observe=(now,meta)=>{
+             if(stopPromise)return;
+             if(meta.presentationTime>=requestedAt){
+                 lastFrameAt=meta.presentationTime;
+-                if(firstFrameAt===undefined){firstFrameAt=lastFrameAt;resolve(firstFrameAt)}
++                if(firstFrameAt===undefined){
++                    firstFrameAt=lastFrameAt;mediaOrigin=meta.mediaTime;resolve(firstFrameAt);
++                }
++                mediaElapsed=(meta.mediaTime-mediaOrigin)*1000;
++                // Wait for a real boundary frame on both clocks. A slow or
++                // stalled source must still fail the original packet checks.
++                if(lastFrameAt-firstFrameAt>=c.preRollMs+limitMs&&mediaElapsed>=c.preRollMs+limitMs){
++                    reason='presentation';finish();return;
++                }
+             }
+             frameToken=video.requestVideoFrameCallback(observe);
+         };
+@@ -170,7 +182,7 @@
+     }
+     if(limitMs){
+         epoch=await firstFrame;
+-        deadline=setTimeout(finish,Math.max(0,epoch+c.preRollMs+limitMs-performance.now()));
++        deadline=setTimeout(()=>{reason='deadline';finish()},Math.max(0,epoch+c.preRollMs+limitMs+30-performance.now()));
+     }
+     if(started){
+         await started;
+@@ -194,6 +206,7 @@
+         const chunks=parts.map(list=>new Blob(hold?[]:list.splice(0)));
+         if(!hold)buffered=0;
+         const stopTiming=limitMs&&done?{requestedMs:limitMs,stopMs:Math.round(stopAt-epoch-c.preRollMs),
++            stopReason:reason||'explicit',lastMediaMs:Math.round(mediaElapsed-c.preRollMs),
+             firstFrameDelayMs:Math.round(firstFrameAt-requestedAt),
+             startEventDelayMs:Math.round(startEventAt-requestedAt),
+             lastPresentationMs:Math.round(lastFrameAt-epoch-c.preRollMs),
+@@ -286,10 +299,10 @@
+         job.phase='recording';job.started=Date.now();job.origin=performance.now();
+         let checkpoint=config.fixed?performance.now():0;
+         while(true){
+-            await delay(limitMs?Math.min(200,Math.max(10,limitMs-elapsed(job))):200);
++            await delay(limitMs?Math.min(200,Math.max(10,limitMs+10-elapsed(job))):200);
+             signal.throwIfAborted();
+             pointer?.check();
+-            const final=job.stop||elapsed(job)>=job.seconds*1000||(!job.surface&&(source.isDestroyed()||frame!==source.mainFrame));
++            const final=job.stop||elapsed(job)>=job.seconds*1000+(limitMs?35:0)||(!job.surface&&(source.isDestroyed()||frame!==source.mainFrame));
+             if(!job.stop)await protect();
+             // Keep fragment copies away from target validation and key dispatch.
+             // Privacy, cancellation and deadline checks still run on every poll.
+--- a/gallery.js
++++ b/gallery.js
+@@ -37,24 +37,17 @@
+         const choices=[];
+         const add=(raw,label,rank=0)=>{
+             const href=url(raw);
+-            if(!href)return;
+-            const prev=choices.find(v=>v.href===href);
+-            const current=label.startsWith('Current');
+-            const original=label==='Site original'||label==='X · Full size';
+-            if(prev){
+-                prev.current||=current;prev.original||=original;
+-                if(rank>prev.rank)Object.assign(prev,{label,rank});
+-            }else if(choices.length<16)choices.push({href,label,rank,current,original});
++            if(href&&!choices.some(v=>v.href===href)&&choices.length<16)choices.push({href,label,rank});
+         };
+         const a=n.closest('a[href]');
+         const linked=a?.hasAttribute('download')||/\.(jpe?g|png|webp|gif|avif|mp4|mov|webm|mp3|wav|flac)$/i.test(a?.pathname||'');
+         if(linked)add(a.href,'Linked file',1e8);
+-        if(n.getAttribute('data-original'))add(n.getAttribute('data-original'),'Site original',1e10);
++        if(n.getAttribute('data-original'))add(n.getAttribute('data-original'),'Site original',1e8);
+         if(kind==='image'){
+             if(src){
+                 const u=new URL(src);
+                 if(u.hostname==='pbs.twimg.com'&&u.pathname.startsWith('/media/')){
+-                    u.searchParams.set('name','orig');add(u.href,'X · Full size',1e9);
++                    u.searchParams.set('name','orig');add(u.href,'X · Full size',1e8);
+                 }
+             }
+             const set=n.srcset||'';
+@@ -83,7 +76,7 @@
+             if((u.protocol!=='https:'&&!t.origins?.includes(u.origin))||/\.(mpd|m3u8)$/i.test(u.pathname))continue;
+             const id=randomUUID(),same=u.protocol==='https:'&&u.origin===origin;
+             const label=v.label.slice(0,64);
+-            choices.push({id,label,host:u.host,same,current:!!v.current,original:!!v.original});
++            choices.push({id,label,host:u.host,same});
+             t.gallery.entries.set(id,{url:u.href,index,label,same,kind:item.kind});
+         }
+         if(!choices.length)continue;
+@@ -102,11 +95,7 @@
+     check(chosen.every(Boolean)&&new Set(chosen.map(c=>c.index)).size===chosen.length,'INVALID_SELECTION');
+     const pending=[...browser.jobs.values()].filter(j=>!j.finished);
+     check(!pending.some(j=>j.kind==='record')&&pending.length+chosen.length<=48,'QUEUE_FULL');
+-    const unique=new Set();
+-    return chosen.sort((a,b)=>a.index-b.index).filter(c=>{
+-        if(unique.has(c.url))return false;
+-        unique.add(c.url);return true;
+-    }).map(c=>{
++    return chosen.sort((a,b)=>a.index-b.index).map(c=>{
+         const pick={batch:g.batch,index:c.index,label:c.label,kind:c.kind,authenticated:auth===true&&c.same};
+         return browser.start(t,'download',600,c.url,null,null,pick);
+     });
+--- a/mp4.js
++++ b/mp4.js
+@@ -15,24 +15,10 @@
+     if(count)args.push('-c:a','aac','-b:a','192k');
+     return [...args,'-movflags','+faststart'];
+ }
+-async function reusable(dir,sourceHash,signal){
+-    const dest=path.join(dir,'recording.mp4'),stamp=path.join(dir,'mp4.json');
+-    const st=await fs.lstat(dest).catch(e=>{if(e.code!=='ENOENT')throw e});
+-    if(!st)return false;
+-    check(st.isFile()&&st.nlink===1&&await fs.realpath(dest)===dest,'MP4_ALREADY_EXISTS');
+-    const meta=await fs.lstat(stamp).catch(()=>null);
+-    check(meta?.isFile()&&meta.size<2048&&await fs.realpath(stamp)===stamp,'MP4_ALREADY_EXISTS');
+-    const info=JSON.parse(await fs.readFile(stamp,'utf8'));
+-    check(info.schema==='tonfeld-mp4/1'&&info.source===sourceHash&&info.bytes===st.size&&
+-        await digest(dest,{signal})===info.sha256,'MP4_CHANGED');
+-    return true;
+-}
+-async function exportMP4(root,id,hash,signal,report=()=>{}){
+-
++async function exportMP4(root,id,hash,signal){
+     check(/^[a-f0-9-]{36}$/.test(id)&&/^[a-f0-9]{64}$/.test(hash),'INVALID_TAKE');
+     const dir=path.join(root,'record-'+id),source=path.join(dir,'recording.webm'),dest=path.join(dir,'recording.mp4');
+     check(await fs.realpath(source)===source&&await digest(source,{signal})===hash,'TAKE_CHANGED');
+-    if(await reusable(dir,hash,signal))return dest;
+     const disk=await fs.statfs(dir);
+     check(disk.bavail*disk.bsize>512*1024**2+2*(await fs.stat(source)).size,'LOW_DISK_SPACE');
+     const inputArgs=['-format_whitelist','matroska,webm'];
+@@ -41,21 +27,14 @@
+     const tmp=await fs.mkdtemp(path.join(dir,'.mp4-'));
+     const output=path.join(tmp,'recording.mp4');
+     try{
+-        await run('ffmpeg',['-nostdin','-v','error','-n','-protocol_whitelist','file',...inputArgs,'-i',source,...encodeArgs(count),'-progress','pipe:1','-nostats',output],
+-            {signal,timeout:7200000,onProgress:require('./screencast').progress(Number(input.format.duration),report)});
++        await run('ffmpeg',['-nostdin','-v','error','-n','-protocol_whitelist','file',...inputArgs,'-i',source,...encodeArgs(count),output],{signal,timeout:7200000});
+         const result=await probe(output,{signal});
+         const audio=result.streams.filter(t=>t.codec_type==='audio');
+         check(result.streams.some(t=>t.codec_name==='h264')&&audio.length===(count===2?3:count)&&audio.every(t=>t.codec_name==='aac')&&
+             Math.abs(Number(result.format.duration)-Number(input.format.duration))<0.5,'MP4_VERIFY_FAILED');
+         check(await digest(source,{signal})===hash,'TAKE_CHANGED');
+         await fs.chmod(output,0o600);
+-        const stamp=path.join(tmp,'mp4.json');
+-        await fs.writeFile(stamp,JSON.stringify({schema:'tonfeld-mp4/1',source:hash,
+-            sha256:await digest(output,{signal}),bytes:(await fs.stat(output)).size}),{mode:0o600,flag:'wx'});
+-        signal?.throwIfAborted();
+         await fs.link(output,dest);
+-        await fs.rename(stamp,path.join(dir,'mp4.json'));
+-        report(100);
+         return dest;
+     }finally{await fs.rm(tmp,{recursive:true,force:true});}
+ }
+--- a/discovery.js
++++ b/discovery.js
+@@ -50,7 +50,13 @@
+             browser.shortcut({notice:'Added to downloads'});
+         }catch{browser.shortcut('scan');}
+     };
+-    t.saveMedia=save;
++    wc.on('context-menu',(event,p)=>{
++        if(!['audio','video','image'].includes(p.mediaType)||t.blocked)return;
++        event.preventDefault();
++        const page=wc.getURL();
++        require('electron').Menu.buildFromTemplate([{label:'Download '+p.mediaType,click:()=>{if(!wc.isDestroyed()&&page===wc.getURL())save(p.srcURL);}},
++            {label:'Media…',click:()=>browser.shortcut('scan')}]).popup({window:browser.host});
++    });
+     wc.ipc.on('tf:save-media',(e,url,page)=>{
+         if(e.senderFrame===wc.mainFrame&&page===wc.getURL())save(url);
+     });

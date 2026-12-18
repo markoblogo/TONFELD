@@ -3,11 +3,30 @@ const {app,BrowserWindow,Menu,ipcMain,shell} = require('electron');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {activatePeer} = require('./launch');
-const {guarded,LIMIT}=require('./stability');
+const {guarded,navigationLimits}=require('./stability');
 const qa=process.argv.includes('--preview-test');
 const {personal,listen}=require('./src/browser/personal');
 const {downloadable}=require('./src/browser/downloads');
-const Desktop=guarded(downloadable(personal(require('./src/browser/desktop').Desktop)),qa?{...LIMIT,navigation:1300}:LIMIT);
+const Desktop=guarded(downloadable(personal(require('./src/browser/desktop').Desktop)),navigationLimits(process.argv));
+// Explicit local QA only. No raw Electron errors, addresses, headers or bodies.
+if(qa&&process.argv.includes('--diagnose-login')){
+    const watched=new WeakSet();
+    const log=(...values)=>console.log('TFQA',...values);
+    app.on('web-contents-created',(_event,wc)=>{
+        const ses=wc.session;
+        if(!watched.has(ses)){
+            watched.add(ses);
+            ses.webRequest.onErrorOccurred(d=>{
+                const kind=/^net::ERR_[A-Z0-9_]+$/.test(d.error)?d.error:'other';
+                log('network',d.resourceType,d.method==='POST'?'post':'other',kind);
+            });
+        }
+        wc.on('did-start-navigation',(_e,_url,inPlace,main)=>{if(main&&!inPlace)log('navigation')});
+        wc.on('did-fail-load',(_e,code,_desc,_url,main)=>{if(main)log('failed',Number(code))});
+        wc.on('did-finish-load',()=>log('loaded'));
+        wc.on('console-message',event=>{if(event.level==='error')log('console-error')});
+    });
+}
 let arm;
 const hostPath = path.join(__dirname,'panel','index.html');
 let win, desktop, closing;

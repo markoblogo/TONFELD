@@ -5,7 +5,8 @@ const { createHash } = require('node:crypto');
 const AUDIO_TYPES = Object.freeze({
     '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.flac': 'audio/flac',
     '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg',
-    '.aiff': 'audio/aiff', '.aif': 'audio/aiff'
+    '.aiff': 'audio/aiff', '.aif': 'audio/aiff',
+    '.wma': 'audio/x-ms-wma', '.mka': 'audio/x-matroska', '.ac3': 'audio/ac3'
 });
 
 // Only the directory explicitly selected in the native picker is traversed.

@@ -50,3 +50,30 @@ test('new tabs do not displace a pending session',t=>{
     l.save({tabs:group(u),selected:3});make().save({tabs:group(v),selected:4});
     assert.equal(make().restore.length,16);
 });
+
+test('YouTube theme handoff waits for a real document without retry or swallowing unrelated failures',async()=>{
+    const {guarded,LIMIT}=require('../paired/browser/stability');
+    const {EventEmitter}=require('node:events');
+    const desktop=Object.create(guarded(class {},{...LIMIT,navigation:100}).prototype);
+    const home='https://youtube.com/',next='https://www.youtube.com/?themeRefresh=1';
+    const wc=new EventEmitter(),tab={wc};
+    let calls=0;
+    wc.loadURL=async()=>{calls++;throw Object.assign(Error('aborted'),{code:'ERR_ABORTED',url:next});};
+    wc.isLoadingMainFrame=()=>true;
+    wc.getURL=()=>'https://www.youtube.com/';
+    wc.isDestroyed=()=>false;
+    wc.stop=()=>{};
+    const done=desktop.loadPage(tab,home);
+    await new Promise(resolve=>setImmediate(resolve));
+    wc.emit('did-finish-load');
+    await done;
+    assert.equal(calls,1);
+    assert.deepEqual(wc.eventNames(),[]);
+    await assert.rejects(desktop.loadPage(tab,'https://youtube.com.example.org/'),/aborted/);
+    const failed=desktop.loadPage(tab,home);
+    setImmediate(()=>wc.emit('did-fail-load',{},-105,'failed',next,true));
+    await assert.rejects(failed,/aborted/);
+    assert.deepEqual(wc.eventNames(),[]);
+    await assert.rejects(desktop.loadPage(tab,home),/DEADLINE_EXCEEDED/);
+    assert.deepEqual(wc.eventNames(),[]);
+});

@@ -38,7 +38,7 @@ class MediaQueue {
         const current=this.files.active ? this.files.player.current?.key : this.library.current?.id;
         return {...this.lists.snapshot(),queue:this.queue,current,
             opened:Object.entries(files).map(([id,f])=>({id,durationSec:this.lists.data.labels[id]?.durationSec || 0,title:path.basename(f.filePath),
-                kind:/\.gif$/i.test(f.filePath)?'gif':/\.(mp4|m4v|mov|mkv|webm|avi|ts|mts|m2ts)$/i.test(f.filePath)?'video':'audio',
+                kind:/\.gif$/i.test(f.filePath)?'gif':require('./file_media').TYPES[path.extname(f.filePath).slice(1).toLowerCase()]?.[0],
                 artist:path.extname(f.filePath).slice(1).toUpperCase(),available:!this.offline.has(id)}))};
     }
     async prepare(paths) {
@@ -93,9 +93,9 @@ class MediaQueue {
         if (rows.length!==ids.length) this.files.emit('notice','Unavailable or changed files skipped.');
         this.publish();
     }
-    async open(paths,beforePlay) {
+    async open(paths,beforePlay,replace=false) {
         const fresh=await this.prepare(paths);
-        const previous=this.library.queueMode==='custom' ? this.queue : [];
+        const previous=!replace && this.library.queueMode==='custom' ? this.queue : [];
         const opened=new Set(fresh.map(row=>row.id));
         const ids=[...previous.filter(id=>!opened.has(id)),...opened];
         await this.install(ids,fresh,fresh[0].id,beforePlay);

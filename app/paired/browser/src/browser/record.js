@@ -131,7 +131,7 @@ async function capture(source,job,dir){
     const config=job.config,signal=job.abort.signal;
     async function protect(){
         if(job.surface||job.desktop||source.isDestroyed())return;
-        const safe=await source.executeJavaScriptInIsolatedWorld(1014,[{code:`!document.querySelector('input[type=password],[autocomplete=one-time-code],iframe[src*="captcha" i]')`}]).catch(()=>false);
+        const safe=await source.executeJavaScriptInIsolatedWorld(1014,[{code:`!(!!document.activeElement?.matches('input[type=password],input[autocomplete~="one-time-code" i],input[autocomplete~="new-password" i],input[name="otp" i]'))`}]).catch(()=>false);
         if(!safe){job.abort.abort();throw Error('PRIVATE_PAGE');}
     }
     const frame=job.surface?null:source.mainFrame;

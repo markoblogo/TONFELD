@@ -31,6 +31,8 @@ Use **Help → Check for updates** for future releases. See [updates and rollbac
 
 ## TONFELD Browser
 
+**Source preview 0.41.14** adds search provider selection, Kagi, page translation, full-page screenshots and bookmark import. Translation sends the selected public URL to the chosen service. [Browser MCP](agent/README.md) runs separately. The packaged release linked above remains 0.41.7.
+
 Browse with tabs, bookmarks and history. Right-click a linked picture to open or copy either the link or the image address. Use **Save As** to choose a destination or manage downloads in the queue. Individual media files go straight into the selected folder. Matching names get numbered.
 
 Record a tab, window or display with your choice of audio sources. Review saved takes, recover eligible interrupted recordings and export MP4. Screen capture and microphone access require macOS permissions.

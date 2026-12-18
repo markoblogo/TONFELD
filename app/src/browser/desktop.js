@@ -67,6 +67,7 @@ class Desktop extends Browser {
             const tab=this.tabs.get(row.id);
             row.muted=!!tab.muted;
             row.private=!!tab.blocked;
+            row.loginBlocked=!!tab.loginBlocked;
             row.exportReady=tab.blocked?null:tab.exportReady;
             row.login=tab.offer?'save':tab.form&&this.logins.loaded&&!this.logins.never.has(new URL(tab.form.login).origin)?'fill':null;
             row.star=this.library.favorites.some(f=>f.url===stored(row.url));
@@ -135,7 +136,7 @@ class Desktop extends Browser {
         if(a==='cover'){this.covered=!!p.value;this.layout();return true;}
         if(a==='navigate'){
             check(!this.closing,'BROWSER_CLOSED');
-            const url=destination(p.url);
+            const url=destination(p.url,this.library.engine);
             if(!p.tab)return {tab:await this.open(url)};
             const t=this.tab(p.tab);
             if(t.origins?.[0]!== (url.startsWith('http:')?new URL(url).origin:undefined))return {tab:await this.open(url)};

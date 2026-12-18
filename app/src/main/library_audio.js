@@ -33,7 +33,7 @@ class LibraryAudio {
         }
         if (command.action === 'load' || command.action === 'unload') this.close();
         const item = this.player.current;
-        if (command.action !== 'load' || (!needsNative(this.profile) && AUDIO_TYPES[path.extname(item?.filePath || '').toLowerCase()] !== 'audio/aiff')) {
+        if (command.action !== 'load' || (!needsNative(this.profile) && !['audio/aiff','audio/x-ms-wma','audio/x-matroska','audio/ac3'].includes(AUDIO_TYPES[path.extname(item?.filePath || '').toLowerCase()]))) {
             if (this.engine) this.engine.command(command);
             else this.send(command);
             return;

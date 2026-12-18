@@ -3,17 +3,18 @@ const $=id=>document.getElementById('web-'+id);
 const call=(action,args={})=>window.studio.command('browser',{action,...args});
 let draft=false,drawer='',lastTasks='',active=false,tab,job,key='',page='',busy=false,until=0;
 function message(text){$('status').textContent=text;until=Date.now()+3200;}
-function guard(fn){return async()=>{try{await fn();await update();}catch(e){await report(e);}};}
-let ready;
+function guard(fn){return async event=>{try{await fn(event);await update();}catch(e){await report(e);}};}
+let ready,scanId=0;
 async function scan(){
-    const current=tab;
+    const current=tab,id=++scanId,currentPage=page;
     $('media').replaceChildren();$('save').disabled=true;
     if(!current||draft)return;
     const {items}=await call('snapshot',{tab});
-    if(current!==tab||draft)return;
+    if(id!==scanId||current!==tab||currentPage!==page||draft||leaving)return false;
     for(const i of items.filter(i=>i.kind==='media'))$('media').add(new Option(i.label,i.id));
     if(!$('media').length)$('media').add(new Option('No direct media',''));
     $('save').disabled=!$('media').value;
+    return true;
 }
 async function update(){ if (leaving) return;
     if(!active||busy)return;
@@ -22,6 +23,7 @@ async function update(){ if (leaving) return;
         const s=await call('status');if(s.notice)message(s.notice);
         if(tab!==s.selected&&['keys','media','capture'].includes(drawer))await dismiss();
         tab=s.selected;
+        $('url').placeholder='Search '+(s.searchProvider||'DuckDuckGo')+' or enter an address';
         const t=s.tabs.find(x=>x.id===tab);
         $('resume').hidden=!s.previous;
         $('resume').textContent='Previous session · '+s.previous;
@@ -71,13 +73,22 @@ async function update(){ if (leaving) return;
         if(!t)$('search').hidden=true;
         if(t?.loading){page='';$('save').disabled=true;}
         if(drawer==='media'&&(k!==page||t?.private))await dismiss();
-        if(!draft&&!drawer&&t?.exportReady&&!t.private&&!t.loading&&ready!==t.exportReady){
-            await scan();ready=t.exportReady;
-            message('Suno export ready · choose a format and save');
-        }
-        if(!draft&&k!==page&&!t?.loading&&!t?.private){
-            await scan();page=k;
-            if(tab)setTimeout(()=>{if(active&&!drawer&&page===k&&!$('media').value)guard(scan)();},2200);
+        // Never hold the panel polling lock while waiting for a page renderer.
+        const exportChanged=!drawer&&t?.exportReady&&t.exportReady!==ready;
+        if(!draft&&t&&!t.loading&&!t.private&&(exportChanged||k!==page)){
+            page=k;
+            if(exportChanged)ready=t.exportReady;
+            scan().then(applied=>{
+                if(!applied)return;
+                if(exportChanged)message('Suno export ready · choose a format and save');
+                const id=scanId;
+                setTimeout(()=>{
+                    if(active&&!drawer&&!draft&&id===scanId&&page===k&&!$('media').value)
+                        scan().catch(()=>{});
+                },2200);
+            }).catch(()=>{}); // Manual Media scan still reports failures.
+        }else if(!t||t.private||t.loading||draft){
+            ++scanId;page='';
         }
     }finally{busy=false;}
 }
@@ -89,7 +100,7 @@ async function panel(name,title){
 let savedDownloads=[];
 function openMaterial(row,jobId,name,version){
     const variant=()=>version?.value||version||'original';
-    if(!/\.(mp3|wav|flac|m4a|aac|ogg|opus|aiff?|mp4|m4v|mov|mkv|webm|avi|ts|mts|m2ts|gif)$/i.test(name))return;
+    if(!/\.(mp3|wav|flac|m4a|aac|ogg|opus|aiff?|mp4|m4v|mov|mkv|webm|avi|ts|mts|m2ts|wma|mka|ac3|mpg|mpeg|flv|wmv|ogv|3gp|vob|gif)$/i.test(name))return;
     const add=to=>{
         const item=button(row,to.toUpperCase(),async()=>{
             if(item.disabled)return;
@@ -209,7 +220,7 @@ $('link').onclick=guard(async()=>{
     $('jobs').click();
 });
 $('scan').onclick=guard(async()=>{
-    await scan();
+    if(!await scan())return;
     await choices(Array.from($('media').options).filter(o=>o.value).map(o=>({id:o.value,label:o.text})),tab);
 });
 $('save').onclick=guard(()=>saveMedia($('media').value,tab));
@@ -417,6 +428,10 @@ function revealTabs(){
     if(b)b.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 window.addEventListener('resize',revealTabs);
+$('tools').onclick=guard(async()=>{
+    if(drawer)await dismiss();
+    await call('dailyMenu');
+});
 $('tablist').onclick=guard(()=>drawer==='tablist'?dismiss():tabsList());
 $('resume').onclick=guard(()=>showLibrary('restore'));
 async function showLibrary(name){
@@ -427,6 +442,9 @@ async function showLibrary(name){
         input.type='search';input.placeholder='Search '+name;input.className='library-filter';
         input.setAttribute('aria-label',input.placeholder);
         $('rows').append(input);input.focus();
+        if(name==='favorites')button($('rows'),'Import Bookmarks…',async()=>{
+            if(await call('importFavorites'))await showLibrary(name);
+        });
         input.oninput=()=>{
             const term=input.value.trim().toLowerCase();
             for(const r of $('rows').querySelectorAll('div'))r.hidden=!r.querySelector('span')?.textContent.toLowerCase().includes(term);

@@ -26,6 +26,7 @@ function check(dir, disk=false) {
         run('codesign',['--verify','--deep','--strict',bundle]);
         const addon = path.join(res,'app.asar.unpacked/src/main/native/mpv_addon.node');
         const binaries = [path.join(contents,'MacOS',name),path.join(res,'peer.node'),addon];
+        if (role==='PLAYER') binaries.push(path.join(res,'native/tonfeld-default-player'));
         if (role==='Browser') binaries.push(path.join(contents,'MacOS/quit-watch'));
         for (const binary of binaries) assert.equal(run('lipo',['-archs',binary],{encoding:'utf8'}).trim(),'arm64');
         const file = path.join(res,'app.asar');

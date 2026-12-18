@@ -13,3 +13,8 @@ execFileSync('xcrun', ['swiftc', source, '-O', '-module-cache-path', path.join(o
 execFileSync('codesign', ['--force', '--sign', '-', binary], { stdio: 'inherit' });
 execFileSync(binary, ['--check'], { stdio: 'inherit' });
 console.log('Built macOS Core Location helper for ' + arch + '.');
+
+const defaults = path.join(output, 'tonfeld-default-player');
+execFileSync('xcrun', ['swiftc', path.join(root,'native/macos/DefaultPlayer.swift'),
+    '-target',arch+'-apple-macosx14.0','-o',defaults], {stdio:'inherit'});
+execFileSync('codesign', ['--force','--sign','-',defaults], {stdio:'inherit'});

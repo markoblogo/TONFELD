@@ -1,4 +1,6 @@
 const {ipcRenderer}=require('electron');
+// Media visibility is independent of the stricter credential grant rules.
+const mediaBlocked=()=>!!document.activeElement?.matches('input[type=password],input[autocomplete~="one-time-code" i],input[autocomplete~="new-password" i],input[name="otp" i]');
 
 // Isolated desktop preload only. No page-facing IPC.
 if(process.isMainFrame&&process.argv.includes('--tonfeld-desktop-media')){
@@ -7,7 +9,7 @@ if(process.isMainFrame&&process.argv.includes('--tonfeld-desktop-media')){
     addEventListener('pointermove',e=>{
         if(!e.isTrusted||e.target===control)return;
         const n=e.target;
-        if(!(n instanceof HTMLMediaElement||n instanceof HTMLImageElement)||document.querySelector('input[type=password],[autocomplete=one-time-code]'))return hide();
+        if(!(n instanceof HTMLMediaElement||n instanceof HTMLImageElement)||mediaBlocked())return hide();
         if(target===n&&control?.isConnected)return;
         hide();
         const r=n.getBoundingClientRect();
