@@ -207,7 +207,41 @@ tool(
   { ...change, project, packetSha256: sha, kind: z.enum(["review", "inspection"]) },
   (data) => agent.start({ ...data, group: "send" })
 );
+const audio=require('../app/src/studio-prototype/audio_store.cjs').store(
+    path.join(agent.output,'Audio'),runtime.mediaTool('ffmpeg'));
+const frame=z.number().int().nonnegative().max(1036800000);
+const audioClip=z.object({
+    id:z.number().int().min(0).max(15),lane:z.number().int().min(0).max(1023),
+    start:frame,end:frame,at:frame,gain:z.number().min(0).max(2),
+    fadeIn:frame.optional(),fadeOut:frame.optional(),left:frame.optional(),right:frame.optional()
+});
+tool('studio_audio','Import a local Input basename, list/open saved versions, save a new edit or export a saved version. Use source indices and 48000 Hz frames. End is exclusive. For split/trim retain envelope offsets left/right. Import and save in one connection.',{
+    action:z.enum(['import','list','open','save','export']),
+    file:z.string().min(1).max(255).optional(),version:z.string().max(64).optional(),
+    format:z.enum(['wav','flac','mp3','m4a']).optional(),
+    project:z.object({schema:z.literal('tonfeld-audio/1'),name:z.string().min(1).max(100),
+        sources:z.array(z.object({key:z.string().regex(/^[a-f0-9]{64}$/),frames:frame,name:z.string().max(255)})).min(1).max(16),
+        clips:z.array(audioClip).min(1).max(16),range:z.tuple([frame,frame]).nullable().optional()}).optional()
+},async data=>{
+    const fs=require('node:fs/promises');
+    if(await fs.realpath(agent.output)!==agent.output)throw Error('Invalid output');
+    return audio.exclusive(async()=>{
+        switch(data.action){
+        case 'import':{
+            const f=data.file;
+            if(!f || f.startsWith('.') || path.basename(f)!==f || /[\\\x00-\x1f]/.test(f) ||
+                await fs.realpath(agent.input)!==agent.input)throw Error('Invalid input');
+            return audio.add(path.join(agent.input,f));
+        }
+        case 'list':return audio.list();
+        case 'open':return audio.open(data.version);
+        case 'save':return {version:await audio.save(data.project)};
+        case 'export':return audio.render(await audio.open(data.version),data.format||'wav',agent.output);
+        }
+    });
+});
 async function close() {
+  await audio.close();
   await agent.close();
   await server.close();
 }

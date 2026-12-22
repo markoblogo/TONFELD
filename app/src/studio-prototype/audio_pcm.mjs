@@ -68,6 +68,11 @@ export async function scan(src,progress){
         if(progress && !progress(src.ready/peaks.length))return;
     }
 }
+export function amplitude(c,i){
+    const up=c.fadeIn ? Math.min(1,(i+(c.left||0))/c.fadeIn) : 1;
+    const down=c.fadeOut ? Math.min(1,(c.end-c.start-1-i+(c.right||0))/c.fadeOut) : 1;
+    return c.gain*Math.max(0,Math.min(up,down));
+}
 export async function mix(clips,sources,from,to){
     const pair=[new Float32Array(to-from),new Float32Array(to-from)];
     for(const c of clips){
@@ -75,9 +80,9 @@ export async function mix(clips,sources,from,to){
         if(b<=a)continue;
         const src=sources[c.id],pcm=await read(src,c.start+a-c.at,c.start+b-c.at);
         for(let i=0;i<b-a;i++){
-            const k=i*src.channels;
-            pair[0][i+a-from]+=pcm[k]*c.gain/32768;
-            pair[1][i+a-from]+=pcm[k+src.channels-1]*c.gain/32768;
+            const k=i*src.channels,gain=amplitude(c,a+i-c.at);
+            pair[0][i+a-from]+=pcm[k]*gain/32768;
+            pair[1][i+a-from]+=pcm[k+src.channels-1]*gain/32768;
         }
     }
     return pair;

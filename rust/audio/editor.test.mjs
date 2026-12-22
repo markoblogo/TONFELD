@@ -50,3 +50,14 @@ test('reject incomplete WAV',async()=>{
     const file=wav(20);file.size--;
     await assert.rejects(openPCM(file),/Incomplete/);
 });
+
+import {amplitude} from '../../app/src/studio-prototype/audio_pcm.mjs';
+test('fade endpoints, split continuity and nonzero timeline offset',()=>{
+    const c={gain:1,at:300,start:3,end:103,fadeIn:20,fadeOut:30};
+    assert.deepEqual([0,10,20,69,84,99].map(i=>amplitude(c,i)),[0,.5,1,1,.5,0]);
+    for(const cut of [5,50,91]){
+        const before={...c,end:c.start+cut,right:100-cut};
+        const after={...c,start:c.start+cut,left:cut};
+        for(let i=0;i<100;i++)assert.equal(amplitude(c,i),i<cut?amplitude(before,i):amplitude(after,i-cut));
+    }
+});

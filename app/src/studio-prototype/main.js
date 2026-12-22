@@ -17,6 +17,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     await fs.mkdir(profile, { recursive: true, mode: 0o700 });
     await fs.chmod(profile, 0o700);
     output ||= path.join(profile, 'exports');
+    let audio;
     let session, ready, closed = false, closePromise;
     const rendererReady = new Promise((resolve) => { ready = resolve; });
     const pending = new Map();
@@ -68,6 +69,30 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     ipcMain.on('studio:frame-result', onResult);
     ipcMain.handle('studio:command', async (event, action, data = {}) => {
         if (!trusted(event)) throw failure('UNTRUSTED_SENDER');
+        if (action === 'audio-project' && sessionFactory && session?.state()?.studio) {
+            const api=require('./audio_store.cjs');
+            audio??=api.store(path.join(profile,'AudioProjects'),require('../main/media_runtime').mediaTool('ffmpeg'));
+            if(data.action==='read')return audio.read(data.key,data.offset,data.count);
+            return audio.exclusive(async()=>{
+                switch(data.action){
+                case 'add': {
+                    const choice=await dialog.showOpenDialog({properties:['openFile'],filters:[{name:'Audio',extensions:api.extensions}]});
+                    return choice.canceled?null:audio.add(choice.filePaths[0]);
+                }
+                case 'list': return audio.list();
+                case 'open': return audio.open(data.id);
+                case 'save': return audio.save(data.project);
+                case 'export': {
+                    const choice=await dialog.showOpenDialog({properties:['openDirectory','createDirectory']});
+                    if(choice.canceled)return null;
+                    const result=await audio.render(data.project,data.format,choice.filePaths[0]);
+                    shell.showItemInFolder(result.output);
+                    return result;
+                }
+                default: throw failure('UNKNOWN_COMMAND');
+                }
+            });
+        }
         if (action === 'ready') { ready(); return true; }
         if (action === 'state') return session?.state() || null;
         if (handleCommand) {
@@ -163,6 +188,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         pending.clear();
         await api.close();
         await fs.unlink(connectionFile).catch(() => {});
+        await audio?.close();
         ipcMain.removeHandler('studio:command'); ipcMain.removeListener('studio:frame-result', onResult);
         studioProtocol.unhandle(SCHEME);
         closed = true;

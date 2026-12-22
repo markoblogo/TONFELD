@@ -119,13 +119,16 @@
 <dialog id="audio-desk" aria-label="Audio editor">
   <div class="au-row"><strong>STUDIO / AUDIO</strong><button id="au-open">＋ Add WAV</button><input id="au-files" type="file" accept=".wav" multiple hidden>
   <span id="au-status" role="status">PCM 16-bit · 48 kHz · mono / stereo</span><button id="au-close">Back to review</button></div>
+  <div class="au-row" id="au-project"><input id="au-name" maxlength="100" value="New mix" aria-label="Project name"><button id="au-save">Save version</button>
+    <select id="au-list" aria-label="Saved projects"></select><button id="au-load">Open</button>
+    <select id="au-format" aria-label="Export format"><option>wav</option><option>flac</option><option>mp3</option><option>m4a</option></select><button id="au-export">Export…</button></div>
   <div class="au-row"><button id="au-play">▶ Play</button><button id="au-loop" aria-pressed="false">Loop</button><output id="au-clock"></output>
   <button id="au-split">Split</button><button id="au-trim">Keep range</button><button id="au-remove">Delete</button>
   <button id="au-undo">Undo</button><button id="au-redo">Redo</button>
   <button id="au-minus" aria-label="Zoom out">−</button><button id="au-fit">Fit</button><button id="au-plus" aria-label="Zoom in">＋</button></div>
   <div id="au-scroll"><div id="au-space"></div><canvas id="au-grid" tabindex="0" aria-label="Audio timeline"></canvas></div>
-  <div class="au-row"><span id="au-range"></span><label>Gain <input type="range" min="0" max="200" id="au-gain"></label><output id="au-level"></output></div>
-  <div class="au-row">Drag clip title to move · Drag waveform to select · Space play · S split · L loop · Edits last until STUDIO closes</div>
+  <div class="au-row"><span id="au-range"></span><label>Fade in (ms) <input type="number" id="au-in" min="0" step="10"></label><label>Out (ms) <input type="number" id="au-out" min="0" step="10"></label><label>Gain <input type="range" min="0" max="200" id="au-gain"></label><output id="au-level"></output></div>
+  <div class="au-row">Drag clip title to move · Drag waveform to select · Space play · S split · L loop · Save a version before closing STUDIO</div>
 </dialog>
 <script type="module" src="audio_editor.mjs"></script>
 <script type="module" src="renderer.mjs"></script>
