@@ -2,6 +2,16 @@
 
 Use [the latest stable release](https://github.com/markoblogo/TONFELD/releases/latest) to check which package is public. The [0.41.7 package](releases/v0.41.7.md) includes two separate applications. Older single-app packages contain only TONFELD.app.
 
+## Native candidate 0.42.0
+
+Follow the [candidate instructions](releases/v0.42.0.md) for release candidate 613. Keep the DMG or the extracted package for rollback. Install.command checks the payload, app identifiers and signatures before switching a managed installation. It will refuse to overwrite a retained backup. The candidate does not merge older 0.41.x profiles or replace those apps.
+
+Quit PLAYER and Browser and stop both MCP clients before switching builds. Rollback.command exchanges the live directory with `/Applications/.TONFELD-042-rollback/previous`. Running it again switches back. A fresh installation has no previous copy. Preserve any interrupted staging directories for inspection. Keep separate profile backups before opening the new build.
+
+To configure an MCP client, choose the executable under `/Applications/TONFELD 0.42.0/MCP/` named `browser-mcp` or `studio-mcp`. Use the full path as the executable, with no shell or extra arguments. Both use stdio. Keep personal sessions, site approvals and project permissions separate. The installer does not grant access or edit client settings.
+
+## Legacy updates through 0.41.x
+
 The separate Updates window shows the installed/public versions and plain-text release notes. Manual checking is always available. Optional startup discovery is enabled by default, waits 15 seconds and checks at most once per 24 hours after a successful check. It contacts the public GitHub release API, without a personal token, account/cookie access or profile upload. A background result updates the tray entry; it does not open a window or interrupt playback. Disable startup checks in the update window if preferred. Development previews can be newer than the latest stable public release; this is reported as up to date, never offered as a downgrade.
 
 Download update is explicit. Music can continue during downloading. Cancel removes partial data and permits retry. The application accepts only stable numeric versions from markoblogo/TONFELD, exact version/platform asset names and HTTPS endpoints on its fixed GitHub/CDN host list. It checks size and SHA-256 against SHA256SUMS and the API asset digest when supplied. This detects corruption/mismatched packages; the trust anchor is the official GitHub repository over HTTPS, not an independent publisher signature or malware certification.

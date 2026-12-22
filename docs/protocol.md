@@ -1,6 +1,8 @@
 # TONFELD local bridge protocol
 
-The unreleased STUDIO review mode has an independent transport and private
+This page describes the 0.41.x integration. For the native 0.42.0 MCP entry points see [candidate setup](updating.md#native-candidate-0420).
+
+The STUDIO review mode has an independent transport and private
 agent API. Its sessions and notes do not use or change this PLAYER/companion
 protocol; see [STUDIO reviews](studio.md).
 

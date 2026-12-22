@@ -12,6 +12,17 @@
 
 ## Install and update
 
+| Version | What to use |
+| --- | --- |
+| [0.41.7 stable](https://github.com/markoblogo/TONFELD/releases/tag/v0.41.7) | Public Mac download. Follow the two-app instructions below. |
+| [0.42.0 candidate](docs/releases/v0.42.0.md) | Release candidate 613. Use Install.command and keep the entire shared folder together. |
+
+### 0.42.0 preview
+
+PLAYER now uses AppKit and libmpv with Rust components. Click **LOCAL** to change sources. Browser runs independently on Electron. STUDIO retains its Electron interface and uses native review and export components. Agents can use separate Browser and Studio MCP processes without opening the personal Browser. See [setup and rollback](docs/updating.md#native-candidate-0420).
+
+### Stable 0.41.7
+
 **Requires macOS 27.2 or later on Apple Silicon.** The [0.41.7 release](https://github.com/markoblogo/TONFELD/releases/tag/v0.41.7) includes the media runtime. Both apps use ad hoc signatures and lack Apple notarization. Gatekeeper may block the first launch.
 
 1. Choose the Mac DMG or ZIP. Compare its SHA-256 with the matching entry in `SHA256SUMS` on the release page.
@@ -31,7 +42,7 @@ Use **Help → Check for updates** for future releases. See [updates and rollbac
 
 ## TONFELD Browser
 
-**Source preview 0.41.14** adds search provider selection, Kagi, page translation, full-page screenshots and bookmark import. Translation sends the selected public URL to the chosen service. [Browser MCP](agent/README.md) runs separately. The packaged release linked above remains 0.41.7.
+**Browser in the 0.42.0 candidate** includes search provider selection, Kagi, page translation, full-page screenshots and bookmark import. Translation sends the selected public URL to the chosen service. [Browser MCP](agent/README.md) runs separately. The packaged release linked above remains 0.41.7.
 
 Browse with tabs, bookmarks and history. Right-click a linked picture to open or copy either the link or the image address. Use **Save As** to choose a destination or manage downloads in the queue. Individual media files go straight into the selected folder. Matching names get numbered.
 
@@ -41,7 +52,7 @@ Open a compatible download or recording in **PLAYER**, or send a video directly 
 
 ## STUDIO and Framewright
 
-[STUDIO](docs/studio.md) runs inside TONFELD.app. Save a review session, attach notes to timecodes and [compare two cuts](docs/studio-ab.md) at corresponding frames.
+[STUDIO](docs/studio.md) opens from PLAYER. Save a review session, attach notes to timecodes and [compare two cuts](docs/studio-ab.md) at corresponding frames.
 
 [Framewright](https://markoblogo.github.io/framewright/) uses TONFELD to review footage and prepare releases. The [Framewright project](https://github.com/markoblogo/framewright) is also on GitHub.
 
@@ -62,6 +73,12 @@ The built-in YouTube Music session is separate from external browsers. The [opti
 The [integration API](docs/integration-api.md) and [WebSocket bridge](docs/protocol.md) listen on loopback by default. Keep authentication and origin restrictions enabled. See the [security policy](SECURITY.md).
 
 ## Build from source
+
+For the **native 0.42.0 candidate**, use the [Apple Silicon build guide](rust/release/README.md). It builds PLAYER, Browser and both MCP services. The [release checklist](docs/releases/native-0420.md) explains how the source archives match the installers.
+
+### Legacy Electron pair
+
+The commands below build the 0.41.x implementation in app/.
 
 Use an Apple Silicon Mac with Xcode Command Line Tools, Homebrew and Node.js 22.12 or later. CI uses Node.js 24.
 

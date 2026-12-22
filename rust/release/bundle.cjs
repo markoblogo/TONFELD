@@ -39,7 +39,11 @@ const native = {
 };
 async function bundle(entry, target, external, plugins=[]) {
     const result = await build({entryPoints:[entry], bundle:true, platform:'node', target:'node22',
-        nodePaths:[agent,app].map(d=>path.join(d,'node_modules')), external, plugins, write:false});
+        nodePaths:[agent,app].map(d=>path.join(d,'node_modules')), external, plugins, metafile:true, write:false});
+    if (process.argv[3]) {
+        const inputs = Object.keys(result.metafile.inputs);
+        fs.appendFileSync(process.argv[3], JSON.stringify({target,inputs})+'\n');
+    }
     let code = result.outputFiles[0].text;
     if (target === 'Browser/agent/browser.cjs') {
         // Preserve the EOF drain window only for orderly Browser shutdown.

@@ -1,6 +1,8 @@
 # Local Integration API (v1)
 
-This API controls PLAYER. The unreleased STUDIO mode advertises a separate
+This page describes the 0.41.x integration. For the native 0.42.0 MCP entry points see [candidate setup](updating.md#native-candidate-0420).
+
+This API controls PLAYER. The STUDIO mode advertises a separate
 authenticated loopback API, tonfeld-studio/1, with its own connection credentials,
 transport, sessions and notes. See [STUDIO agent API](studio.md#agent-api) and the
 additive [inspection-pack/1 contract](studio-inspection.md) in private Preview 0.15.0.

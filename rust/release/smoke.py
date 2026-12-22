@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile,subprocess as sp,sys,json,os,time,select,uuid
 root=Path(sys.argv[1]).resolve(strict=True)
-temp=Path(tempfile.mkdtemp(dir='/private/tmp',prefix='tf-r6d-'))
+temp=Path(tempfile.mkdtemp(dir=os.environ.get('TF_SMOKE_PARENT','/private/tmp'),prefix='tf-r6d-'))
 print(temp,flush=True)
 os.chdir(temp)
 env=dict(HOME=str(temp),PATH='/usr/bin:/bin',TMPDIR=str(temp),PYTHONDONTWRITEBYTECODE='1',TF_R6B_DATA=str(temp/'Agent'))
@@ -12,19 +12,30 @@ def run(*a,extra={},limit=12):
  r.check_returncode()
  return r.stdout
 def client(role):
+ start=time.monotonic()
+ def report(stage):
+  print(role,stage,round((time.monotonic()-start)*1000),'ms',file=sys.stderr,flush=True)
+ report('launch')
  p=sp.Popen([root/'MCP'/(role+'-mcp')],env=env,stdin=sp.PIPE,stdout=sp.PIPE,text=True)
  def rpc(method,id,**params):
   req=dict(jsonrpc='2.0',method=method,params=params)
   if id:req['id']=id
   print(json.dumps(req),file=p.stdin,flush=True)
   if id:
-   assert select.select([p.stdout],[],[],9)[0],method
+   stage=params.get('name',method)
+   if stage=='browser_space':stage+='.'+params['arguments']['action']
+   if not select.select([p.stdout],[],[],9)[0]:
+    report(stage+'.timeout')
+    raise TimeoutError(stage)
+   if stage!='studio_status':report(stage)
    row=json.loads(p.stdout.readline())
    assert 'result' in row,str(row)[:200]
    return row['result']
  def call(name,**args):
   data=rpc('tools/call',3,name=name,arguments=args)
-  assert not data.get('isError'),str(data)[:280]
+  if data.get('isError'):
+   report(name+'.error')
+   raise RuntimeError(data['content'][0]['text'][:80])
   return json.loads(data['content'][0]['text'])
  try:
   rpc('initialize',1,protocolVersion='2025-03-26',capabilities={},clientInfo=dict(name='R6-D',version='1'))
@@ -36,6 +47,7 @@ def client(role):
    assert len(tools)==11
    assert tools==json.loads(Path(__file__).resolve().parents[1].joinpath("r5d2/schema.json").read_text())
    print("PASS R5-D.2 schema")
+   assert call('browser_space',action='list')==[]
    task=call('browser_space',action='create',label='R6-D')
    print('created',list(task),flush=True)
    call('browser_space',action='stop',space=task['space'])
@@ -48,16 +60,24 @@ def client(role):
    run(root/'bin/ffmpeg','-v','error','-f','lavfi','-i','testsrc2=s=320x180:r=30:d=1','-c:v','libvpx','-deadline','realtime','-threads','2',f)
    call('studio_files')
    job=call('studio_inspect',file=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),timesSec=[.2])
+   phase=None
    end=time.monotonic()+7
    while job['phase'] not in ['failed','complete','cancelled'] and time.monotonic()<end:
     time.sleep(.15)
     job=call('studio_status',jobId=job['jobId'])
    assert job['phase']=='complete',job.get('error')
+   report('inspect.complete')
    print('PASS inspection')
  finally:
   p.stdin.close()
   try:assert p.wait(6)==0
-  except sp.TimeoutExpired:p.terminate();raise
+  except sp.TimeoutExpired:
+   report('shutdown.timeout')
+   p.terminate()
+   try:p.wait(2)
+   except sp.TimeoutExpired:p.kill();p.wait()
+   raise
+  report('shutdown')
  print('PASS',role)
 def renderer():
  # The packaged router accepts only the bundled Sources and MCP entry points.
