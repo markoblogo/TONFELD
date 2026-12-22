@@ -1,0 +1,9 @@
+[package]
+name="tonfeld-review"
+version="0.1.0"
+edition="2024"
+[lib]
+crate-type=["staticlib","rlib"]
+[dependencies]
+serde_json={version="1",features=["float_roundtrip"]}
+tonfeld-jobs={path="../r4c",optional=true}

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>TONFELD PLAYER R6-D</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>mp3</string>
+				<string>wav</string>
+				<string>flac</string>
+				<string>m4a</string>
+				<string>aac</string>
+				<string>ogg</string>
+				<string>opus</string>
+				<string>aiff</string>
+				<string>aif</string>
+				<string>mp4</string>
+				<string>m4v</string>
+				<string>mov</string>
+				<string>mkv</string>
+				<string>webm</string>
+				<string>avi</string>
+				<string>ts</string>
+				<string>mts</string>
+				<string>m2ts</string>
+				<string>wma</string>
+				<string>mka</string>
+				<string>ac3</string>
+				<string>mpg</string>
+				<string>mpeg</string>
+				<string>flv</string>
+				<string>wmv</string>
+				<string>ogv</string>
+				<string>3gp</string>
+				<string>vob</string>
+				<string>gif</string>
+			</array>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.movie</string>
+				<string>public.audio</string>
+				<string>org.matroska.mkv</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>PLAYER</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.tonfeld.r6d.player</string>
+	<key>CFBundleName</key>
+	<string>TONFELD PLAYER R6-D</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>

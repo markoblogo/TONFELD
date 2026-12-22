@@ -1,0 +1,53 @@
+name: Native Mac candidate
+on:
+  pull_request:
+    paths: ['rust/**', 'app/**', 'agent/**', '.github/workflows/native-mac.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: native-mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            agent/package-lock.json
+      - name: Prepare Apple Silicon dependencies
+        run: |
+          test "$(uname -m)" = arm64
+          brew install mpv ffmpeg pkg-config uv
+          node_root="$(node -p "require('path').dirname(require('path').dirname(process.execPath))")"
+          echo "NODE_HEADERS=$node_root/include/node" >> "$GITHUB_ENV"
+          echo "MPV_HEADERS=$(brew --prefix mpv)/include" >> "$GITHUB_ENV"
+          echo "npm_package_config_node_gyp_nodedir=$node_root" >> "$GITHUB_ENV"
+          uv python install 3.11.15
+          curl -fsSL --retry 2 https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos -o "$RUNNER_TEMP/yt-dlp_macos"
+          cd rust
+          rustup toolchain install "$(awk -F '"' '/^channel/{print $2}' rust-toolchain.toml)" --profile minimal
+          cargo test --workspace --locked
+      - name: Build media runtime and helpers
+        run: |
+          npm ci --prefix agent
+          cd app
+          npm ci
+          node node_modules/electron/install.js
+          npm run build:media
+          node scripts/build-mac-location.js
+      - name: Package from source and test fresh extraction
+        run: |
+          work=$(mktemp -d)
+          export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/src"
+          "$(uv python find 3.11.15)" -B rust/release/package.py "$work" "$(uv python find 3.11.15)" "$RUNNER_TEMP/yt-dlp_macos"
+          bash rust/release/verify.sh "$work"
+          cat "$work"/*.zip.sha256 >> "$GITHUB_STEP_SUMMARY"

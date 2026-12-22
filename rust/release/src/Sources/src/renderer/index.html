@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: ytmamp-media:; media-src ytmamp-media:; connect-src ytmamp-media:; object-src 'none'; base-uri 'none'">
+    <title>TONFELD</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="audio_rack.css">
+</head>
+
+<body>
+    <div id="container" class="tf-panel">
+        <div id="top-region" class="tf-titlebar">
+            <img id="brand-wordmark" src="assets/tonfeld-wordmark.svg" alt="TONFELD" width="56" height="9">
+            <select id="source-select" class="tf-mode-select" aria-label="TONFELD mode" title="Choose a TONFELD mode">
+                <option value="local">PLAYER</option>
+                <option value="ytm">YT MUSIC</option>
+                <option value="radio">RADIO</option>
+                <option value="browser">BROWSER</option>
+                <option disabled hidden value="reader">READER</option>
+                <option value="studio">STUDIO</option>
+                <option disabled hidden value="tools">Quick Tools…</option>
+                <option disabled hidden value="continue">Continue in STUDIO…</option>
+            </select>
+            <button id="open-folder" title="Add music folders" aria-label="Add music folders">ADD</button>
+            <button id="open-ytm" title="Open the internal YouTube Music library and sign in when needed." aria-label="Open YouTube Music" hidden>OPEN</button>
+            <button id="queue-toggle" aria-label="Open music library" aria-expanded="false" aria-controls="local-queue">LIBRARY</button>
+            <button id="vinyl-toggle" title="Open local vinyl deck" aria-label="Open vinyl deck" aria-expanded="false" aria-controls="vinyl-panel">VINYL</button>
+            <div id="status-group">
+                <div id="vol-status">VOL: --</div>
+                <div id="status-led" title="Offline"></div>
+                <button class="tf-window-control" id="hide-btn" title="Hide player and keep playing. Restore from the menu bar or Dock." aria-label="Hide player and keep playing">_</button>
+                <button class="tf-window-control tf-quit" id="close-btn" title="Quit TONFELD and stop playback" aria-label="Quit TONFELD">X</button>
+            </div>
+        </div>
+
+        <div id="main-content">
+            <div id="left-panel">
+                <img id="now-cover" alt="" width="40" height="40" hidden>
+                <canvas id="osc" width="140" height="40"></canvas>
+            </div>
+            <div id="right-panel">
+                <div id="info-container">
+                    <div id="title">TONFELD</div>
+                    <div id="artist">Cmd+O: file · ADD: music folders</div>
+                </div>
+                <div id="timer-container">
+                    <button id="favorite-current" hidden title="Add to favorites" aria-label="Add to favorites" aria-pressed="false">☆</button>
+                    <button id="places-menu" hidden title="Chapters and bookmarks · B to bookmark · J / K previous / next chapter" aria-label="Chapters and bookmarks" aria-haspopup="menu">≡</button>
+                    <span id="range-tools" hidden>
+                        <button id="mark-in" title="Set In at cursor" aria-label="Set In">[</button>
+                        <button id="loop-range" title="Loop selection" aria-label="Loop selection" aria-pressed="false">↻</button>
+                        <button id="mark-out" title="Set Out at cursor" aria-label="Set Out">]</button>
+                    </span>
+                    <span id="time-preview"  aria-hidden="true"></span>
+                    <button id="timer" title="Go to time (G) · 1:23, 1:02:03, +10 or -5" aria-label="Go to time">00:00</button>
+                    <input id="time-input" hidden maxlength="16" spellcheck="false" aria-label="Go to time in seconds, mm:ss or h:mm:ss" title="Seconds, mm:ss, h:mm:ss or ±seconds · Enter / Esc">
+                    <span aria-hidden="true">/</span>
+                    <button id="timer-end" title="Toggle duration / time remaining" aria-pressed="false" aria-label="Show time remaining">--:--</button>
+                </div>
+                <div id="progress-container">
+                    <div id="progress-track"></div>
+                    <div id="progress-fill"></div>
+                    <div id="range-strip" hidden>
+                        <div id="range-fill"></div>
+                        <button id="range-in" aria-label="Adjust In" role="slider" title="Drag In"></button>
+                        <button id="range-out" aria-label="Adjust Out" role="slider" title="Drag Out"></button>
+                    </div>
+                    <input type="range" id="progress-bar" step="any" title="← / → 5s · Shift 30s" aria-label="Track position" min="0" max="100" value="0">
+                </div>
+                <div id="radio-tuner" hidden>
+                    <div id="radio-frequency">FM / choose location in LIBRARY</div>
+                    <input id="radio-dial" type="range" min="87.5" max="108" step="0.1" value="87.5" aria-label="Tune local FM stations" disabled>
+                    <div class="dial-labels"><span>88</span><span>94</span><span>100</span><span>108 MHz</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="bottom-bar">
+            <div id="controls">
+                <button id="prev-btn" title="Previous track" aria-label="Previous track">Prev</button>
+                <button id="play-pause-btn" title="Play / Pause">P/P</button>
+                <button id="next-btn" title="Next track" aria-label="Next track">Next</button>
+                <button id="local-stop" hidden title="Stop and return to start (S)" aria-label="Stop playback">■</button>
+                <button id="eq-toggle" aria-expanded="false" aria-controls="eq-rack" title="Equalizer and output (⌘⇧E)">EQ</button>
+                <button id="like-btn" class="mini-btn" title="Like">Like</button>
+                <button id="shuffle-btn" class="mini-btn" title="Shuffle">Shuf</button>
+                <button id="repeat-btn" class="mini-btn" title="Repeat">Rep</button>
+                <span id="radio-record-controls">
+                    <button id="radio-record" title="Record radio to WAV" aria-label="Start radio recording">REC</button>
+                    <button id="radio-record-pause" title="Pause recording, keep listening" aria-label="Pause radio recording" disabled>II</button>
+                    <button id="radio-record-stop" title="Stop recording and Save as" aria-label="Stop recording and save" disabled>STOP</button>
+                <button id="record-discard" title="Discard unsaved recording" aria-label="Discard unsaved recording" hidden>DEL</button>
+                </span>
+            </div>
+            <div id="volume-container">
+                <select id="local-speed" hidden title="Playback speed ([ / ])" aria-label="Playback speed">
+                </select>
+                <button id="local-tracks" hidden title="Audio and subtitles" aria-label="Audio and subtitles" aria-haspopup="menu">♪ CC</button>
+                <button id="local-mute" hidden title="Mute" aria-label="Mute" aria-pressed="false">
+                    <svg width="13" height="12" viewBox="0 0 16 14" aria-hidden="true">
+                        <path fill="currentColor" d="M1 5h3l4-4v12l-4-4H1z"/>
+                        <path class="sound" fill="none" stroke="currentColor" d="M10 4q3 3 0 6M12 2q5 5 0 10"/>
+                        <path class="silent" stroke="currentColor" d="M10 4l5 6m0-6-5 6"/>
+                    </svg>
+                </button>
+                <span id="volume-label">VOL</span>
+                <input type="range" id="volume-slider" aria-label="Volume" min="0" max="100" value="50">
+            </div>
+        </div>
+        <div id="plugin-panels" aria-live="polite"></div>
+        <div id="recording-notice" role="status" aria-live="polite"></div>
+        <div id="debug-info"></div>
+    </div>
+    <section id="eq-rack" class="tf-panel" aria-label="Local audio" hidden>
+        <div class="eq-row">
+            <button id="eq-enable" aria-pressed="false" title="Toggle equalizer">EQ</button>
+            <select id="eq-preset" class="tf-mode-select" aria-label="Equalizer preset"></select>
+            <select id="eq-gain" class="tf-mode-select" aria-label="ReplayGain" title="ReplayGain">
+                <option value="no">RG Off</option><option value="track">RG Track</option><option value="album">RG Album</option>
+            </select>
+            <button id="eq-gapless" aria-pressed="false" title="Gapless playback">Gapless</button>
+            <button id="eq-close" class="tf-window-control" aria-label="Close equalizer">×</button>
+        </div>
+        <canvas id="eq-plot" class="tf-lcd" aria-label="Equalizer band gains"></canvas>
+        <div id="eq-bands"></div>
+        <canvas id="eq-meter" class="tf-lcd" aria-label="Left and right signal peaks" title="L / R · peak dBFS before output volume"></canvas>
+        <div class="eq-row">
+            <label for="eq-device">OUT</label>
+            <select id="eq-device" class="tf-mode-select" aria-label="Local audio output"></select>
+            <button id="eq-refresh" aria-label="Refresh outputs" title="Refresh audio devices">↻</button>
+            <button id="eq-flat" title="Set all bands to zero">Flat</button>
+        </div>
+        <div role="status" id="eq-message"></div>
+    </section>
+    <section id="file-video-panel" class="tf-panel" aria-label="Video playback" hidden>
+        <div class="file-video-toolbar"><span id="file-video-label">VIDEO</span>
+            <select class="tf-mode-select" id="picture-fit" aria-label="Picture fit" title="Fit inside window or fill and crop"><option value="fit">FIT</option><option value="fill">FILL</option></select>
+            <select class="tf-mode-select" id="picture-aspect" aria-label="Aspect ratio" title="Aspect ratio"><option value="0">AUTO</option><option value="1.7777777777777777">16:9</option><option value="1.3333333333333333">4:3</option><option value="1">1:1</option><option value="2.3333333333333335">21:9</option></select>
+            <button id="zoomOut" aria-label="Zoom out" title="Zoom out (-)">−</button>
+            <button id="resetPicture" aria-label="Reset picture" title="Reset picture (0)">100%</button>
+            <button id="zoomIn" aria-label="Zoom in" title="Zoom in (=)">+</button>
+            <button id="rotate" aria-label="Rotate clockwise" title="Rotate 90° (R)">↻</button>
+            <button id="pin" aria-label="Always on top" aria-pressed="false" title="Always on top">⚐</button>
+            <button id="pip" aria-label="Picture in Picture" title="Picture in Picture (P)">◲</button>
+            <span id="frame-controls" hidden>
+            <button id="frame-prev" title="Previous frame (,)" aria-label="Previous frame">◀Ⅰ</button>
+            <button id="frame-next" title="Next frame (.)" aria-label="Next frame">Ⅰ▶</button>
+        </span><button id="file-fullscreen" title="Fullscreen (F) / Escape to return" aria-label="Toggle video fullscreen">⛶</button></div>
+        <div class="pip-bar"><span>TONFELD</span><button id="pip-play" aria-label="Play or pause">▶</button><button id="pip-back" aria-label="Return to player" title="Return to player (Esc)">↖</button></div>
+        <div class="file-display"><video id="direct-media" playsinline></video><canvas id="gif-media" hidden></canvas></div>
+    </section>
+    <section id="vinyl-panel" aria-label="Local vinyl deck" hidden>
+        <div class="vinyl-heading"><span>TONFELD / DIRECT DRIVE</span><button id="vinyl-collapse" aria-label="Collapse vinyl deck">Collapse</button></div>
+        <canvas id="vinyl-canvas" width="1000" height="470" role="img" aria-label="Record and tonearm synchronized with local playback"></canvas>
+        <div class="vinyl-info"><span id="vinyl-title">Choose a local track</span><span id="vinyl-artist">33⅓ RPM</span></div>
+        <div class="vinyl-controls"><button id="vinyl-prev" aria-label="Previous local track">Prev</button><button id="vinyl-play" aria-label="Play local music">Play</button><button id="vinyl-next" aria-label="Next local track">Next</button><input id="vinyl-position" type="range" min="0" max="1000" value="0" aria-label="Vinyl track position" disabled><span id="vinyl-time">00:00</span></div>
+    </section>
+    <section id="local-queue" aria-label="Media library" hidden>
+        <div id="library-toolbar">
+            <input id="library-search" type="search" aria-label="Search music library" placeholder="Search title, artist, album, genre..." maxlength="200" autocomplete="off">
+            <button id="library-clear">Clear</button>
+            <button id="library-refresh" title="Check added folders for changes">Refresh</button>
+            <button id="library-collapse" title="Collapse library and keep playing">Collapse</button>
+        </div>
+        <div id="library-roots" aria-label="Added music folders"></div>
+        <div id="library-filters">
+            <div role="group" aria-label="Library view">
+                <button id="view-media" aria-pressed="false">Media</button>
+                <button id="view-tracks" aria-pressed="true">Tracks</button>
+                <button id="view-albums" aria-pressed="false">Albums</button>
+                <button id="view-playlists" aria-pressed="false">Playlists</button>
+                <button id="view-recent" aria-pressed="false">Recent</button>
+                <button id="view-queue" aria-pressed="false">Queue</button>
+            </div>
+            <select id="library-folder-filter" aria-label="Music folder filter"><option value="">All folders</option></select>
+            <span id="library-count" role="status"></span>
+        </div>
+        <div id="list-actions" class="list-toolbar">
+            <select id="list-target" aria-label="Add tracks to"><option value="">Playback queue</option></select>
+            <button id="list-add" title="Add checked tracks, or all search results when nothing is checked">Add results</button>
+        </div>
+        <span id="list-notice" role="status" aria-live="polite"></span>
+        <div id="list-manager" hidden>
+            <div class="list-toolbar" id="media-browser" hidden>
+                <input id="media-query" type="search" maxlength="200" placeholder="Search media…" aria-label="Search media">
+                <button id="media-favorites" title="Favorites only" aria-label="Favorites only" aria-pressed="false">★</button>
+                <select id="media-kind" aria-label="Media type"><option value="">All types</option><option value="audio">Audio</option><option value="video">Video</option><option value="gif">GIF</option></select>
+                <select id="media-sort" aria-label="Sort media by"><option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option><option value="kind">Type</option><option value="year">Year</option><option value="durationSec">Duration</option></select>
+                <button id="media-order" aria-label="Reverse sort order" title="Reverse sort order">↑</button>
+            </div>
+            <div class="list-toolbar"><select id="playlist-select" aria-label="Saved playlist"></select><input id="playlist-name" aria-label="Playlist name" maxlength="80" placeholder="Playlist name"><button id="playlist-create">New</button><button id="playlist-rename">Rename</button><button id="playlist-delete">Delete</button></div>
+            <div class="list-toolbar">
+                <button id="media-import" hidden title="Keep files in Media without playing">+ Files…</button>
+                <button id="media-add" hidden title="Append matching items to queue">+ Results</button>
+                <button id="list-files" title="Add audio, video or GIF without opening a folder">+ Files…</button>
+                <button id="queue-save">Save as playlist</button>
+                <button id="recent-clear">Clear history</button>
+                <button id="list-play">Play playlist</button><button id="queue-clear" hidden>Clear queue</button><span id="list-count"></span></div>
+            <ol id="list-tracks"></ol><button id="list-more" hidden>Show more</button>
+        </div>
+        <div id="album-detail" hidden>
+            <button id="album-back">All albums</button>
+            <h2 id="album-title"></h2>
+            <button id="album-play">Play album</button>
+        </div>
+        <div id="folder-row">
+            <p id="folder-notice" role="status">Choose a folder. Music stays in its original location.</p>
+            <button id="cancel-scan" hidden>Cancel</button>
+        </div>
+        <div id="library-results">
+            <ol id="queue-tracks"></ol>
+            <div id="album-grid" hidden></div>
+            <p id="library-empty" hidden></p>
+            <button id="queue-more" hidden>Show more</button>
+        </div>
+    </section>
+    <section id="radio-library" aria-label="Radio library" hidden>
+        <form id="radio-search-form" class="radio-toolbar">
+            <input id="radio-search" type="search" placeholder="Station name" aria-label="Search radio station name" maxlength="200">
+            <button type="submit">Search</button>
+            <button id="radio-collapse" type="button">Collapse</button>
+        </form>
+        <div class="radio-filters">
+            <input id="radio-genre" placeholder="Genre" aria-label="Radio genre" maxlength="100">
+            <input id="radio-language" placeholder="Language" aria-label="Radio language" maxlength="100">
+            <select id="radio-sort" aria-label="Sort radio stations"><option value="popular">Popular</option><option value="name">Name</option><option value="genre">Genre</option><option value="language">Language</option><option value="country">Country</option><option value="region">Region</option></select>
+        </div>
+        <div class="radio-toolbar" id="radio-location-toolbar"><label for="radio-place">FM city</label><select id="radio-place"><option value="">Device location</option></select><button id="radio-locate" type="button">Refresh location</button><span id="radio-location-label" role="status">Choose a saved city or use device location.</span></div>
+        <div class="radio-toolbar">
+            <button id="radio-all" aria-pressed="true">All stations</button><button id="radio-favorites" aria-pressed="false">Saved stations</button><button id="radio-local" aria-pressed="false">Local stations</button>
+            <button id="radio-retry">Retry stream</button>
+            <label><input type="checkbox" id="radio-noise" checked> Tuning noise</label>
+            <span id="radio-record-status" role="status"></span>
+        </div>
+        <details id="radio-settings">
+            <summary>Custom streams and local frequencies</summary>
+            <form id="radio-custom-form" class="radio-toolbar"><input id="radio-custom-name" placeholder="Station name" aria-label="Custom station name" maxlength="200" required><input id="radio-custom-url" placeholder="https://… direct audio stream" type="url" aria-label="Custom station stream URL" maxlength="4096" required><button type="submit">Add stream</button></form>
+            <p>Local FM reproduces the local broadcast dial using online streams. Internet-only stations stay in All stations. Frequency coverage is partial. Radio refreshes location periodically and after wake/focus; use device location to retry now.</p>
+        </details>
+        <p id="radio-notice" role="status">Loading online stations. Location is used only for the local FM dial.</p>
+        <div id="radio-results"><div id="radio-grid"></div><button id="radio-more" hidden>More stations</button></div>
+        <div id="radio-pending" hidden><span>Unsaved recording</span><button id="radio-save">Save as…</button><button id="radio-discard">Discard</button></div>
+    </section>
+    <script src="player_timeline.js"></script>
+    <script src="renderer.js"></script>
+    <script src="library_view.js"></script>
+    <script src="library_ui.js"></script>
+    <script src="playlist_ui.js"></script>
+    <script src="vinyl_ui.js"></script>
+    <script src="local_audio.js"></script>
+    <script src="audio_rack.js"></script>
+    <script src="gif_timeline.js"></script>
+    <script src="gif_player.js"></script>
+    <script src="player_input.js"></script>
+    <script src="video_view.js"></script>
+    <script src="local_controls.js"></script>
+    <script src="direct_media.js"></script>
+    <script src="radio_audio.js"></script>
+    <script src="radio_verifier.js"></script>
+    <script src="radio_ui.js"></script>
+    <script src="recording_ui.js"></script>
+    <dialog id="quick-note" class="tf-panel">
+        <form method="dialog">
+            <label for="quick-text">Note · <span id="quick-time"></span></label>
+            <input id="quick-text" required maxlength="4096" autocomplete="off" placeholder="Add a review note…">
+            <button value="save">Save</button><button value="cancel" formnovalidate>Cancel</button>
+        </form>
+    </dialog>
+    <div id="range-preview" hidden><canvas width="160" height="90"></canvas><span></span></div>
+    <script src="range_ui.js"></script>
+    <script src="quick_note.js"></script>
+</body>
+
+</html>
