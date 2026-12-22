@@ -33,6 +33,6 @@ assert (kit/'Browser/tonfeld-jobs').read_bytes()==(kit/'MCP/Browser/app/tonfeld-
 print('PASS versions and native components')
 PY
 python3 audit.py "$kit"
-python3 -Bu smoke.py "$kit" bins studio browser reader video
+python3 -Bu smoke.py "$kit" bins studio browser renderer reader video
 bash export.sh "$kit"
 python3 audit.py "$kit"
