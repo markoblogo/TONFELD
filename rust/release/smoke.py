@@ -65,6 +65,7 @@ def ui(mode):
  sample=q/'sample.mp4'
  run(root/'bin/ffmpeg','-v','error','-f','lavfi','-i','testsrc2=s=640x360:r=30:d=3','-f','lavfi','-i','sine=frequency=440:duration=3','-threads','2','-c:v','libx264','-preset','ultrafast','-c:a','aac',sample)
  opts=dict(TF_R3C_OUT=str(q),TF_R3C_TEST=str(sample),TF_R3G_SINGLE='1')
+ if os.getenv('GITHUB_ACTIONS')=='true':opts['TF_R6_SOFTWARE']='1'
  if mode=='reader':opts['TF_R3K_TEST']=str(q/'books')
  else:opts['TF_R6_UI']='1'
  log=run(root/'TONFELD PLAYER R6-D.app/Contents/MacOS/PLAYER',extra=opts,limit=15)

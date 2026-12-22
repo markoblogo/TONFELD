@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 work=${1:?absolute build directory}
-name=TONFELD-0.42.0-610-arm64.zip
+name=TONFELD-0.42.0-611-arm64.zip
 (cd "$work"; shasum -a 256 -c "$name.sha256")
 dest=$(mktemp -d "$work/check.XXXXXX")
 unzip -q "$work/$name" -d "$dest"
@@ -14,7 +14,7 @@ from pathlib import Path
 import hashlib,sys,json,plistlib
 kit=Path(sys.argv[1])
 meta=json.loads((kit/'build.json').read_text())
-assert meta['version']=='0.42.0' and meta['build']=='610'
+assert meta['version']=='0.42.0' and meta['build']=='611'
 for role in ('PLAYER','Browser'):
     app=kit/f'TONFELD {role} R6-D.app/Contents'
     info=plistlib.loads((app/'Info.plist').read_bytes())
@@ -33,6 +33,6 @@ assert (kit/'Browser/tonfeld-jobs').read_bytes()==(kit/'MCP/Browser/app/tonfeld-
 print('PASS versions and native components')
 PY
 python3 audit.py "$kit"
-python3 -Bu smoke.py "$kit" bins studio browser video reader
+python3 -Bu smoke.py "$kit" bins studio browser reader video
 bash export.sh "$kit"
 python3 audit.py "$kit"
