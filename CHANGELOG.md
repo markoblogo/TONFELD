@@ -1,5 +1,10 @@
 # TONFELD changelog
 
+## 0.42.2 · Unreleased
+
+- Start internet radio from the PLAYER menu bar icon. Choose Lo-Fi, Focus, Ambient, Jazz, Nature or Sleep.
+- Change stations, save favorites, adjust volume and set a sleep timer while the radio window stays hidden.
+
 ## [0.42.1](docs/releases/v0.42.1.md) · Unreleased
 
 - Use one version for the Browser MCP executor and its Rust bridge.

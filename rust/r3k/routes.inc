@@ -22,6 +22,8 @@
     NSTask *task=[NSTask new];
     task.executableURL=[NSURL fileURLWithPath:[[root stringByAppendingPathComponent:@"electron"] stringByResolvingSymlinksInPath]];
     task.arguments=@[[root stringByAppendingPathComponent:browser?@"Browser":@"Sources"],@"--preview-test",item.tag==4?@"--source-studio":item.tag==2?@"--source-ytm":@"--source-radio"];
+    if(item.tag==1 && [item.representedObject isKindOfClass:NSString.class])
+        task.arguments=[task.arguments arrayByAddingObject:[@"--quick-radio=" stringByAppendingString:item.representedObject]];
     if(testing){
         NSMutableDictionary *env=NSProcessInfo.processInfo.environment.mutableCopy;
         env[@"TF_R3K_QA"]=@"1";task.environment=env;
@@ -55,7 +57,7 @@
             dispatch_async(dispatch_get_main_queue(),^{
                 if(!self->attached||self->service!=child)return;
                 if(self->testing)fprintf(stderr,"Source exited %d after %.3f s\n",child.terminationStatus,NSProcessInfo.processInfo.systemUptime-self->start);
-                self->service=nil;[self->window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
+                self->service=nil;self->radioStatus.visible=YES;[self->window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
 #ifdef TF_R4C1
                 if(item.tag==4&&(child.terminationStatus==41||child.terminationStatus==42)){
                     [self online:[self->sourceMenu itemAtIndex:child.terminationStatus-40]];return;
@@ -72,7 +74,7 @@
     });
 #endif
     if(testing)fprintf(stderr,"Source launched after %.3f s\n",NSProcessInfo.processInfo.systemUptime-start);
-    if(!browser)[window orderOut:nil];
+    if(!browser){radioStatus.visible=NO;[window orderOut:nil];}
     if(testing&&browser)browserQA=task;
 }
 -(BOOL)applicationShouldHandleReopen:(NSApplication*)app hasVisibleWindows:(BOOL)visible {
@@ -97,6 +99,19 @@
     for(NSString *title in titles){
         NSMenuItem *it=[sourceMenu addItemWithTitle:title action:i?@selector(online:):@selector(showBook:) keyEquivalent:@[@"r",@"d",@"y",@"b",@"s"][i]];
         it.keyEquivalentModifierMask=NSEventModifierFlagCommand|NSEventModifierFlagShift;it.target=self;it.tag=i++;
+    }
+    if(!testing && !radioStatus){
+        radioStatus=[NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
+        radioStatus.button.image=[NSImage imageWithSystemSymbolName:@"radio" accessibilityDescription:@"TONFELD Radio"];
+        if(!radioStatus.button.image)radioStatus.button.title=@"FM";
+        NSMenu *radio=[[NSMenu alloc] initWithTitle:@"TONFELD Radio"];
+        for(NSString *name in @[@"Open Radio",@"Lo-Fi",@"Focus",@"Ambient",@"Jazz",@"Nature",@"Sleep"]){
+            NSMenuItem *radioItem=[radio addItemWithTitle:name action:@selector(online:) keyEquivalent:@""];
+            radioItem.target=self;radioItem.tag=1;
+            if([name isEqualToString:@"Open Radio"])[radio addItem:NSMenuItem.separatorItem];
+            else radioItem.representedObject=name;
+        }
+        radioStatus.menu=radio;
     }
     [sourceMenu addItem:NSMenuItem.separatorItem];
 #ifdef TF_R6A1

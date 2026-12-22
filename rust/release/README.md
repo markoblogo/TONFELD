@@ -1,4 +1,4 @@
-# Native Mac development build 0.42.1 (614)
+# Native Mac development build 0.42.2 (615)
 
 Build 613 is the published 0.42.0 package. Use its tagged checkout to reproduce the historical procedure.
 

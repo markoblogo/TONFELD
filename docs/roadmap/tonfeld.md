@@ -6,7 +6,11 @@
 
 Keep the native PLAYER, independent Browser, STUDIO and both MCP services compatible with existing profiles and file associations. Clean up visible labels while preserving bundle identifiers, storage keys, on-disk names and the shared folder layout. Verify the installed pair separately from the next build. Check a fresh MCP connection after replacement, the production downloader, upgrade, reverse swap and return. Confirm authentication with the owner before replacing a live profile.
 
-## 0.42.x · PLAYER → RADIO
+## 0.42.2 · PLAYER → RADIO (local preview)
+
+With PLAYER running, choose the radio icon in the Mac menu bar. Open Radio shows the directory and recording controls. A mood starts a stream with the window hidden. Use Show Radio to inspect the station or Return to PLAYER to exit. Sleep pauses playback only. Station availability depends on the directory. Focus uses chillout stations.
+
+Design references include [Radiola](https://github.com/SokoloffA/radiola) for menu bar playback and AuraFi for presets. No station collection is imported automatically.
 
 Replace the everyday workflow of [AuraFi](https://ariv.one/tools/) using the existing radio transport. Compare behavior with [Ariv's description of stored settings](https://ariv.one/privacy). Implement an original menu bar control with one-click playback while the main window is hidden. Offer lo-fi, focus, ambient, jazz, nature and sleep stations. Include favorites, volume, sleep timer, next station and unavailable-stream recovery.
 

@@ -7,7 +7,7 @@ here = Path(__file__).resolve().parent
 repo = here.parents[1]
 app = repo/'app'
 work, python, yt = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
-version, build = (here/'VERSION').read_text().strip(), '614'
+version, build = (here/'VERSION').read_text().strip(), '615'
 kit = work/'stage/TONFELD R6-D'
 kit.mkdir(parents=True)
 player = kit/'TONFELD PLAYER R6-D.app/Contents'

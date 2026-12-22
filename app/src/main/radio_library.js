@@ -117,9 +117,11 @@ class RadioLibrary {
         return [...dial.values()].sort((a, b) => a.frequency - b.frequency || a.name.localeCompare(b.name));
     }
     snapshot() { return { stations: distinctStations([...this.stations.values()].filter((s) => this.usable(s) && (this.isFavorite(s.id) || s.custom))).map((s) => this.public(s)), local: this.local(), location: this.location, selectedPlaceId:this.selectedPlaceId, places:this.places.available().map(({id,label,countrycode,stations})=>({id,label,countrycode,count:stations.length})), fmCoverage: { partial: true, mapped: this.broadcasts().length, source: this.placeArea?.source || '', warning: this.placeWarning, attribution: this.placeArea?.attribution || '' } }; }
-    async search(query = {}) {
-        this.searchController?.abort(); this.searchController = new AbortController();
-        const controller = this.searchController;
+    async search(query = {}, controller = null) {
+        if (!controller) {
+            this.searchController?.abort();
+            controller = this.searchController = new AbortController();
+        }
         const offset = Math.max(0, Math.min(1000, Number(query.offset) || 0));
         const cachedPage = () => {
             const stations = filterStations(distinctStations([...this.stations.values()].filter((s) => this.usable(s) && (query.view !== 'favorites' || this.isFavorite(s.id)))), query);

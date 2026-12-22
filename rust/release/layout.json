@@ -334,6 +334,7 @@
   "Sources/src/main/quick_tools.js": "app/src/main/quick_tools.js",
   "Sources/src/main/radio_frequency_provider.js": "app/src/main/radio_frequency_provider.js",
   "Sources/src/main/radio_library.js": "app/src/main/radio_library.js",
+  "Sources/src/main/radio_menu.js": "rust/release/src/Sources/src/main/radio_menu.js",
   "Sources/src/main/radio_network.js": "app/src/main/radio_network.js",
   "Sources/src/main/radio_places.js": "app/src/main/radio_places.js",
   "Sources/src/main/radio_player.js": "app/src/main/radio_player.js",

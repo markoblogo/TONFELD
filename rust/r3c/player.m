@@ -53,6 +53,7 @@ extern NSDictionary *tfCaption(NSInteger);
     NSMenu *sourceMenu;
     NSButton *localSource;
     NSTask *service,*browserQA;
+    NSStatusItem *radioStatus;
     BOOL readerMini;
 #endif
     NSMutableArray *remoteTargets;
