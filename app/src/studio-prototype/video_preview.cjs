@@ -137,4 +137,4 @@ function preview(tool,files){
     }
     return {play,read,proxy,overview,cancel,close,source};
 }
-module.exports={preview,stamp};
+module.exports={preview,stamp,fit};

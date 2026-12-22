@@ -1,4 +1,5 @@
 'use strict';
+const composition=import('./video_composition.mjs');
 const {execFile}=require('node:child_process');
 const {randomUUID}=require('node:crypto');
 const fs=require('node:fs/promises');
@@ -26,7 +27,9 @@ async function probe(file,tool,plan){
     if(!Number.isSafeInteger(frames)||frames<=0)throw Error('Invalid video duration');
     if(a&&(!Number.isFinite(+a.duration)||Math.abs(a.duration-v.duration)>den/num||
         !(Math.abs(+a.start_time-v.start_time)<.001)))throw Error('Audio and video boundaries differ');
-    return {num,den,frames,vfr,audio:!!a,name:path.basename(file),width:v.width,height:v.height,index:v.index};
+    const rotation=Number(v.side_data_list?.find(x=>x.rotation!=null)?.rotation||0);
+    const aspect=Math.abs(rotation)%180===90?v.height/v.width:v.width/v.height;
+    return {aspect,num,den,frames,vfr,audio:!!a,name:path.basename(file),width:v.width,height:v.height,index:v.index};
 }
 function session(pick,tool){
     const files=new Map(),undo=[],redo=[];
@@ -42,7 +45,9 @@ function session(pick,tool){
         if(busy)throw Error('Editor busy');
         busy=true;
         try{
-            const op=cmd.op;
+            const {op,details}=cmd;
+            const {blank,change,afterCut}=await composition;
+            current.scene??=blank();
             if(op==='undo'||op==='redo'){
                 const [from,to]=op==='undo'?[undo,redo]:[redo,undo];
                 if(from.length){to.push(current);current=from.pop();}
@@ -56,7 +61,7 @@ function session(pick,tool){
                 const mapped=meta.vfr&&!copy;
                 const filter=mapped?require('./video_stream.cjs').grid(meta):'';
                 return run(tool('ffmpeg'),[...local,...(mapped?['-noaccurate_seek']:[]),'-ss',sec.toFixed(8),'-i',copy||file,'-map',copy?'0:v:0':'0:'+meta.index,
-                    '-frames:v','1','-vf',filter+'scale=640:-2','-f','image2pipe','-c:v','mjpeg','pipe:1']);
+                    '-frames:v','1','-vf',filter+require('./video_preview.cjs').fit,'-f','image2pipe','-c:v','mjpeg','pipe:1']);
             }else if(op!=='state'){
                 let source;
                 if(op==='append'){
@@ -67,8 +72,10 @@ function session(pick,tool){
                     source={file,meta,stamp:await stamp(file)};
                     cmd={op,...meta,asset:randomUUID()};
                 }else cmd={op,id:cmd.id,at:cmd.at};
-                const next=JSON.parse(await run(planner,[],JSON.stringify([current.plan,cmd])));
+                const next=op==='compose'?{...current,scene:change(current.scene,current.plan,details)}:
+                    JSON.parse(await run(planner,[],JSON.stringify([current.plan,cmd])));
                 if(next.error)throw Error(next.error);
+                if(op!=='compose')next.scene=afterCut(current.scene,next.plan,cmd);
                 if(source)files.set(cmd.asset,source);
                 undo.push(current);
                 if(undo.length>64)undo.shift();

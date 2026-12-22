@@ -1,0 +1,47 @@
+module.exports=async wc=>{
+ const assert=require('node:assert/strict');
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const js=s=>wc.executeJavaScript(s,true);
+ await wait(350);
+ require('electron').dialog.showOpenDialog=async()=>({filePaths:[process.cwd()+'/pattern.mov']});
+ await js("document.getElementById('video-edit').onclick()");
+ await js("document.getElementById('vi').onclick()");
+ const status=()=>js("document.getElementById('vs').textContent");
+ console.log(await status());
+ const get=()=>js("studio.command('video-edit',{op:'state'})");
+ assert.equal((await get()).audio[0].end,48048);
+ for(let i=0;i<20&&!await js("document.getElementById('vcopy').textContent.includes('✓')");i++)await wait(100);
+ await wait(350);
+ assert.equal(await js("document.getElementById('vcopy').textContent"),'Proxy ✓');
+ const run=s=>js('(()=>{const $=id=>document.getElementById(id);'+s+'})()');
+ const click=id=>run("return $('"+id+"').onclick()");
+ await run("$('vp-zoom').value=110;$('vp-left').value=6;return $('vkey').onclick()");
+ await run("$('vtext').click();$('vbody').value='TONFELD';return $('vwrite').onclick()");
+ await run("$('vkind').value='subtitle';$('vbody').value='Монтаж · Studio Video';return $('vwrite').onclick()");
+ console.log(await status());
+ assert.equal((await get()).scene.cues.length,2);
+ const history=op=>js('document.querySelector("[data-edit='+op+']").onclick()');
+ await history('undo');assert.equal((await get()).scene.cues.length,1);
+ await history('redo');assert.equal((await get()).scene.cues.length,2);
+ for(const ratio of ['9:16','1:1','16:9']){
+    await run("const s=$('vratio');s.value='"+ratio+"';return s.onchange({target:s})");
+    await run("$('vd').dispatchEvent(new KeyboardEvent('keydown',{key:'Home'}))");
+    await click('vfill');
+    await wait(300);
+    const dims=await run("return [$('vm').width,$('vm').height]");
+    assert.equal(dims[0]/dims[1],ratio.split(':').reduce((a,b)=>a/b));
+    const signature=()=>run("const c=$('vm');const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let count=0;for(let i=0;i<p.length;i+=40)if(p[i]>170&&p[i+1]>170&&p[i+2]>170)count++;return count");
+    const still=await signature();
+    await click('vplay');
+    for(let n=0;n<12&&await run("return parseInt($('vt').textContent)")<3;n++)await wait(45);
+    assert.ok(await run("return parseInt($('vt').textContent)>=3"));
+    const live=await signature();
+    console.log('bright pixels',still,live);
+    assert.ok(still>30&&live>30);
+    console.log(ratio,await status(),await run("return $('vt').textContent"));
+    assert.ok(await run("return $('vscreen').currentTime>0"));
+    require('fs').writeFileSync('compose-'+ratio.replace(':','-')+'.png',(await wc.capturePage()).toPNG());
+    await click('vplay');
+ }
+ console.log('PASS composition');
+};

@@ -68,3 +68,15 @@ Short checks from the staged kit:
 - check-seam.cjs in the muted hidden harness with seam.mov (10.8 seconds at 25 fps, 48 kHz tone). At 2×, one initial waiting event at zero, playing at zero and ended at 10.801. No mid-stream waiting or stalls. This does not measure physical output.
 - node check-sync.cjs and node check-sync.cjs --vfr. For vfr.mov start with one second at 30 fps, white frame 12 and otherwise black. Drop odd frames before frame 18 without renumbering timestamps, retain 48 kHz PCM with tone onset at 19200. After split and three-frame gap, flash at 15, held at 16, threshold at 24003 with both picture paths.
 - node --test rust/video/stream.test.cjs from repo root. One hour of synthetic samples uses a reused 64000-byte block. This is a bounded aggregation check, not a one-hour playback measurement.
+
+## 0.44-D · composition preview
+
+Stage video_composition.mjs with the updated studio-prototype modules, index and stylesheet. The renderer uses the same canvas paint function for stills and live frames. It removes preview padding before applying source crop, rotation, scaled fit and translation. Choose 16:9, 9:16 or 1:1, select a V1 clip and place the cursor inside it. Fill calculates centered cover up to 500%. Apply sets a fixed transform. Key adds or replaces a source-time point. Numeric parameters interpolate linearly. Reset clears the picture settings including the transition. A dip belongs to the incoming clip. Each side is capped at half its clip. Splitting preserves the motion curve without creating another dip.
+
+Text uses independent title and subtitle lanes in project frames. The out frame is exclusive. Choose an existing entry to edit it. SRT imports UTF-8 literal text with timestamps rounded to project frames. Same-lane overlaps and out-of-range imports reject the entire batch. Limit 1 MiB, 2000 cues combined and 300 characters per cue. Review cues after shortening an edit. Text does not ripple with picture edits.
+
+Composition shares session undo/redo with cuts. The encoded preview stream remains clean. Canvas effects are visible in STUDIO only. Persistence, export and MCP integration are pending. The paused JPEG and playing WebM are different encodings, so pixel equality is not assumed.
+
+References: [Kdenlive transforms](https://docs.kdenlive.org/en/compositing/compositions/composite_and_transform.html), [subtitle lanes](https://docs.kdenlive.org/en/effects_and_filters/subtitles.html), [fades](https://docs.kdenlive.org/en/effects_and_filters/video_effects/motion/fade_out.html).
+
+Run node --test rust/video/*.test.* and check-compose.cjs in the muted isolated C harness with pattern.mov. The latter checks three canvas sizes, advancing playback, sampled bright pixel counts, titles, subtitles and history. It does not measure sustained presentation rate.

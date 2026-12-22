@@ -118,7 +118,23 @@
 <footer><span id="status" role="status">Open a video to start a review.</span></footer>
 <dialog id="vd" aria-label="Video editor">
 <div><strong>STUDIO / VIDEO</strong><button id="vi">+ Import</button><button id="vplay">▶ Play</button><button id="vcopy">Proxy</button><span id="vs">Session only</span><button id="vx">Back to review</button></div>
-<canvas id="vm" width="640" height="360"></canvas>
+<div id="vstage"><canvas id="vm" width="960" height="540"></canvas>
+<aside id="vpanel">
+<div><strong>Canvas</strong> <select id="vratio" aria-label="Canvas ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></div>
+<nav><button id="vimage">Picture</button> <button id="vtext">Text</button></nav>
+<div id="vpic"><div><button id="vfill">Fill</button> <small>Crop &amp; size % · Turn °</small></div><div id="vfields"></div>
+<button id="vapply">Apply</button> <button id="vkey">◆ Key</button> <button id="vdrop">− Key</button>
+<div><select id="vkeys" aria-label="Keyframes"></select> <button id="vreset">Reset</button></div>
+<label>At cut <select id="vfade"><option value="none">Cut</option><option value="black">Dip to black</option><option value="white">Dip to white</option></select></label>
+<label>Side (f) <input id="vdur" type="number" min="1" max="120" value="6"></label> <button id="vset">Set</button></div>
+<div id="vwords" hidden>
+<select id="vcues" aria-label="Text clips"></select>
+<select id="vkind" aria-label="Type"><option value="title">Title</option><option value="subtitle">Subtitle</option></select>
+<textarea id="vbody" aria-label="Text" rows="3" maxlength="300" placeholder="Enter text"></textarea>
+<label>In (f) <input id="vstart" type="number" min="0"></label>
+<label>Out (f) <input id="vend" type="number" min="1"></label>
+<div><button id="vwrite">Add</button> <button id="vremove">Delete</button> <button id="vimport">+ SRT</button><input id="vsrt" type="file" accept=".srt" hidden></div></div>
+</aside></div>
 <div><strong id="vt"></strong><button data-edit="split">Split</button><button data-edit="in">Trim left</button><button data-edit="out">Trim right</button><button data-edit="unlink">Unlink</button><button data-edit="link">Link</button><button data-edit="delete">Delete</button><button data-edit="undo">Undo</button><button data-edit="redo">Redo</button><button id="vz">−</button><button id="vp">+</button></div>
 <section><canvas id="vl" height="184"></canvas></section>
 <footer>Click to seek · Drag to move · ← → Frame · S Split · ⌘Z Undo · Edits last until you quit</footer>

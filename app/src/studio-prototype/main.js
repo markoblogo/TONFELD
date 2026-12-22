@@ -159,6 +159,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         '/audio_editor.mjs': [path.join(__dirname, 'audio_editor.mjs'), 'text/javascript'],
         '/audio_capture.mjs': [path.join(__dirname, 'audio_capture.mjs'), 'text/javascript'],
         '/audio_spectrum.mjs': [path.join(__dirname, 'audio_spectrum.mjs'), 'text/javascript'],
+        '/video_composition.mjs': [path.join(__dirname,'video_composition.mjs'),'text/javascript'],
         '/video_editor.mjs': [path.join(__dirname,'video_editor.mjs'),'text/javascript'],
         '/audio_pcm.mjs': [path.join(__dirname, 'audio_pcm.mjs'), 'text/javascript'],
         '/renderer.mjs': [path.join(__dirname, 'renderer.mjs'), 'text/javascript'],
