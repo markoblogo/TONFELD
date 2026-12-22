@@ -1,0 +1,32 @@
+# STUDIO Video · 0.44-A architecture decision
+
+Status: isolated reference model. No application registration, renderer, migration, new MCP tool or shipping format yet. The JavaScript model is an executable specification for the Rust planner. Keep one production planner shared by the desktop and MCP.
+
+## Donors and decisions
+
+- [OpenTimelineIO ranges](https://opentimelineio.readthedocs.io/en/v0.17.0/tutorials/time-ranges.html) — separate available source range, selection in source and placement in parent. Interchange can come later.
+- [MLT](https://www.mltframework.org/docs/mltxml/) — separate sources, tracks and composition. Use existing FFmpeg jobs, with no second playback framework.
+- [Kdenlive proxies](https://docs.kdenlive.org/en/project_and_asset_management/project_settings/proxy_settings.html) — disposable previews, original files for export. If an original is offline, require relink and verification.
+- [TEMPU](https://github.com/ethanplusai/tempu/blob/main/README.md) — compare a proposed edit with its starting state. [Rushcut](https://github.com/RFingAdam/rushcut) — expose editing operations independently of the rendering backend. Keep TONFELD version checks and explicit export separate from review decisions.
+
+No third-party code or dependencies added.
+
+## Time and editing contract
+
+Video positions are integer frames at a rational project rate. Source and timeline intervals are half-open. A cut at frame k puts k in the right clip. Audio uses absolute 48 kHz sample boundaries rounded once, ties upward. Use differences of mapped boundaries for durations. A linked edit either commits both tracks in one undo step or leaves both unchanged. Project cues remain sample-accurate even between frames. Snap the picture to the nearest frame without rewriting the cue.
+
+The spike supports matching constant frame rates, unity speed, silent layers and optional embedded tonfeld-audio/1. Link indices are append-only for split tests. Before persistence, replace these indices with stable clip IDs independent of source IDs. For mixed rates or variable frame rate, retain stream time base, first PTS and frame presentation index. Resolve each requested time to the source interval containing it. Never infer source timestamps from average FPS. Check actual sync with a flash and click fixture before enabling these imports.
+
+## Integration plan
+
+1. **0.44-B · media and timeline.** Rust owns verified asset identity, stream choices, time conversion and transactions. Desktop owns selection, zoom and drag previews. Import an Audio version as a copy, preserving its markers, lane effects and fades. A silent project needs no fake PCM. Lift the 16-clip ceiling with bounded active-interval mixing and matching validator, storage and MCP limits before long edits. Keep legacy Audio documents readable. Test linked move, trim, split, unlink, undo and reopen.
+2. **0.44-C · playback.** Share one immutable edit plan between preview and export. Reuse waveform peaks and lane-before-master processing. Cache thumbnails and proxies by source identity, stream and settings. Cancel stale seeks. Compare original and proxy frames at cuts. Test short VFR, rotation and disconnected Work cases.
+3. **0.44-D · composition.** Evaluate layers bottom-up by lane, black for gaps, explicit transitions for overlaps. Add canvas presets, transforms, titles, subtitles, speed curves and keyframes. Verify 16:9 and 9:16 fixtures.
+4. **0.44-E · persistence and automation.** Reuse two rotating drafts, immutable versions and source verification in a separate video namespace. Record only confirmed edits. GUI and MCP submit the same typed operations with base revision and operation ID. Reject stale edits, return the previous result on retry. Preview a proposed revision before applying. Export separately with cancellation, temporary output, verification and atomic publication. No raw shell, microphone or implicit FW send.
+5. **0.44-F · acceptance.** Compare rendered frames and PCM from identical desktop and MCP edits. Exercise recovery, relinking and rollback on copies. Require independent FW and owner checks before the combined update.
+
+Run from repository root with Node:
+```sh
+node --test rust/video/timeline.test.mjs rust/audio/{editor.test.mjs,spectrum.test.mjs,recovery.test.cjs}
+```
+The hour check samples mathematical boundaries at six rates. It does not decode an hour of footage or measure real playback.

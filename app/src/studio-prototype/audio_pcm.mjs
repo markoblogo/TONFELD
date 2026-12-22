@@ -87,3 +87,13 @@ export async function mix(clips,sources,from,to){
     }
     return pair;
 }
+
+// Preserve the original gain envelope on both sides of a timeline cut.
+export function splitPCM(c,at){
+    const offset=at-c.at,cut=c.start+offset;
+    if(!Number.isSafeInteger(at)||offset<=0||cut>=c.end)throw Error('INVALID_CUT');
+    return [
+        {...c,end:cut,right:(c.right||0)+c.end-cut},
+        {...c,at,start:cut,left:(c.left||0)+offset}
+    ];
+}

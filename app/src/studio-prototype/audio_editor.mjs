@@ -1,4 +1,4 @@
-import {openPCM,scan,mix,rate,overview,amplitude} from './audio_pcm.mjs';
+import {openPCM,scan,mix,rate,overview,amplitude,splitPCM} from './audio_pcm.mjs';
 const $=id=>document.getElementById('au-'+id);
 const desk=document.getElementById('audio-desk'), canvas=$('grid'), scroll=$('scroll');
 const g=canvas.getContext('2d'), sources=[], history=[], future=[];
@@ -222,9 +222,8 @@ canvas.onlostpointercapture=()=>{
 };
 $('split').onclick=()=>{
     stop();checkpoint();
-    const c=clips[selected],cut=c.start+head-c.at;
-    clips.splice(selected+1,0,{...c,at:head,start:cut,left:(c.left||0)+cut-c.start});
-    c.right=(c.right||0)+c.end-cut;c.end=cut;selected++;range=null;draw();
+    clips.splice(selected,1,...splitPCM(clips[selected],head));
+    selected++;range=null;draw();
 };
 $('trim').onclick=()=>{
     stop();checkpoint();

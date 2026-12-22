@@ -40,6 +40,8 @@ Target Audacity workflows. Evaluate WaveSurfer.js and cached peaks for long reco
 
 ## 0.44 · STUDIO Video
 
+[0.44-A architecture and checks](../../rust/video/README.md) · isolated linked-cut model. Next is 0.44-B, media import and linked editing with stable clip identities.
+
 Target everyday ChatCut workflows. Build a nondestructive timeline, titles, subtitles, transforms, speed, transitions, keyframes and aspect presets. Share audio markers with video edits. Study TEMPU's agent workflow and compare it with the existing review and export commands. Check project reopen, media relinking and matching GUI and MCP output.
 
 ## 0.45 · STUDIO Photo
