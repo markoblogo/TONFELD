@@ -80,3 +80,23 @@ Composition shares session undo/redo with cuts. The encoded preview stream remai
 References: [Kdenlive transforms](https://docs.kdenlive.org/en/compositing/compositions/composite_and_transform.html), [subtitle lanes](https://docs.kdenlive.org/en/effects_and_filters/subtitles.html), [fades](https://docs.kdenlive.org/en/effects_and_filters/video_effects/motion/fade_out.html).
 
 Run node --test rust/video/*.test.* and check-compose.cjs in the muted isolated C harness with pattern.mov. The latter checks three canvas sizes, advancing playback, sampled bright pixel counts, titles, subtitles and history. It does not measure sustained presentation rate.
+
+## 0.44-E · versions, recovery, MP4 and Studio MCP
+
+Stage the E studio-prototype modules, main.js, index.html, style.css and Rust planner. Install the pinned renderer in rust/video/render with npm ci --ignore-scripts and stage that directory including the native Canvas dependency at Sources/src/studio-prototype/render. Rebuild the isolated MCP bundles. This is a local preview recipe. Release packaging and third-party notices still need review.
+
+New opens a fresh session. Save version records the name and an immutable operation log. Reopen Video to see the latest drafts, choose Recover and save the restored state as a version. The last two successful drafts per editing session are retained separately from manual saves. Each log has a SHA-256 integrity check and is published after file sync. Restoration replays into a separate session before swapping. Source identity uses filesystem metadata, not content hashes. Keep originals in place. Relinking, portable archives and recovery of pending edits are not implemented. Limits are 4096 operations and 8 MiB per log. Replay time grows with edit count.
+
+Export MP4 renders original media through the common composition function, H.264 and stereo AAC. Landscape is 1920×1080, vertical 1080×1920, square 1440×1440. The output folder must support hard links. Publication verifies stream metadata, frame count, duration and source identity, then links the completed file under a unique name. The 48 decoder-input limit remains. Temporary space is needed for PCM and intermediate video. System fonts and rasterization may differ from the live browser canvas.
+
+### Framewright · isolated preview
+
+Run studio_diagnostics first. studio_video accepts create, edit, open, list and export. Use only approved Input basenames. Projects stay under the agent Output/Video root and MP4s under Output. Desktop projects are separate. Use the returned version for subsequent requests. Edit forks its base. An interrupted or failed batch may leave intermediate drafts. Export is synchronous. Timeline times are frame numbers with exclusive ends.
+
+    {"action":"create","name":"Demo","steps":[{"op":"append","file":"pattern.mov"},{"op":"compose","details":{"action":"format","ratio":"9:16"}}]}
+    {"action":"edit","version":"<base>","steps":[{"op":"split","id":1,"at":15},{"op":"compose","details":{"action":"fade","id":2,"duration":4,"color":"white"}}]}
+    {"action":"export","version":"<edited>"}
+
+QA uses check-save.cjs twice with the same isolated profile and qa/Input/pattern.mov. Run check-recovery.cjs from the staged kit. Run node rust/video/check-mcp.cjs KIT KIT/qa from the repo. Fixture is the C test pattern. The GUI recovery export and equivalent MCP title export produced the same SHA-256. A separate motion test decodes the dip and compares frames 15 and 25. This is not independent FW acceptance.
+
+References: [Kdenlive backups](https://docs.kdenlive.org/en/project_and_asset_management/file_management/folder_structure.html), [Remotion frame rendering](https://www.remotion.dev/docs/renderer/render-frames), [Rushcut agent commands](https://github.com/RFingAdam/rushcut).

@@ -253,6 +253,50 @@ tool('studio_audio','Import a local Input basename, list/open saved versions, sa
         }
     });
 });
+const videoStep=z.object({
+    op:z.enum(['append','split','in','out','move','delete','link','unlink','compose']),
+    file:file.optional(),id:frame.optional(),at:frame.optional(),
+    details:z.object({
+        action:z.enum(['format','text','remove','fade','base','key','drop','reset']),
+        ratio:z.enum(['16:9','9:16','1:1']).optional(),
+        index:z.number().int().min(-1).optional(),kind:z.enum(['title','subtitle']).optional(),
+        start:frame.optional(),end:frame.optional(),text:z.string().max(300).optional(),
+        color:z.enum(['black','white','none']).optional(),duration:frame.optional(),
+        id:frame.optional(),at:frame.optional(),
+        value:z.object({zoom:z.number(),angle:z.number(),x:z.number(),y:z.number(),
+            left:z.number(),right:z.number(),top:z.number(),bottom:z.number()}).strict().optional()
+    }).strict().optional()
+}).strict();
+let rendering=false;
+tool('studio_video','Create from Input MP4/MOV basename using append. Edit forks a version. Use integer timeline frames, exclusive ends. Compose takes details. Text index -1 adds a cue. Export a pinned version to Output as H.264/AAC MP4.',{
+    action:z.enum(['create','edit','list','open','export']),version:z.string().max(110).optional(),
+    name:z.string().trim().min(1).max(100).optional(),steps:z.array(videoStep).min(1).max(64).optional()
+},async data=>{
+    if(rendering)throw Object.assign(Error(),{code:'VIDEO_BUSY'});
+    const edit=require('../app/src/studio-prototype/video_projects.cjs').store({
+        root:path.join(agent.output,'Video'),input:agent.input,output:agent.output,tool:runtime.mediaTool
+    });
+    rendering=true;
+    try{
+        if(data.action==='list')return await edit({op:'list'});
+        if(data.action!=='create'){
+            if(!data.version)throw Object.assign(Error(),{code:'VERSION_REQUIRED'});
+            const state=await edit({op:'open',version:data.version});
+            if(data.action==='open')return state;
+            if(data.action==='export'){
+                const result=await edit({op:'export'});
+                return {...result,version:data.version,output:path.basename(result.output)};
+            }
+        }
+        if(!data.steps||(data.action==='create'&&data.steps[0].op!=='append'))throw Object.assign(Error(),{code:'STEPS_REQUIRED'});
+        for(const step of data.steps){
+            if(step.op==='append'&&!step.file)throw Object.assign(Error(),{code:'INVALID_FILE'});
+            await edit(step);
+        }
+        const state=await edit({op:'save',name:data.name});
+        return {version:state.revision,plan:state.plan,scene:state.scene};
+    }finally{rendering=false;await edit.close();}
+});
 async function close() {
   await audio.close();
   await agent.close();

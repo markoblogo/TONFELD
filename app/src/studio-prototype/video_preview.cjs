@@ -79,7 +79,7 @@ function preview(tool,files){
             return true;
         }catch(e){await fs.rm(dest,{force:true});throw e;}
     }
-    async function play({clips,num,den},at,useProxy){
+    async function play({clips,num,den},at,useProxy,render=false){
         const total=Math.max(...clips.map(c=>c.at+c.end-c.start));
         if(!Number.isSafeInteger(at)||at<0||at>=total)throw Error('Invalid start');
         cancel('play');
@@ -121,6 +121,8 @@ function preview(tool,files){
             filters.push(parts.join('')+'concat=n='+parts.length+(video?':v=1:a=0,setpts=N*'+den+'/('+num+'*TB)[v]':':v=0:a=1[a]'));
         }
         if(ticket!==generation||closed)throw Error('Stopped');
+        if(render)return {args:[...common,...args,'-filter_complex_threads','2','-filter_complex',
+            filters.join(';').replaceAll('640:360','1920:1080').replaceAll('640x360','1920x1080')],fps,total};
         active=stream(tool('ffmpeg'),[...common,...args,'-filter_complex_threads','2','-filter_complex',filters.join(';'),
             '-map','[v]','-map','[a]','-r',fps,'-c:v','libvpx-vp9','-deadline','realtime','-cpu-used','7',
             '-threads','2','-b:v','1500k','-c:a','libopus','-g','15','-lag-in-frames','0','-f','webm','-cluster_time_limit','250','pipe:1'],jobs,'play');

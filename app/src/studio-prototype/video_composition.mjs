@@ -93,9 +93,9 @@ export function opacity(scene,clips,c,t){
         if(distance<span)return {color:fade.color,alpha:1-distance/span};
     }
 }
-export function paint(ctx,state,at,image){
+export function paint(ctx,state,at,image,resolution=1){
     const scene=state.scene,clips=state.plan.clips;
-    const [w,h]=formats[scene.ratio];
+    const [w,h]=formats[scene.ratio].map(n=>n*resolution);
     if(ctx.canvas.width!==w||ctx.canvas.height!==h){ctx.canvas.width=w;ctx.canvas.height=h;}
     ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
     const c=clips.find(v=>v.video&&v.at<=at&&at<v.at+v.end-v.start);
@@ -103,12 +103,13 @@ export function paint(ctx,state,at,image){
         const p=pose(scene.looks[c.id],c.start+at-c.at);
         const m=state.assets[c.asset];
         const ar=m.aspect||m.width/m.height;
-        const sw=Math.min(640,360*ar),sh=Math.min(360,640/ar);
+        const iw=image.videoWidth||image.width||640,ih=image.videoHeight||image.height||360;
+        const sw=Math.min(iw,ih*ar),sh=Math.min(ih,iw/ar);
         const cw=sw*(100-p.left-p.right)/100,ch=sh*(100-p.top-p.bottom)/100;
         const rad=p.angle*Math.PI/180,cos=Math.abs(Math.cos(rad)),sin=Math.abs(Math.sin(rad));
         const scale=p.zoom/100*Math.min(w/(cw*cos+ch*sin),h/(cw*sin+ch*cos));
         ctx.save();ctx.translate(w*(.5+p.x/100),h*(.5+p.y/100));ctx.rotate(rad);
-        ctx.drawImage(image,(640-sw)/2+sw*p.left/100,(360-sh)/2+sh*p.top/100,cw,ch,
+        ctx.drawImage(image,(iw-sw)/2+sw*p.left/100,(ih-sh)/2+sh*p.top/100,cw,ch,
             -cw*scale/2,-ch*scale/2,cw*scale,ch*scale);
         ctx.restore();
         const dip=opacity(scene,clips,c,at);

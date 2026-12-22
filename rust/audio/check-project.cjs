@@ -19,7 +19,7 @@ async function connect(){
     client=new Client({name:'audio-qa',version:'1'});
     await client.connect(new StdioClientTransport({command:root+'/MCP/studio-mcp',args:[],
         env:{TF_R6B_DATA:dir,HOME:dir}}));
-    assert.equal((await client.listTools()).tools.length,18);
+    assert.equal((await client.listTools()).tools.length,19);
     assert.ok((await call({app:'R4-D.1',bridge:'0.2.0-r4d1',schema:'studio-r4d1/1'},false,'studio_diagnostics')).connected);
 }
 (async()=>{

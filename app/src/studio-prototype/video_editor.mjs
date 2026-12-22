@@ -69,14 +69,23 @@ function refresh(){
         }catch{if(id===sequence)status('Frame unavailable');}
     },90);
 }
-async function edit(op,at=head,details){
+async function edit(op,at=head,details,extra={}){
     if(busy)return;
     stopPlayback();busy=true;
     let failed=false;
     try{
-        const next=await request({op,id:selected,at,details});
+        const next=await request({op,id:selected,at,details,...extra});
         if(!next)return;
         state=next;
+        if(['open','new','state','save'].includes(op))el('vname').value=state.name;
+        if(['open','new'].includes(op)){
+            head=0;selected=clips()[0]?.id;cueIndex=-1;
+            strips.clear();copies.clear();
+            const keys=Object.keys(state.assets);
+            (async()=>{for(const key of keys)if(state.assets[key])await inspect(key);})().catch(()=>status('Timeline detail unavailable'));
+        }
+        el('vdraft').textContent=state.dirty?'Draft failed':state.revision?.startsWith('draft')?'Autosaved':state.revision?'Saved':'';
+        if(['open','save','state','new'].includes(op))await versions();
         if(op==='compose'&&['text','remove','srt'].includes(details.action))cueIndex=-1;
         if(['undo','redo'].includes(op))cueIndex=-1;
         if(['append','split','unlink'].includes(op))selected=state.plan.next;
@@ -344,4 +353,25 @@ el('vsrt').onchange=async e=>{
         if(f.size>1024*1024)throw Error('SRT exceeds 1 MiB');
         await compose('srt',{cues:parseSRT(await f.text(),state.plan)});
     }catch(error){status(error.message);}
+};
+
+async function versions(){
+    const rows=await request({op:'list'});
+    const list=el('vlist');
+    list.replaceChildren(...rows.map(r=>new Option((r.draft?'Draft · ':'')+r.name+' · '+new Date(r.time).toLocaleString(),r.id)));
+    el('vopen').disabled=!rows.length;
+    list.onchange=()=>{el('vopen').textContent=list.value.startsWith('draft')?'Recover':'Open';};
+    list.onchange();
+}
+el('vsave').onclick=()=>edit('save',head,null,{name:el('vname').value});
+el('vnew').onclick=()=>edit('new');
+el('vopen').onclick=()=>edit('open',head,null,{version:el('vlist').value});
+el('vexport').onclick=async()=>{
+    if(!state||busy||!clips().length)return;
+    stopPlayback();busy=true;status('Rendering MP4…');
+    try{
+        const result=await request({op:'export'});
+        status(result?'Saved · '+result.width+'×'+result.height+' · '+result.frames+' frames':'Cancelled');
+    }catch(error){status(error.message);}
+    finally{busy=false;refresh();}
 };

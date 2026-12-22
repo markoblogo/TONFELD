@@ -1,0 +1,1 @@
+{"name":"tonfeld-video-render","private":true,"version":"0.1.0","dependencies":{"@napi-rs/canvas":"1.2.1"}}

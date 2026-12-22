@@ -88,6 +88,12 @@ function session(pick,tool){
             return {...current,assets,undo:!!undo.length,redo:!!redo.length};
         }finally{busy=false;}
     }
+    edit.export=async folder=>{
+        const state=await edit({op:'state'});
+        const graph=await media.play(state.plan,0,false,true);
+        const verify=async()=>{for(const key of Object.keys(state.assets))await media.source(key);};
+        return require('./video_export.cjs').render(state,graph,tool,folder,verify);
+    };
     edit.close=media.close;
     return edit;
 }

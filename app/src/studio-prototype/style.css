@@ -191,3 +191,8 @@ body.web-mode>:not(header):not(#web-panel),body.web-mode #open,body.web-mode #st
 #vbody,#vcues{width:100%;display:block;margin:4px 0}
 #vkeys{width:122px}
 #vd #vscreen{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#vprojects input,#vprojects select{min-width:0;background:#111713;color:#dae7da;border:1px solid #49534d;padding:5px;font:12px monospace}
+#vlist{max-width:34vw}
+#vdraft{color:#b9f6b9}
+#vexport{margin-left:auto}
+#vs{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
