@@ -100,3 +100,11 @@ Run studio_diagnostics first. studio_video accepts create, edit, open, list and 
 QA uses check-save.cjs twice with the same isolated profile and qa/Input/pattern.mov. Run check-recovery.cjs from the staged kit. Run node rust/video/check-mcp.cjs KIT KIT/qa from the repo. Fixture is the C test pattern. The GUI recovery export and equivalent MCP title export produced the same SHA-256. A separate motion test decodes the dip and compares frames 15 and 25. This is not independent FW acceptance.
 
 References: [Kdenlive backups](https://docs.kdenlive.org/en/project_and_asset_management/file_management/folder_structure.html), [Remotion frame rendering](https://www.remotion.dev/docs/renderer/render-frames), [Rushcut agent commands](https://github.com/RFingAdam/rushcut).
+
+## 0.44-F · combined acceptance candidate
+
+Files → Pack with media writes the current video edit and copies the original sources into a fresh folder. Keep project.tfvideo and its hash-named media together. Open package verifies the media and saves a new local version. The package is referenced in place, so keep its folder available. Files → Locate missing files operates on the chosen version, verifies replacement bytes and forks on success. A pre-F source with no stored digest cannot be manually relinked. Package it with originals present first.
+
+MCP pack and restore use Output and Input respectively. Relink takes an explicit version and a files array of {from,to} basenames. Only exact SHA-256 replacements are accepted. Imports hash sources incrementally, which adds I/O for large media. The preview merges consecutive runs of the same source independently for each lane without removing composition boundaries. Up to 48 discontinuous decoder inputs remain supported. This does not qualify arbitrary long renders. Audio allows 256 clips, 16 sources and 16 track effect chains.
+
+Local evidence covers virtual input, GUI restart, CFR/VFR sync, 256-part PCM equality, 30 contiguous video regions, package round trip and rejection of changed files. Independent scope is in [FW-044F.md](FW-044F.md). Physical microphone, legacy editor project migration, release licensing and replacement of installed software remain separate.

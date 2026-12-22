@@ -1,4 +1,5 @@
 import {openPCM,scan,mix,rate,overview,amplitude,splitPCM} from './audio_pcm.mjs';
+const full=()=>clips.length>=256||new Set(clips.map(c=>c.id)).size>=16;
 const $=id=>document.getElementById('au-'+id);
 const desk=document.getElementById('audio-desk'), canvas=$('grid'), scroll=$('scroll');
 const g=canvas.getContext('2d'), sources=[], history=[], future=[];
@@ -94,16 +95,16 @@ function draw(){
     $('play').textContent=run?'Ⅱ Pause':'▶ Play';
     $('play').disabled=!clips.length;
     $('loop').setAttribute('aria-pressed',String(loop));
-    $('split').disabled=!c||head<=c.at||head>=end(c)||clips.length>=16;
+    $('split').disabled=!c||head<=c.at||head>=end(c)||clips.length>=256;
     $('trim').disabled=!range||!c||range[1]<=c.at||range[0]>=end(c);
     $('remove').disabled=$('gain').disabled=!c;
     if(document.activeElement!==$('gain'))$('gain').value=Math.round((c?.gain??1)*100);
     $('level').textContent=$('gain').value+'%';
     $('undo').disabled=!history.length;$('redo').disabled=!future.length;
-    $('open').disabled=loading||clips.length>=16||!!mic;
+    $('open').disabled=loading||full()||!!mic;
     $('overdub').disabled=!!mic||!clips.length||loading;
     $('mark').disabled=$('beats').disabled=!clips.length||markers.length>=256;
-    $('mic').disabled=loading||!!mic?.stopping||(!mic&&clips.length>=16);
+    $('mic').disabled=loading||!!mic?.stopping||(!mic&&full());
     $('analysis').disabled=loading||!clips.length;
     $('save').disabled=$('export').disabled=loading||!clips.length||clips.some(c=>!sources[c.id].meta);
     $('load').disabled=loading||!$('list').value;
@@ -260,7 +261,7 @@ $('files').onchange=async e=>{
     stop();loading=true;draw();
     try{
         for(const file of files){
-            if(clips.length>=16)throw Error('16 clip limit');
+            if(full())throw Error('16 sources or 256 clips');
             const src=await openPCM(file);
             stop();checkpoint();
             const lane=Math.max(-1,...clips.map(c=>c.lane))+1;
@@ -524,7 +525,7 @@ if(native){
     $('mic').hidden=false;
     $('mic').onclick=e=>{
         if(mic)return finishMic(mic);
-        if(e.isTrusted&&!loading&&clips.length<16)startMic();
+        if(e.isTrusted&&!loading&&!full())startMic();
     };
 }
 function lockMic(on){

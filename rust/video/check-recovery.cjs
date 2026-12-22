@@ -24,10 +24,20 @@ const store=require(path.resolve('Sources/src/studio-prototype/video_projects.cj
         const recovered=await edit({op:'open',version:cut.revision});
         assert.equal(recovered.plan.clips[1].at,15);
         assert.equal(recovered.audio[1].at,24024);
+        const moved=path.join(tmp,'new.mov');
+        await fs.copyFile(file,moved);
         await fs.appendFile(file,'modified');
         await assert.rejects(edit({op:'open',version:manual.revision}),/SOURCE_CHANGED/);
         assert.deepEqual((await edit({op:'state'})).plan,recovered.plan);
         await assert.rejects(edit({op:'export'}),/Source changed/);
+        const relink=to=>edit({op:'relink',version:cut.revision,files:[{from:'source.mov',to}]});
+        await assert.rejects(relink('source.mov'),/SOURCE_CHANGED/);
+        const fixed=await relink('new.mov');
+        assert.equal(fixed.plan.clips[1].at,15);
+        assert.notEqual(fixed.revision,cut.revision);
+        await assert.rejects(edit({op:'open',version:cut.revision}),/SOURCE_CHANGED/);
+        await edit({op:'open',version:fixed.revision});
+        console.log('PASS relink');
         console.log('PASS recovery, immutable save, changed input and symlink rejection');
     }finally{await edit.close();await fs.rm(tmp,{recursive:true,force:true});}
 })();

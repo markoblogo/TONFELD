@@ -77,15 +77,15 @@ async function edit(op,at=head,details,extra={}){
         const next=await request({op,id:selected,at,details,...extra});
         if(!next)return;
         state=next;
-        if(['open','new','state','save'].includes(op))el('vname').value=state.name;
-        if(['open','new'].includes(op)){
+        if(['restore','relink','open','new','state','save'].includes(op))el('vname').value=state.name;
+        if(['restore','relink','open','new'].includes(op)){
             head=0;selected=clips()[0]?.id;cueIndex=-1;
             strips.clear();copies.clear();
             const keys=Object.keys(state.assets);
             (async()=>{for(const key of keys)if(state.assets[key])await inspect(key);})().catch(()=>status('Timeline detail unavailable'));
         }
         el('vdraft').textContent=state.dirty?'Draft failed':state.revision?.startsWith('draft')?'Autosaved':state.revision?'Saved':'';
-        if(['open','save','state','new'].includes(op))await versions();
+        if(['restore','relink','open','save','state','new'].includes(op))await versions();
         if(op==='compose'&&['text','remove','srt'].includes(details.action))cueIndex=-1;
         if(['undo','redo'].includes(op))cueIndex=-1;
         if(['append','split','unlink'].includes(op))selected=state.plan.next;
@@ -374,4 +374,16 @@ el('vexport').onclick=async()=>{
         status(result?'Saved · '+result.width+'×'+result.height+' · '+result.frames+' frames':'Cancelled');
     }catch(error){status(error.message);}
     finally{busy=false;refresh();}
+};
+
+el('vtransfer').onchange=async e=>{
+    const op=e.target.value;e.target.value='';
+    if(!op||busy)return;
+    if(op!=='pack')return edit(op,head,null,{version:el('vlist').value});
+    stopPlayback();busy=true;
+    try{
+        const result=await request({op});
+        status(result?'Packaged · '+result.sources+' sources':'Cancelled');
+    }catch(error){status(error.message);}
+    finally{busy=false;}
 };

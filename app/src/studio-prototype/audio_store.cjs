@@ -54,7 +54,7 @@ function validate(p){
     if(p.bpm!==undefined)check(Number.isFinite(p.bpm)&&p.bpm>=30&&p.bpm<=300);
     if(p.cursor!==undefined)check(integer(p.cursor));
     effects.validate(p.fx);
-    check(Array.isArray(p.clips)&&p.clips.length>0&&p.clips.length<=16);
+    check(Array.isArray(p.clips)&&p.clips.length>0&&p.clips.length<=256);
     const tracks=p.tracks??[];
     check(Array.isArray(tracks)&&tracks.length<=16);
     const seen=new Set();
@@ -160,7 +160,7 @@ function store(root,bin){
         check(typeof id==='string'&&(versionId.test(id)||draftId.test(id)));
         const fd=await openFile(path.join(root,id+'.json'));
         let project;
-        try{check((await fd.stat()).size<=65536);project=JSON.parse(await fd.readFile('utf8'));}
+        try{check((await fd.stat()).size<=262144);project=JSON.parse(await fd.readFile('utf8'));}
         finally{await fd.close();}
         await verify(project);
         for(const s of project.sources)known.set(s.key,s.frames);
@@ -175,7 +175,7 @@ function store(root,bin){
         return op;
     }
     async function save(p,draft){
-        check(JSON.stringify(p).length<30000);
+        check(JSON.stringify(p).length<262144);
         if(draft){
             validate(p);
             for(const s of p.sources)check(known.get(s.key)===s.frames,'SOURCE_CHANGED');
@@ -185,7 +185,7 @@ function store(root,bin){
         const dest=path.join(root,id+'.json');
         try{
             const body=JSON.stringify(p);
-            check(Buffer.byteLength(body)<=65536);
+            check(Buffer.byteLength(body)<=262144);
             for(const {key} of p.sources){
                 if(!temporary.has(key)||linked.has(key))continue;
                 try{await publish(fileFor(key),permanent(key));}
@@ -306,7 +306,7 @@ function store(root,bin){
             let fd;
             try{
                 fd=await openFile(path.join(root,id+'.json'));
-                if((await fd.stat()).size<=65536){
+                if((await fd.stat()).size<=262144){
                     const p=JSON.parse(await fd.readFile('utf8'));validate(p);
                     rows.push({id,name:p.name,...(draftId.test(id)?{draft:true,time:timestamp(id)}:{})});
                 }

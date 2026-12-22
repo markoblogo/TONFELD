@@ -80,16 +80,20 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         if (!trusted(event)) throw failure('UNTRUSTED_SENDER');
         if(action==='video-ready')return !!sessionFactory&&require('node:fs').existsSync(path.join(__dirname,'tonfeld-video'));
         if(action==='video-edit'&&sessionFactory&&session?.state()?.studio){
-            video??=require('./video_projects.cjs').store({root:path.join(profile,'VideoProjects'),pick:async()=>{
-                const result=await dialog.showOpenDialog({properties:['openFile'],filters:[{name:'Video',extensions:['mp4','mov','m4v']}]});
+            video??=require('./video_projects.cjs').store({root:path.join(profile,'VideoProjects'),pick:async missing=>{
+                const result=await dialog.showOpenDialog({title:missing?'Locate '+missing:'Import video',properties:['openFile'],filters:[{name:'Video',extensions:['mp4','mov','m4v']}]});
                 return result.canceled?null:result.filePaths[0];
             },tool:require('../main/media_runtime').mediaTool});
-            if(data.op==='export'){
-                const result=await video({op:'export',folder:async()=>{
+            if(data.op==='restore')return video({op:'restore',pickManifest:async()=>{
+                const result=await dialog.showOpenDialog({properties:['openFile'],filters:[{name:'Video project',extensions:['tfvideo']}]});
+                return result.canceled?null:result.filePaths[0];
+            }});
+            if(data.op==='export'||data.op==='pack'){
+                const result=await video({op:data.op,folder:async()=>{
                     const pick=await dialog.showOpenDialog({properties:['openDirectory','createDirectory']});
                     return pick.canceled?null:pick.filePaths[0];
                 }});
-                if(result)shell.showItemInFolder(result.output);
+                if(result)shell.showItemInFolder(result.output||result.directory);
                 return result;
             }
             return video(data);

@@ -12,6 +12,18 @@ async function stamp(file){
     const s=await fs.stat(file);
     return [s.dev,s.ino,s.size,s.mtimeMs,s.ctimeMs].join('/');
 }
+// Collapse only continuous decoder runs. Composition still uses the original clip IDs.
+function runs(clips,lane){
+    const out=[];
+    for(const c of clips){
+        if(!c[lane])continue;
+        const prev=out.at(-1);
+        if(prev&&prev.asset===c.asset&&prev.end===c.start&&prev.at+prev.end-prev.start===c.at)
+            prev.end=c.end;
+        else out.push({...c});
+    }
+    return out;
+}
 function preview(tool,files){
     let directory,closed=false,active,generation=0;
     const jobs=new Map();
@@ -111,7 +123,7 @@ function preview(tool,files){
                     ',atrim=end_sample='+count+',asetpts=N/SR/TB')+label);
                 parts.push(label);cursor=end;
             }
-            for(const c of clips){
+            for(const c of runs(clips,lane)){
                 const end=c.at+c.end-c.start;
                 if(!c[lane]||end<=at||c.at>=last)continue;
                 await add(c.at);
@@ -139,4 +151,4 @@ function preview(tool,files){
     }
     return {play,read,proxy,overview,cancel,close,source};
 }
-module.exports={preview,stamp,fit};
+module.exports={preview,stamp,fit,runs};

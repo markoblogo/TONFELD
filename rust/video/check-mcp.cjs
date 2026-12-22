@@ -49,5 +49,18 @@ async function connect(){
     const frames=exec(root+'/bin/ffmpeg',['-v','error','-i',dir+'/Output/'+motion.output,'-vf','scale=1:1','-pix_fmt','gray','-f','rawvideo','pipe:1']);
     assert.equal(frames.length,30);
     assert.ok(frames[15]>210&&frames[15]>frames[25]+40);
+    const packed=await call({action:'pack',version:fx.version});
+    const transfer=dir+'/Output/'+packed.directory;
+    const manifest=fs.readFileSync(transfer+'/project.tfvideo','utf8');
+    assert.ok(!manifest.includes(dir)&&!manifest.includes('pattern.mov'));
+    for(const f of fs.readdirSync(transfer))fs.copyFileSync(transfer+'/'+f,dir+'/Input/'+f,fs.constants.COPYFILE_EXCL);
+    const restored=await call({action:'restore'});
+    const restoredMedia=await call({action:'export',version:restored.version});
+    assert.equal(restoredMedia.sha256,motion.sha256);
+    console.log('PASS portable',motion.sha256);
+    const dense=await call({action:'edit',version,steps:Array.from({length:29},(_,i)=>({op:'split',id:1,at:29-i}))});
+    assert.equal(dense.plan.clips.length,30);
+    assert.equal((await call({action:'export',version:dense.version})).sha256,result.sha256);
+    console.log('PASS 30 regions');
     console.log('PASS dip',frames[15],frames[25],motion.output);
 })().finally(()=>client?.close());

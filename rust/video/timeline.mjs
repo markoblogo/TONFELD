@@ -47,7 +47,7 @@ export function split(project,id,at,rightId){
     c.end=start;
     if(c.link!=null){
         const clips=p.audio.clips;
-        requireValue(clips.length<16,'AUDIO_CLIP_LIMIT');
+        requireValue(clips.length<256,'AUDIO_CLIP_LIMIT');
         const [left,tail]=splitPCM(clips[c.link],sample(at,p.fps));
         clips[c.link]=left;
         right.link=clips.push(tail)-1;

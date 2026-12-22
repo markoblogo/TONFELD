@@ -87,5 +87,13 @@ async function connect(){
     await call({action:'save',project:{...laneProject,tracks:[...laneProject.tracks,...laneProject.tracks]}},true);
     await call({action:'import',file:'../mic.wav'},true);
     assert.ok(!fs.readdirSync(dir+'/Output/Audio').some(f=>f.endsWith('.stem')));
+    const segments=Array.from({length:256},(_,i)=>{
+        const start=Math.floor(i*c.end/256),end=Math.floor((i+1)*c.end/256);
+        return {...c,start,end,at:start,left:start,right:c.end-end};
+    });
+    const dense=await call({action:'save',project:{...project,clips:segments}});
+    assert.deepEqual(pcmOf(await render(dense.version)),first);
+    await call({action:'save',project:{...project,clips:[...segments,segments[0]]}},true);
+    console.log('PASS 256 splits, exact PCM');
     console.log('PASS MCP isolated lane, version and cleanup',trackMix.frames);
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>client?.close());

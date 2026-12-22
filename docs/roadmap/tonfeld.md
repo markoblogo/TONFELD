@@ -40,7 +40,7 @@ Target Audacity workflows. Evaluate WaveSurfer.js and cached peaks for long reco
 
 ## 0.44 · STUDIO Video
 
-[0.44-D](../../rust/video/README.md#044-d--composition-preview) · canvas composition, timed text, SRT, animated clip transforms and black or white dips in Preview. [0.44-E](../../rust/video/README.md#044-e--versions-recovery-mp4-and-studio-mcp) adds local revisions, draft recovery, rendered MP4 and isolated studio_video. Next verify packaging, relinking and independent FW acceptance.
+[0.44-D](../../rust/video/README.md#044-d--composition-preview) · canvas composition, timed text, SRT, animated clip transforms and black or white dips in Preview. [0.44-E](../../rust/video/README.md#044-e--versions-recovery-mp4-and-studio-mcp) adds local revisions, draft recovery, rendered MP4 and isolated studio_video. [0.44-F](../../rust/video/README.md#044-f--combined-acceptance-candidate) adds media packages, verified relinking and denser edits. Local checks passed. Independent acceptance pending.
 
 [0.44-A architecture and checks](../../rust/video/README.md) · isolated linked-cut model. [0.44-B](../../rust/video/README.md#044-b--linked-editing-preview) adds an isolated Rust planner and session-only V1 and A1 editing. [0.44-C](../../rust/video/README.md#044-c--audiovisual-preview) adds short audiovisual playback, waveforms, thumbnails and picture proxies. [0.44-C.1](../../rust/video/README.md#044-c1--continuous-preview-and-variable-timestamps) streams one preview, reduces peaks incrementally and maps detected VFR to the project grid. Dense timelines and exhaustive timestamp detection remain open.
 

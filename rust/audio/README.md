@@ -84,3 +84,7 @@ For overdub, position the cursor inside the mix, use headphones, enable Overdub 
 Short verification: run node --test rust/audio/{editor.test.mjs,spectrum.test.mjs,recovery.test.cjs}. The isolated Electron harness runs check-overdub.cjs twice with a two-second 440 Hz tone.wav and synthetic 1 kHz input. Exit after Autosaved, then reopen with the same test profile and export. The recovered take began at frame 24000. The middle half-second measured 0.180 at 1 kHz and below 0.001 at 440 Hz (linear full scale).
 
 Design references: [Audacity recovery](https://manual.audacityteam.org/man/recovery.html), [overdubs](https://manual.audacityteam.org/man/tutorial_recording_multi_track_overdubs.html), [Ardour markers](https://manual.ardour.org/working-with-markers/) and [AudioWorklet currentFrame](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorkletGlobalScope/currentFrame).
+
+## 0.44-F · combined acceptance
+
+Audio now permits 256 clips across up to 16 sources and 16 track effect chains. Project manifests are bounded to 256 KiB. check-project.cjs verifies the rendered PCM after 256 splits, including the original fades. See [independent acceptance](../video/FW-044F.md).

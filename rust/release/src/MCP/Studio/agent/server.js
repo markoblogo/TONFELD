@@ -234,7 +234,7 @@ tool('studio_audio','Import a local Input basename, list/open saved versions, sa
             .describe('One effects chain per lane, applied before summing and master FX.'),
         name:z.string().min(1).max(100),
         sources:z.array(z.object({key:z.string().regex(/^[a-f0-9]{64}$/),frames:frame,name:z.string().max(255)})).min(1).max(16),
-        clips:z.array(audioClip).min(1).max(16),range:z.tuple([frame,frame]).nullable().optional()}).optional()
+        clips:z.array(audioClip).min(1).max(256),range:z.tuple([frame,frame]).nullable().optional()}).optional()
 },async data=>{
     const fs=require('node:fs/promises');
     if(await fs.realpath(agent.output)!==agent.output)throw Error('Invalid output');
@@ -268,8 +268,9 @@ const videoStep=z.object({
     }).strict().optional()
 }).strict();
 let rendering=false;
-tool('studio_video','Create from Input MP4/MOV basename using append. Edit forks a version. Use integer timeline frames, exclusive ends. Compose takes details. Text index -1 adds a cue. Export a pinned version to Output as H.264/AAC MP4.',{
-    action:z.enum(['create','edit','list','open','export']),version:z.string().max(110).optional(),
+tool('studio_video','Create from Input MP4/MOV basename using append. Edit forks a version. Use integer timeline frames, exclusive ends. Compose takes details. Text index -1 adds a cue. Export a pinned version to Output as H.264/AAC MP4. Pack copies media. Restore reads Input/project.tfvideo and sibling media. Relink verifies files by SHA-256.',{
+    action:z.enum(['create','edit','list','open','export','pack','restore','relink']),
+    files:z.array(z.object({from:file,to:file}).strict()).max(512).optional(),version:z.string().max(110).optional(),
     name:z.string().trim().min(1).max(100).optional(),steps:z.array(videoStep).min(1).max(64).optional()
 },async data=>{
     if(rendering)throw Object.assign(Error(),{code:'VIDEO_BUSY'});
@@ -279,10 +280,19 @@ tool('studio_video','Create from Input MP4/MOV basename using append. Edit forks
     rendering=true;
     try{
         if(data.action==='list')return await edit({op:'list'});
+        if(data.action==='restore'||data.action==='relink'){
+            const state=await edit({op:data.action,version:data.version,files:data.files});
+            if(!state)throw Object.assign(Error(),{code:'MISSING_REPLACEMENT'});
+            return {version:state.revision,plan:state.plan,scene:state.scene};
+        }
         if(data.action!=='create'){
             if(!data.version)throw Object.assign(Error(),{code:'VERSION_REQUIRED'});
             const state=await edit({op:'open',version:data.version});
             if(data.action==='open')return state;
+            if(data.action==='pack'){
+                const packed=await edit({op:'pack'});
+                return {...packed,directory:path.basename(packed.directory)};
+            }
             if(data.action==='export'){
                 const result=await edit({op:'export'});
                 return {...result,version:data.version,output:path.basename(result.output)};

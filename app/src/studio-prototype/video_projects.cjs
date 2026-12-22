@@ -4,6 +4,7 @@ const path=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
 const {session}=require('./video_session.cjs');
 const {stamp}=require('./video_preview.cjs');
+const {pack,unpack,digest}=require('./video_portable.cjs');
 const schema='tonfeld-video-edits/1';
 const valid=/^(save|draft)-[0-9a-f-]{36}-\d{13}-[0-9a-f-]{36}$/;
 const actions=new Set(['append','split','delete','move','in','out','unlink','link','compose']);
@@ -65,8 +66,9 @@ function store({root,pick,tool,input,output}){
             for(const stale of older.slice(1))await fs.rm(path.join(root,stale+'.json'),{force:true});
         }
     }
-    async function open(id){
-        const body=await read(id),other=create();
+    async function open(id,body=undefined){
+        body??=await read(id);
+        const other=create();
         try{for(const cmd of body.log)await apply(other,cmd);}
         catch(error){await other.close();throw error;}
         await core.close();core=other;project=randomUUID();name=body.name;log=body.log;future=[];revision=id;
@@ -84,7 +86,34 @@ function store({root,pick,tool,input,output}){
                 }
                 return rows;
             }
-            if(op==='open')await open(cmd.version);
+            if(op==='pack'){
+                const folder=output||await cmd.folder();
+                if(!folder)return null;
+                return await pack(folder,name,log,resolve);
+            }
+            if(op==='restore'){
+                const manifest=input?path.join(input,'project.tfvideo'):await cmd.pickManifest();
+                if(!manifest)return null;
+                await open(null,await unpack(manifest,input));
+                await write('save');
+            }else if(op==='relink'){
+                const body=await read(cmd.version);
+                const changed=new Map();
+                for(const item of body.log){
+                    if(item.op!=='append')continue;
+                    try{if(await stamp(await resolve(item.file))===item.stamp)continue;}catch{}
+                    check(item.digest,'NO_SOURCE_DIGEST');
+                    if(!changed.has(item.file)){
+                        const replacement=input?cmd.files?.find(x=>x.from===item.file)?.to:await pick(path.basename(item.file));
+                        if(!replacement)return null;
+                        const file=await resolve(replacement),before=await stamp(file);
+                        check(await digest(file)===item.digest&&await stamp(file)===before,'SOURCE_CHANGED');
+                        changed.set(item.file,{file:replacement,stamp:before});
+                    }
+                    Object.assign(item,changed.get(item.file));
+                }
+                await open(null,body);await write('save');
+            }else if(op==='open')await open(cmd.version);
             else if(op==='new'){
                 await core.close();core=create();project=randomUUID();log=[];future=[];revision=null;name='New edit';
             }else if(op==='save'){
@@ -103,7 +132,9 @@ function store({root,pick,tool,input,output}){
                     if(op==='append'){
                         item.file=input?cmd.file:await pick();
                         if(!item.file)return null;
-                        item.stamp=await stamp(await resolve(item.file));
+                        const file=await resolve(item.file);
+                        item.stamp=await stamp(file);
+                        item.digest=await digest(file);
                     }
                     await apply(core,item);log.push(item);future=[];
                 }
