@@ -30,3 +30,15 @@ Run from repository root with Node:
 node --test rust/video/timeline.test.mjs rust/audio/{editor.test.mjs,spectrum.test.mjs,recovery.test.cjs}
 ```
 The hour check samples mathematical boundaries at six rates. It does not decode an hour of footage or measure real playback.
+
+## 0.44-B · linked editing preview
+
+Build with `cargo build --offline --manifest-path rust/Cargo.toml -p tonfeld-video`. Stage the resulting tonfeld-video executable beside video_session.cjs in an isolated Sources/src/studio-prototype with the updated main.js, index.html, style.css and video_editor.mjs. The editor button requires the staged binary. No installation or release changes.
+
+Select Video, then Import a local constant-rate MP4, MOV or M4V with frame count metadata. Each import appends to V1 with optional linked A1. Click the ruler to seek, click a region to select it, drag either lane to move, use the arrows for single frames and S to split. Trim left and Trim right keep the material after or before the cursor respectively. Unlink allows independent edits. To link again, align the same source, trims and placement. Same-lane overlaps reject the whole transaction. Undo/redo retain up to 64 steps. Back to review keeps the in-memory session. Quitting discards edits.
+
+Rust owns edit geometry. A linked region uses one identity, two projections and half-open source frame bounds. Split preserves the left ID. Audio positions are absolute boundaries in 48 kHz samples. The main process owns chosen paths and history. Only public metadata, IDs and stills reach the isolated renderer. Files remain untouched. This preview uses the first non-cover picture and first audio stream. AVG and nominal rates are a preliminary compatibility check, not a full presentation timestamp scan. Mixed rates, missing frame counts, offset sound and unsynchronized trims need explicit handling before broader import. No sound rendering, continuous playback, saved project conversion or MCP in this stage. The 512-region planner limit does not raise the Audio mixer's 16-clip limit.
+
+[Grouping in Kdenlive](https://docs.kdenlive.org/en/cutting_and_assembling/grouping.html) informed shared split and move. The editor follows the existing Audio desk, with a frame monitor over two lanes.
+
+For the isolated QA harness use check.cjs with a local demo.mp4 in the working directory (30 frames at 30000/1001, 320×180 testsrc2 and 48 kHz sine, 1.001 s). Run with the preview profile only. The last overlap error is intentional and tests unchanged state.

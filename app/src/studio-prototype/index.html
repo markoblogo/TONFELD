@@ -13,7 +13,7 @@
 <div id="web-search" hidden><input id="web-query" type="search" placeholder="Find on page" maxlength="256"><span id="web-matches"></span><button id="web-earlier">↑</button><button id="web-later">↓</button><button id="web-endfind">×</button></div>
 <div class="web-row"><button id="web-takes" title="Recordings and recovery">Takes</button><button id="web-link" title="Save public post from address bar">↓ Link</button><button id="web-scan">Media</button><select id="web-media" aria-label="Media"></select><button id="web-save">↓ Download</button><span id="web-status" role="status"></span><button id="web-jobs">Queue</button><button id="web-cancel">Cancel</button><button id="web-show">Finder</button></div></div>
 <section id="studio-library" class="library-bar" hidden>
-  <button id="audio-edit">Audio</button>
+  <button id="audio-edit">Audio</button> <button id="video-edit" hidden>Video</button>
   <label>SESSION<select id="sessions"></select></label><button id="session-new">New session</button>
   <label class="session-name">NAME<input id="session-title" maxlength="120"></label><button id="session-rename">Save name</button>
   <span id="save-status">Saved on this Mac</span>
@@ -116,6 +116,14 @@
   </aside>
 </main>
 <footer><span id="status" role="status">Open a video to start a review.</span></footer>
+<dialog id="vd" aria-label="Video editor">
+<div><strong>STUDIO / VIDEO</strong><button id="vi">+ Import</button><span id="vs">Session only</span><button id="vx">Back to review</button></div>
+<canvas id="vm" width="640" height="360"></canvas>
+<div><strong id="vt"></strong><button data-edit="split">Split</button><button data-edit="in">Trim left</button><button data-edit="out">Trim right</button><button data-edit="unlink">Unlink</button><button data-edit="link">Link</button><button data-edit="delete">Delete</button><button data-edit="undo">Undo</button><button data-edit="redo">Redo</button><button id="vz">−</button><button id="vp">+</button></div>
+<section><canvas id="vl" height="184"></canvas></section>
+<footer>Click to seek · Drag to move · ← → Frame · S Split · ⌘Z Undo · Edits last until you quit</footer>
+</dialog>
+<script type="module" src="video_editor.mjs"></script>
 <dialog id="audio-desk" aria-label="Audio editor">
   <div class="au-row"><strong>STUDIO / AUDIO</strong><button id="au-open">＋ Add WAV</button><input id="au-files" type="file" accept=".wav" multiple hidden>
   <button id="au-overdub" hidden aria-pressed="false" title="Play the mix while recording. Use headphones.">Overdub</button><button id="au-mic" hidden>● Record</button><meter id="au-input" hidden min="0" max="1" aria-label="Microphone level"></meter>

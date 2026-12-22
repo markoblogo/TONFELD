@@ -1,0 +1,110 @@
+const el=id=>document.getElementById(id);
+const desk=el('vd'),line=el('vl'),g=line.getContext('2d'),monitor=el('vm').getContext('2d');
+const request=data=>window.studio.command('video-edit',data);
+let state,selected,head=0,zoom=1,scale,drag,busy=false,sequence=0,timer;
+const end=c=>c.at+c.end-c.start;
+const clips=()=>state.plan.clips;
+const length=()=>Math.max(1,...clips().map(end));
+const status=s=>el('vs').textContent=s;
+const buttons=[...desk.querySelectorAll('[data-edit]')];
+function draw(){
+    const total=length(),p=state.plan;
+    line.width=Math.min(16000,Math.floor(line.parentElement.clientWidth*zoom));
+    scale=(line.width-60)/total;
+    g.font='12px monospace';
+    for(const [text,y] of [['V1',36],['A1',108]]){
+        g.fillStyle='#192420';g.fillRect(48,y,line.width-48,65);
+        g.fillStyle='#bdcebf';g.fillText(text,10,y+36);
+    }
+    const step=Math.max(1,Math.ceil(82/scale));
+    for(let i=0;i<total;i+=step)g.fillText(i+' f',48+i*scale,21);
+    for(const c of clips()){
+        const x=48+(drag?.id===c.id?drag.at:c.at)*scale,w=(c.end-c.start)*scale;
+        for(const [visible,y,color] of [[c.video,36,'#416583'],[c.audio,108,'#346957']]){
+            if(!visible)continue;
+            g.fillStyle=color;g.fillRect(x,y,w,65);
+            g.strokeStyle=c.id===selected?'#f7d486':'#0b1412';g.strokeRect(x+.5,y+.5,w-1,64);
+            g.save();g.beginPath();g.rect(x,y,w,65);g.clip();
+            g.fillStyle='#fff';g.fillText(state.assets[c.asset].name,x+9,y+22);
+            g.fillText((c.audio&&c.video?'LINK · ':'')+c.start+' – '+c.end+' f',x+9,y+46);g.restore();
+        }
+    }
+    g.fillStyle='#d5ffd9';g.fillRect(48+head*scale,27,2,152);
+    el('vt').textContent=p.num?head+' / '+total+' f · '+(p.num/p.den).toFixed(3)+' fps':'Import MP4 or MOV';
+    const c=clips().find(v=>v.id===selected);
+    for(const b of buttons){
+        const op=b.dataset.edit;
+        b.disabled=['undo','redo'].includes(op)?!state[op]:!c||
+            (['split','in','out'].includes(op)&&(head<=c.at||head>=end(c)))||
+            (op==='unlink'&&!(c.audio&&c.video))||(op==='link'&&c.audio&&c.video);
+    }
+}
+function refresh(){
+    draw();
+    const id=++sequence,at=head;
+    clearTimeout(timer);
+    monitor.clearRect(0,0,640,360);
+    const c=clips().find(v=>v.video&&v.at<=at&&at<end(v));
+    if(!c)return;
+    timer=setTimeout(async()=>{
+        try{
+            const data=await request({op:'frame',id:c.id,at});
+            const bmp=await createImageBitmap(new Blob([data],{type:'image/jpeg'}));
+            const k=Math.min(640/bmp.width,360/bmp.height);
+            if(id===sequence)monitor.drawImage(bmp,(640-bmp.width*k)/2,(360-bmp.height*k)/2,bmp.width*k,bmp.height*k);
+            bmp.close();
+        }catch{if(id===sequence)status('Frame unavailable');}
+    },90);
+}
+async function edit(op,at=head){
+    if(busy)return;
+    busy=true;
+    try{
+        const next=await request({op,id:selected,at});
+        if(!next)return;
+        state=next;
+        if(['append','split','unlink'].includes(op))selected=state.plan.next;
+        if(!clips().some(c=>c.id===selected))selected=clips()[0]?.id;
+        if(op==='link')selected=clips().find(c=>c.video&&c.at<=head&&end(c)>head)?.id??selected;
+        if(op==='append')head=clips().find(c=>c.id===selected).at;
+        head=Math.min(length()-1,head);
+        status(clips().length+' clips · '+state.audio.length+' audio regions');
+    }catch(e){status(e.message.split('Error: ').pop());}
+    finally{busy=false;if(state)refresh();}
+}
+line.onpointerdown=e=>{
+    if(busy||!state)return;
+    const at=Math.floor((e.offsetX-48)/scale);
+    const c=clips().find(v=>v.at<=at&&at<end(v)&&(e.offsetY>=108?v.audio:e.offsetY>=36&&v.video));
+    if(c){
+        selected=c.id;
+        drag={id:c.id,x:e.clientX,from:c.at,at:c.at};
+        line.setPointerCapture(e.pointerId);
+    }
+    head=Math.min(length()-1,Math.max(0,at));refresh();
+};
+line.onpointermove=e=>{
+    if(!drag)return;
+    drag.at=Math.max(0,drag.from+Math.round((e.clientX-drag.x)/scale));draw();
+};
+line.onpointerup=()=>{
+    const d=drag;drag=null;
+    if(d&&d.at!==d.from)return edit('move',d.at);
+};
+line.onlostpointercapture=()=>{if(drag){drag=null;draw();}};
+desk.onkeydown=e=>{
+    e.stopPropagation();
+    if(!state||busy||drag)return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        e.preventDefault();head=Math.min(length()-1,Math.max(0,head+(e.key==='ArrowRight'?1:-1)));refresh();
+    }else if(e.key.toLowerCase()==='s'&&!e.metaKey)edit('split');
+    else if(e.key.toLowerCase()==='z'&&e.metaKey){e.preventDefault();edit(e.shiftKey?'redo':'undo');}
+};
+for(const b of buttons)b.onclick=()=>edit(b.dataset.edit);
+el('vi').onclick=()=>edit('append');
+el('vx').onclick=()=>desk.close();
+el('vz').onclick=()=>{zoom=Math.max(1,zoom/2);draw();};
+el('vp').onclick=()=>{zoom=Math.min(16,zoom*2);draw();};
+window.addEventListener('resize',()=>{if(desk.open&&state)draw();});
+if(window.studio?.command)window.studio.command('video-ready').then(ok=>{el('video-edit').hidden=!ok;}).catch(()=>{});
+el('video-edit').onclick=()=>{desk.showModal();return edit('state');};

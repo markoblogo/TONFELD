@@ -17,7 +17,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     await fs.mkdir(profile, { recursive: true, mode: 0o700 });
     await fs.chmod(profile, 0o700);
     output ||= path.join(profile, 'exports');
-    let audio;
+    let audio,video;
     let session, ready, closed = false, closePromise;
     const rendererReady = new Promise((resolve) => { ready = resolve; });
     const pending = new Map();
@@ -78,6 +78,14 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     ipcMain.on('studio:frame-result', onResult);
     ipcMain.handle('studio:command', async (event, action, data = {}) => {
         if (!trusted(event)) throw failure('UNTRUSTED_SENDER');
+        if(action==='video-ready')return !!sessionFactory&&require('node:fs').existsSync(path.join(__dirname,'tonfeld-video'));
+        if(action==='video-edit'&&sessionFactory&&session?.state()?.studio){
+            video??=require('./video_session.cjs').session(async()=>{
+                const result=await dialog.showOpenDialog({properties:['openFile'],filters:[{name:'Video',extensions:['mp4','mov','m4v']}]});
+                return result.canceled?null:result.filePaths[0];
+            },require('../main/media_runtime').mediaTool);
+            return video(data);
+        }
         if (action === 'audio-project' && sessionFactory && session?.state()?.studio) {
             const api=require('./audio_store.cjs');
             audio??=api.store(path.join(profile,'AudioProjects'),require('../main/media_runtime').mediaTool('ffmpeg'));
@@ -151,6 +159,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         '/audio_editor.mjs': [path.join(__dirname, 'audio_editor.mjs'), 'text/javascript'],
         '/audio_capture.mjs': [path.join(__dirname, 'audio_capture.mjs'), 'text/javascript'],
         '/audio_spectrum.mjs': [path.join(__dirname, 'audio_spectrum.mjs'), 'text/javascript'],
+        '/video_editor.mjs': [path.join(__dirname,'video_editor.mjs'),'text/javascript'],
         '/audio_pcm.mjs': [path.join(__dirname, 'audio_pcm.mjs'), 'text/javascript'],
         '/renderer.mjs': [path.join(__dirname, 'renderer.mjs'), 'text/javascript'],
         '/collection_renderer.mjs': [path.join(__dirname, 'collection_renderer.mjs'), 'text/javascript'],
