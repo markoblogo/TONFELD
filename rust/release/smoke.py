@@ -7,7 +7,7 @@ os.chdir(temp)
 env=dict(HOME=str(temp),PATH='/usr/bin:/bin',TMPDIR=str(temp),PYTHONDONTWRITEBYTECODE='1',TF_R6B_DATA=str(temp/'Agent'))
 def run(*a,extra={},limit=12):
  try:r=sp.run(a,env={**env,**extra},stdout=sp.PIPE,stderr=sp.STDOUT,text=True,timeout=limit)
- except sp.TimeoutExpired as e:print((e.stdout or b"")[-800:]);raise
+ except sp.TimeoutExpired as e:print((e.stdout or b"")[-1800:]);raise
  if r.returncode:print(r.stdout[-900:])
  r.check_returncode()
  return r.stdout
@@ -68,7 +68,7 @@ def ui(mode):
  if mode=='reader':opts['TF_R3K_TEST']=str(q/'books')
  else:opts['TF_R6_UI']='1'
  log=run(root/'TONFELD PLAYER R6-D.app/Contents/MacOS/PLAYER',extra=opts,limit=15)
- print(log[-700:],flush=True)
+ print(log[-1800:],flush=True)
  assert ('PASS Browser independence' if mode=='reader' else 'PASS STUDIO RETURN') in log
 for mode in sys.argv[2:]:
  if mode in ('studio','browser'):client(mode)
