@@ -66,6 +66,11 @@ def renderer():
  log=run(root/'electron',root/'Sources','--preview-test','--source-radio',extra=opts,limit=10)
  assert 'READY Sources' in log, log
  print('PASS isolated Sources renderer',round(time.monotonic()-start,3),'s',flush=True)
+ # A direct launch must also open a workspace without an incoming PLAYER request.
+ start=time.monotonic()
+ log=run(root/'electron',root/'Sources','--preview-test','--source-studio',extra=opts,limit=10)
+ assert 'STUDIO READY' in log, log
+ print('PASS standalone Studio',round(time.monotonic()-start,3),'s',flush=True)
 def ui(mode):
  q=temp/mode;q.mkdir()
  (q/'books').mkdir();(q/'books'/'Test.md').write_text('Hello Привіт Привет Français')
