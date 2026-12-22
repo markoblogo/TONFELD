@@ -72,6 +72,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         if (action === 'audio-project' && sessionFactory && session?.state()?.studio) {
             const api=require('./audio_store.cjs');
             audio??=api.store(path.join(profile,'AudioProjects'),require('../main/media_runtime').mediaTool('ffmpeg'));
+            if(data.action==='cancel-preview')return audio.cancelPreview();
             if(data.action==='read')return audio.read(data.key,data.offset,data.count);
             return audio.exclusive(async()=>{
                 switch(data.action){
@@ -81,6 +82,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
                 }
                 case 'list': return audio.list();
                 case 'open': return audio.open(data.id);
+                case 'preview': return audio.preview(data.project);
                 case 'save': return audio.save(data.project);
                 case 'export': {
                     const choice=await dialog.showOpenDialog({properties:['openDirectory','createDirectory']});

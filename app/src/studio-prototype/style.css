@@ -142,3 +142,10 @@ body.web-mode>:not(header):not(#web-panel),body.web-mode #open,body.web-mode #st
 #audio-desk #au-list{width:auto;min-width:110px}
 #audio-desk #au-project{flex-wrap:nowrap}
 #audio-desk #au-project[hidden]{display:none}
+#audio-desk #au-preset{width:172px;height:27px;font-size:12px}
+#au-meter{color:#abd2bd}
+#au-rack{margin-top:7px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#au-rack section{background:#1b201e;border:1px solid #39423d;padding:7px}
+#audio-desk #au-rack label{display:grid;grid-template-columns:62px minmax(32px,1fr) 34px;font-size:11px;line-height:20px}
+#au-rack input{width:100%;margin:0;accent-color:#b9f6b9}
+#au-rack output{text-align:right;color:#cff5d1}

@@ -1,4 +1,5 @@
 'use strict';
+const effects=require('./audio_fx.cjs');
 const fs=require('node:fs/promises');
 const {constants}=require('node:fs');
 const {spawn}=require('node:child_process');
@@ -25,10 +26,10 @@ async function publish(tmp,dest){
         await fs.copyFile(tmp,dest,constants.COPYFILE_EXCL);
     }
 }
-async function hash(file){
+async function hash(file,signal){
     const fd=await openFile(file);
     const h=createHash('sha256');
-    try{for await(const chunk of fd.createReadStream({autoClose:false}))h.update(chunk);}
+    try{for await(const chunk of fd.createReadStream({autoClose:false})){signal?.throwIfAborted();h.update(chunk);}}
     finally{await fd.close();}
     return h.digest('hex');
 }
@@ -45,6 +46,7 @@ async function transcode(bin,args,signal,stream){
 function validate(p){
     check(p?.schema==='tonfeld-audio/1' && typeof p.name==='string' && p.name.trim() && p.name.length<=100);
     check(Array.isArray(p.sources)&&p.sources.length>0&&p.sources.length<=16);
+    effects.validate(p.fx);
     for(const s of p.sources)check(typeof s?.key==='string'&&digest.test(s.key)&&integer(s.frames)&&s.frames>0&&typeof s.name==='string'&&s.name.length<=255);
     check(Array.isArray(p.clips)&&p.clips.length>0&&p.clips.length<=16);
     let frames=0;
@@ -68,12 +70,12 @@ function store(root,bin){
         await fs.mkdir(root,{recursive:true,mode:0o700});
         check((await fs.lstat(root)).isDirectory(),'INVALID_DIRECTORY');
     }
-    async function verify(p){
+    async function verify(p,jobSignal=signal){
         const frames=validate(p);
         for(const s of p.sources){
             signal.throwIfAborted();
             const file=fileFor(s.key);
-            check((await fs.lstat(file)).size===s.frames*4 && await hash(file)===s.key,'SOURCE_CHANGED');
+            check((await fs.lstat(file)).size===s.frames*4 && await hash(file,jobSignal)===s.key,'SOURCE_CHANGED');
         }
         return frames;
     }
@@ -138,33 +140,66 @@ function store(root,bin){
             return id;
         }finally{await fs.rm(dest+'.part',{force:true});}
     }
-    async function render(p,format,dir){
-        check(Object.hasOwn(codecs,format),'INVALID_FORMAT');
-        const frames=await verify(p);
+    let cached,previewController;
+    async function preview(p){
+        const controller=new AbortController();
+        previewController=controller;
+        try{return await prepare(p,AbortSignal.any([controller.signal,signal]));}
+        finally{previewController=null;}
+    }
+    function cancelPreview(){previewController?.abort();}
+    async function prepare(p,previewSignal){
+        const jobSignal=previewSignal||signal;
+        const frames=validate(p);
+        check(p.fx?.enabled,'FX_DISABLED');
+        const key='fx-'+createHash('sha256').update(JSON.stringify([p.sources,p.clips,p.fx])).digest('hex');
+        if(!previewSignal||cached?.key!==key)await verify(p,jobSignal);
+        jobSignal.throwIfAborted();
+        if(cached?.key===key)return cached;
+        const output=path.join(root,randomUUID()+'.fx.pcm');
+        try{
+            const meter=await effects.processMix(bin,jobSignal,()=>chunks(p,frames,true),p.fx,output);
+            jobSignal.throwIfAborted();
+            check((await fs.stat(output)).size===frames*4,'FX_LENGTH_MISMATCH');
+            if(cached){
+                await fs.rm(fileFor(cached.key),{force:true});
+                known.delete(cached.key);temporary.delete(cached.key);
+            }
+            temporary.set(key,output);known.set(key,frames);
+            cached={key,frames,...meter};
+            return cached;
+        }catch(e){await fs.rm(output,{force:true});throw e;}
+    }
+    async function* chunks(p,frames,float,meter){
         const {mix}=await import('./audio_pcm.mjs');
         const sources=p.sources.map(s=>({channels:2,offset:0,file:{slice:(a,b)=>({arrayBuffer:async()=>(await read(s.key,a,b-a)).buffer})}}));
-        let clipped=0;
-        async function* chunks(){
-            for(let i=0;i<frames;i+=48000){
-                signal.throwIfAborted();
-                const pair=await mix(p.clips,sources,i,Math.min(frames,i+48000));
-                const block=Buffer.alloc(pair[0].length*4);
-                for(let j=0;j<pair[0].length;j++)for(let ch=0;ch<2;ch++){
-                    const sample=Math.round(pair[ch][j]*32768);
-                    if(sample>32767||sample< -32768)clipped++;
-                    block.writeInt16LE(Math.max(-32768,Math.min(32767,sample)),j*4+ch*2);
-                }
-                yield block;
+
+        for(let i=0;i<frames;i+=48000){
+            signal.throwIfAborted();
+            const pair=await mix(p.clips,sources,i,Math.min(frames,i+48000));
+            const block=Buffer.alloc(pair[0].length*(float?8:4));
+            for(let j=0;j<pair[0].length;j++)for(let ch=0;ch<2;ch++){
+                if(float){block.writeFloatLE(pair[ch][j],j*8+ch*4);continue;}
+                const sample=Math.round(pair[ch][j]*32768);
+                if(sample>32767||sample< -32768)meter.clipped++;
+                block.writeInt16LE(Math.max(-32768,Math.min(32767,sample)),j*4+ch*2);
             }
+            yield block;
         }
+    }
+    async function render(p,format,dir){
+        check(Object.hasOwn(codecs,format),'INVALID_FORMAT');
+        const processed=p.fx?.enabled?await prepare(p):null;
+        const frames=processed?.frames??await verify(p);
+        const meter={clipped:0};
         const tmp=path.join(dir,'.tf-'+randomUUID()+'.'+format);
         const title=p.name.replace(/[^\p{L}\p{N} _-]/gu,'_').trim().slice(0,44)||'Mix';
         const output=path.join(dir,title+'-'+randomUUID().slice(0,8)+'.'+format);
         try{
-            await transcode(bin,['-f','s16le','-ar','48000','-ac','2','-i','pipe:0','-c:a',codecs[format],tmp],signal,chunks());
+            await transcode(bin,['-f','s16le','-ar','48000','-ac','2','-i',processed?fileFor(processed.key):'pipe:0','-c:a',codecs[format],tmp],signal,processed?null:chunks(p,frames,false,meter));
             check((await fs.stat(tmp)).size>0,'EMPTY_OUTPUT');
             await publish(tmp,output);
-            return {output,frames,clipped};
+            return {output,frames,clipped:processed?.clipped??meter.clipped,peak:processed?.peak,gainDb:processed?.gainDb,inputLUFS:processed?.inputLUFS};
         }finally{await fs.rm(tmp,{force:true});}
     }
     async function list(){
@@ -184,6 +219,7 @@ function store(root,bin){
         return rows;
     }
     async function exclusive(fn){
+        if(previewController?.signal.aborted)await finished;
         check(!busy,'AUDIO_BUSY');busy=true;
         let done;
         finished=new Promise(resolve=>{done=resolve;});
@@ -195,6 +231,6 @@ function store(root,bin){
         await finished;
         for(const file of temporary.values())await fs.rm(file,{force:true});
     }
-    return {add,read,open,save,render,list,exclusive,close};
+    return {add,read,open,save,preview,cancelPreview,render,list,exclusive,close};
 }
 module.exports={store,validate,extensions:Object.keys(formats)};

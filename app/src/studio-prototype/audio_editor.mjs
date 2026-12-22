@@ -2,6 +2,7 @@ import {openPCM,scan,mix,rate,overview,amplitude} from './audio_pcm.mjs';
 const $=id=>document.getElementById('au-'+id);
 const desk=document.getElementById('audio-desk'), canvas=$('grid'), scroll=$('scroll');
 const g=canvas.getContext('2d'), sources=[], history=[], future=[];
+let fx={enabled:false};
 let clips=[],selected=-1,head=0,range=null,loop=false,zoom=1,drag,context,run,loading=false;
 const row=108, top=34;
 const end=c=>c.at+c.end-c.start;
@@ -11,7 +12,7 @@ const scale=()=>scroll.clientWidth*zoom/Math.max(duration(),rate);
 const x=n=>n*scale()-scroll.scrollLeft;
 const frame=e=>Math.max(0,Math.round((e.clientX-canvas.getBoundingClientRect().left+scroll.scrollLeft)/scale()));
 const message=s=>$('status').textContent=s;
-function snapshot(){return structuredClone({clips,selected,head,range,name:$('name').value});}
+function snapshot(){return structuredClone({fx,clips,selected,head,range,name:$('name').value});}
 function checkpoint(before=snapshot()){
     history.push(before);
     if(history.length>80)history.shift();
@@ -24,7 +25,7 @@ function restore(from,to){
     stop();to.push(snapshot());
     const state=from.pop();
     $('name').value=state.name;
-    ({clips,selected,head,range}=state);
+    ({fx,clips,selected,head,range}=state);syncFX();
     draw();
 }
 function draw(){
@@ -99,6 +100,10 @@ function draw(){
 }
 function stop(){
     if(run){
+        if(run.preparing){
+            request('cancel-preview').catch(()=>{});
+            syncFX();
+        }
         clearTimeout(run.timer);
         for(const node of run.nodes)node.stop();
         run=null;
@@ -114,13 +119,26 @@ async function play(){
     try{
         context??=new AudioContext({sampleRate:rate});
         await context.resume();
+        if(run!==state)return;
+        let material=sources,timeline=clips;
+        if(fx.enabled){
+            draw();
+            $('meter').textContent='Preparing processed mix…';
+            state.preparing=true;
+            const result=await request('preview',{project:project()});
+            state.preparing=false;
+            if(run!==state)return;
+            material=[{file:pcmFile(result),offset:0,channels:2}];
+            timeline=[{at:0,start:0,end:result.frames,id:0,gain:1}];
+            showMeter(result);
+        }
         let pos=head,queued=0;
         async function fill(){
             if(run!==state)return;
             while(run===state && (!state.time||state.time+queued/rate<context.currentTime+.65)){
                 if(pos>=b){if(!loop)break;pos=a;}
                 const until=Math.min(pos+rate,b);
-                const pair=await mix(clips,sources,pos,until);
+                const pair=await mix(timeline,material,pos,until);
                 if(run!==state)return;
                 const buf=context.createBuffer(2,until-pos,rate);
                 pair.forEach((arr,i)=>buf.copyToChannel(arr,i));
@@ -147,7 +165,7 @@ async function play(){
         }
         await fill();tick();
     }catch(error){fail(error);}
-    function fail(error){if(run===state){stop();message(error.message);}}
+    function fail(error){if(run===state){stop();syncFX();message(error.message);}}
 }
 function hit(e){
     const y=e.clientY-canvas.getBoundingClientRect().top;
@@ -284,7 +302,7 @@ for(const [id,key,other] of [['in','fadeIn','fadeOut'],['out','fadeOut','fadeIn'
 }
 function project(){
     const ids=[...new Set(clips.map(c=>c.id))];
-    return {schema:'tonfeld-audio/1',name:$('name').value.trim()||'Mix',
+    return {schema:'tonfeld-audio/1',fx,name:$('name').value.trim()||'Mix',
         sources:ids.map(i=>sources[i].meta),range,
         clips:clips.map(c=>({...c,id:ids.indexOf(c.id)}))};
 }
@@ -301,11 +319,14 @@ async function job(label,fn){
     try{await fn();}catch(e){message(e.message);}
     finally{loading=false;for(const child of desk.children)child.inert=false;draw();}
 }
-async function source(meta){
-    const file={name:meta.name,slice:(offset,end)=>({arrayBuffer:async()=>{
+function pcmFile(meta){
+    return {name:meta.name,slice:(offset,end)=>({arrayBuffer:async()=>{
         const bytes=await request('read',{key:meta.key,offset,count:end-offset});
         return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
     }})};
+}
+async function source(meta){
+    const file=pcmFile(meta);
     const stride=Math.max(256,2**Math.ceil(Math.log2(meta.frames/200000)));
     const src={file,meta,channels:2,frames:meta.frames,offset:0,stride,ready:0,
         peaks:new Int16Array(2*Math.ceil(meta.frames/stride))};
@@ -341,12 +362,79 @@ if(native){
         const offset=sources.length;
         sources.push(...loaded);
         clips=p.clips.map(c=>({...c,id:c.id+offset}));
+        fx=p.fx??{enabled:false};syncFX();
         $('name').value=p.name;range=p.range||null;head=range?.[0]||0;
         selected=0;scroll.scrollTop=0;resize(1);message('Opened '+p.name);
     });
     $('export').onclick=()=>job('Exporting mix…',async()=>{
         const r=await request('export',{project:project(),format:$('format').value});
+        if(r&&r.peak!==undefined)showMeter(r);
         message(r?(r.clipped?'Clipping: '+r.clipped+' samples · ':'Saved · ')+r.output:'Cancelled');
         $('status').title=$('status').textContent;
     });
+}
+
+const presets={
+    flat:{enabled:false},
+    voice:{enabled:true,cut:80,noise:8,floor:-50,deEss:.25,eq:[0,-2,0,2,1],threshold:-18,ratio:3,target:-16,ceiling:-1},
+    podcast:{enabled:true,cut:70,noise:5,floor:-55,deEss:.35,eq:[1,-1,0,1,0],threshold:-20,ratio:4,target:-16,ceiling:-1.5},
+    music:{enabled:true,eq:[0,0,0,0,0],target:-14,ceiling:-1}
+};
+const controls=[];
+function updateFX(next){
+    const wasPlaying=!!run;
+    stop();checkpoint();fx=next;syncFX();draw();
+    if(wasPlaying)play();
+}
+function syncFX(){
+    if(!native)return;
+    $('preset').value=Object.keys(presets).find(k=>JSON.stringify(presets[k])===JSON.stringify(fx))||'custom';
+    $('bypass').textContent=fx.enabled?'FX on':'FX off';
+    $('bypass').setAttribute('aria-pressed',String(!!fx.enabled));
+    $('meter').textContent=fx.enabled?'Play to hear processed mix':'Original mix';
+    for(const refresh of controls)refresh();
+}
+function showMeter(r){
+    const peak=r.peak>0?(20*Math.log10(r.peak)).toFixed(1):'−∞';
+    const level=r.inputLUFS===null?'LUFS unavailable · ':r.inputLUFS===undefined?'':
+        'Before gain '+r.inputLUFS+' LUFS · '+(r.gainDb>=0?'+':'')+r.gainDb.toFixed(1)+' dB · ';
+    $('meter').textContent=level+'Peak '+peak+' dBFS'+(r.clipped?' · Clipped '+r.clipped:'');
+}
+function control(group,key,title,min,max,step,initial,optional=false){
+    const row=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('output');
+    const band=typeof key==='number';
+    slider.type='range';slider.min=min;slider.max=max;slider.step=step;
+    slider.id='au-fx-'+key;
+    slider.setAttribute('aria-label',title);
+    row.append(title,slider,value);$(group).append(row);
+    const display=()=>{value.textContent=optional&&Number(slider.value)===min?'Off':slider.value;};
+    slider.oninput=display;
+    slider.onchange=()=>{
+        const n=Number(slider.value),next={...fx,enabled:true};
+        if(band){next.eq=[...(fx.eq||[0,0,0,0,0])];next.eq[key]=n;}
+        else if(optional&&n===min)delete next[key];
+        else next[key]=n;
+        updateFX(next);
+    };
+    controls.push(()=>{slider.value=(band?fx.eq?.[key]:fx[key])??initial;display();});
+}
+if(native){
+    $('effects').hidden=false;
+    $('panel').onclick=()=>{
+        $('rack').hidden=!$('rack').hidden;
+        $('panel').setAttribute('aria-expanded',String(!$('rack').hidden));
+        $('panel').textContent=$('rack').hidden?'Mix FX ▸':'Mix FX ▾';
+    };
+    $('preset').onchange=()=>updateFX(structuredClone(presets[$('preset').value]));
+    $('bypass').onclick=()=>updateFX({...fx,enabled:!fx.enabled});
+    control('voice','cut','Cut Hz',0,180,20,0);
+    control('voice','noise','Noise dB',0,24,1,0);
+    control('voice','floor','Floor dB',-75,-25,1,-50);
+    control('voice','deEss','De-ess',0,1,.05,0);
+    ['100 Hz','300 Hz','1 kHz','3 kHz','10 kHz'].forEach((label,i)=>control('eq',i,label,-12,12,1,0));
+    control('comp','threshold','Start dB',-48,0,1,-18);
+    control('comp','ratio','Ratio',1,12,.5,1);
+    control('master','target','LUFS',-31,-10,1,-31,true);
+    control('master','ceiling','Limit dB',-12.5,0,.5,-12.5,true);
+    syncFX();
 }

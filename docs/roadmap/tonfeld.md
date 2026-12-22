@@ -30,6 +30,8 @@ Accept after a short real-stream check, a failed stream, timer expiry, and resta
 
 [0.43-C](../../rust/audio/README.md#043-c--saved-versions-fades-and-export) adds manual project versions, decoded media storage, per-clip fades, eight import formats, four export formats and isolated studio_audio MCP edits. Local short checks cover restart, content verification and WAV equality. Independent FW acceptance, long-job cancellation and recovery remain pending.
 
+[0.43-D Mix FX](../../rust/audio/README.md#043-d--mix-fx) adds master processing, presets and a shared processed preview/export cache. Short local checks passed. Still qualify real voice material, extended workloads and FW before retiring Audacity.
+
 Target Audacity workflows. Evaluate WaveSurfer.js and cached peaks for long recordings, FFmpeg and Rust DSP. Add zoom, multitrack alignment, loop regions, beat markers, trim, split, fades, levels, noise reduction and export. Verify sample alignment, undo and repeatable agent exports.
 
 ## 0.44 · STUDIO Video

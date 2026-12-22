@@ -66,5 +66,15 @@ async function connect(){
         const changed=Buffer.from(copy);changed[0]^=1;fs.writeFileSync(pcm,changed);
         await call({action:'open',version},true);
     }finally{fs.writeFileSync(pcm,copy);}
-    console.log('PASS MCP');
+    const fx={enabled:true,cut:80,noise:8,floor:-50,deEss:.25,eq:[0,-2,0,2,1],threshold:-18,ratio:3,target:-16,ceiling:-1};
+    const saveFX=fx=>call({action:'save',project:{...project,fx}});
+    const voiced=await saveFX(fx);
+    assert.deepEqual((await call({action:'open',version:voiced.version})).fx,fx);
+    const processed=await render(voiced.version);
+    assert.ok(processed.peak<.9&&!processed.clipped&&processed.inputLUFS<0);
+    const bypass=await render((await saveFX({...fx,enabled:false})).version);
+    assert.deepEqual(fs.readFileSync(bypass.output),fs.readFileSync(original.output));
+    assert.notDeepEqual(fs.readFileSync(processed.output),fs.readFileSync(original.output));
+    if(process.argv[4])assert.deepEqual(fs.readFileSync(processed.output),fs.readFileSync(process.argv[4]));
+    console.log('PASS MCP',processed);
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>client?.close());

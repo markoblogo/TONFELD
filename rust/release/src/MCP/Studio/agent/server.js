@@ -210,6 +210,13 @@ tool(
 const audio=require('../app/src/studio-prototype/audio_store.cjs').store(
     path.join(agent.output,'Audio'),runtime.mediaTool('ffmpeg'));
 const frame=z.number().int().nonnegative().max(1036800000);
+const fxSchema=z.object({
+    enabled:z.boolean(),noise:z.number().min(0).max(24).optional(),floor:z.number().min(-75).max(-25).optional(),
+    cut:z.union([z.literal(0),z.number().min(20).max(180)]).optional(),deEss:z.number().min(0).max(1).optional(),
+    eq:z.array(z.number().min(-12).max(12)).length(5).optional(),
+    ratio:z.number().min(1).max(12).optional(),threshold:z.number().min(-48).max(0).optional(),
+    target:z.number().min(-30).max(-10).optional(),ceiling:z.number().min(-12).max(0).optional()
+}).strict().describe('Master chain: cut Hz, FFT noise reduction and floor dB, EQ gains at 100/300/1000/3000/10000 Hz, deEss, compressor threshold dB and ratio, integrated target LUFS and sample ceiling dBFS. Omit target or ceiling to bypass that stage.');
 const audioClip=z.object({
     id:z.number().int().min(0).max(15),lane:z.number().int().min(0).max(1023),
     start:frame,end:frame,at:frame,gain:z.number().min(0).max(2),
@@ -219,7 +226,7 @@ tool('studio_audio','Import a local Input basename, list/open saved versions, sa
     action:z.enum(['import','list','open','save','export']),
     file:z.string().min(1).max(255).optional(),version:z.string().max(64).optional(),
     format:z.enum(['wav','flac','mp3','m4a']).optional(),
-    project:z.object({schema:z.literal('tonfeld-audio/1'),name:z.string().min(1).max(100),
+    project:z.object({schema:z.literal('tonfeld-audio/1'),fx:fxSchema.optional(),name:z.string().min(1).max(100),
         sources:z.array(z.object({key:z.string().regex(/^[a-f0-9]{64}$/),frames:frame,name:z.string().max(255)})).min(1).max(16),
         clips:z.array(audioClip).min(1).max(16),range:z.tuple([frame,frame]).nullable().optional()}).optional()
 },async data=>{

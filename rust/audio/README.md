@@ -37,3 +37,22 @@ The candidate adds studio_audio behind the existing studio_diagnostics negotiati
 3. Use list, then open with version. To edit, submit the changed project with save to get a new version. To export, send action export, version and format wav, flac, mp3 or m4a. The response includes output path, frame count and number of clipped channel samples. Operations await completion. Long jobs and recovery after disconnect still need qualification.
 
 Run node rust/audio/check-project.cjs KIT EMPTY_TEST_ROOT using a freshly bundled development kit with separate empty Input and Output folders. This writes synthetic tones, checks negative paths, reconnects and compares a split inside a fade. Never run this test against personal files. In the short Mac test standalone AAC decoded to 50156 frames at 48 kHz including encoded padding. The M4A fixture decoded to 48000. No arbitrary silence trimming is applied.
+
+## 0.43-D · Mix FX
+
+Open Mix FX in STUDIO Audio. Voice · narration, Podcast and Music are starting points. Adjust the controls and use FX on/off to compare against the original mix. Settings belong to the entire mix, survive Save version and participate in undo/redo. Existing C projects open dry. The display shows the source waveforms with gain and fades. The output meter reports pre-normalization loudness, applied gain and processed sample peak.
+
+The chain uses [FFmpeg audio filters](https://ffmpeg.org/ffmpeg-filters.html) from the packaged runtime. [Audacity noise reduction](https://manual.audacityteam.org/man/noise_reduction.html) informed the noise controls. This preview uses a manually set noise floor without capturing a noise profile.
+
+1. High-pass, FFT noise reduction, five peaking EQ filters and de-essing. At 48 kHz, flush and trim 1200 frames for the tested afftdn build.
+2. Stereo compressor with 10 ms attack and 150 ms release.
+3. Optional integrated LUFS measurement followed by fixed gain, capped at +24 dB. Unmeasurable input is left at its prior gain. Limiting can change final loudness.
+4. Optional lookahead sample limiter with latency compensation. The ceiling applies to PCM samples. Encoded true peaks may exceed it.
+
+The processed stereo mix is cached on disk at 48 kHz PCM16 until replaced or closed. The first play processes the whole mix, including when a region is selected. Stop cancels preparation. Preview and export share the same samples. Allow about 691 MB of scratch space per hour plus source storage. The existing studio_audio tool accepts an optional project.fx. Example for narration:
+
+```json
+{"enabled":true,"cut":80,"noise":8,"floor":-50,"deEss":0.25,"eq":[0,-2,0,2,1],"threshold":-18,"ratio":3,"target":-16,"ceiling":-1}
+```
+
+EQ gains in dB run from 100 Hz through 300 Hz, 1 kHz, 3 kHz and 10 kHz. Omit target or ceiling to bypass that stage. Run node rust/audio/check-fx.cjs PATH_TO_FFMPEG. The check-project.cjs integration test accepts an optional third argument pointing to the matching GUI narration WAV from a one-second 440 Hz tone with 100/200 ms fades.

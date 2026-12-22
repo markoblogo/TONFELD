@@ -126,6 +126,18 @@
   <button id="au-split">Split</button><button id="au-trim">Keep range</button><button id="au-remove">Delete</button>
   <button id="au-undo">Undo</button><button id="au-redo">Redo</button>
   <button id="au-minus" aria-label="Zoom out">−</button><button id="au-fit">Fit</button><button id="au-plus" aria-label="Zoom in">＋</button></div>
+  <div id="au-effects" hidden>
+    <div class="au-row"><button id="au-panel" aria-expanded="false">Mix FX ▸</button>
+      <select id="au-preset" aria-label="Mix preset"><option value="flat">Flat</option><option value="voice">Voice · narration</option><option value="podcast">Podcast</option><option value="music">Music</option><option value="custom" disabled>Custom</option></select>
+      <button id="au-bypass" aria-pressed="false">FX off</button>
+      <output id="au-meter">Original mix</output></div>
+    <div id="au-rack" hidden>
+      <section><strong>Voice</strong><div id="au-voice"></div></section>
+      <section><strong>EQ · dB</strong><div id="au-eq"></div></section>
+      <section><strong>Compressor</strong><div id="au-comp"></div></section>
+      <section><strong>Output</strong><div id="au-master"></div></section>
+    </div>
+  </div>
   <div id="au-scroll"><div id="au-space"></div><canvas id="au-grid" tabindex="0" aria-label="Audio timeline"></canvas></div>
   <div class="au-row"><span id="au-range"></span><label>Fade in (ms) <input type="number" id="au-in" min="0" step="10"></label><label>Out (ms) <input type="number" id="au-out" min="0" step="10"></label><label>Gain <input type="range" min="0" max="200" id="au-gain"></label><output id="au-level"></output></div>
   <div class="au-row">Drag clip title to move · Drag waveform to select · Space play · S split · L loop · Save a version before closing STUDIO</div>
