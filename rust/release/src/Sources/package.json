@@ -1,0 +1,155 @@
+{
+  "name": "tonfeld-r4d-sources",
+  "version": "0.42.0",
+  "license": "MIT",
+  "main": "entry.js",
+  "dependencies": {
+    "mediabunny": "1.66.7",
+    "music-metadata": "12.4.0",
+    "parse5": "8.1.1",
+    "ws": "8.23.1"
+  },
+  "build": {
+    "appId": "com.antonbiletskiy.ytmamp",
+    "productName": "TONFELD",
+    "extraResources": [
+      {
+        "from": "licenses",
+        "to": "licenses"
+      },
+      {
+        "from": "node_modules/mediabunny",
+        "to": "licenses/mediabunny-1.66.7",
+        "filter": [
+          "LICENSE",
+          "package.json",
+          "src/**/*"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "mac": {
+      "extraResources": [
+        {
+          "from": "native/bin/ytmamp-location",
+          "to": "native/ytmamp-location"
+        },
+        {
+          "from": "native/runtime/darwin-arm64",
+          "to": "media"
+        },
+        {
+          "from": "native/bin/tonfeld-contact-sheets",
+          "to": "native/tonfeld-contact-sheets"
+        },
+        {
+          "from": "native/bin/tonfeld-pointer",
+          "to": "native/tonfeld-pointer"
+        }
+      ],
+      "extendInfo": {
+        "NSLocationUsageDescription": "Find nearby radio stations for the local FM dial when you choose Use device location.",
+        "NSMicrophoneUsageDescription": "Record your voice when you enable the microphone in LOCAL or BROWSER.",
+        "NSAudioCaptureUsageDescription": "Record Mac audio only when selected for a screencast."
+      },
+      "identity": "-",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.video",
+      "icon": "assets/icon.png",
+      "artifactName": "TONFELD-${version}-mac.${ext}",
+      "entitlements": "native/macos/Entitlements.plist",
+      "entitlementsInherit": "native/macos/Entitlements.plist",
+      "minimumSystemVersion": "27.2"
+    },
+    "dmg": {
+      "title": "Install TONFELD",
+      "icon": "assets/icon.png",
+      "contents": [
+        {
+          "x": 130,
+          "y": 150,
+          "type": "file"
+        },
+        {
+          "x": 410,
+          "y": 150,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 380
+      }
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "plugins/**/*",
+      "package.json",
+      "assets/**/*"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "src/studio/framewright_bridge.py",
+      "src/studio/inspection_sheets.py",
+      "src/main/native/*.node"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3",
+          "wav",
+          "flac",
+          "m4a",
+          "aac",
+          "ogg",
+          "opus",
+          "aiff",
+          "aif",
+          "mp4",
+          "m4v",
+          "mov",
+          "mkv",
+          "webm",
+          "avi",
+          "ts",
+          "mts",
+          "m2ts",
+          "wma",
+          "mka",
+          "ac3",
+          "mpg",
+          "mpeg",
+          "flv",
+          "wmv",
+          "ogv",
+          "3gp",
+          "vob",
+          "gif"
+        ],
+        "name": "TONFELD media",
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ]
+  },
+  "productName": "TONFELD R4-D.1 Sources",
+  "pairRole": "PLAYER"
+}

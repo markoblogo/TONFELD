@@ -1,0 +1,44 @@
+name: Verify native 0.42.0 assets
+'on':
+  workflow_dispatch:
+    inputs:
+      draft_id:
+        description: Numeric GitHub release ID of the staged draft
+        required: true
+        type: string
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  draft:
+    if: github.repository == 'markoblogo/TONFELD' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # GitHub restricts draft access to collaborators with push access.
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check existing draft without executing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.draft_id }}
+        run: |
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ ]]
+          python3 -B rust/release/release_042.py draft "$RELEASE_ID" --commit "$GITHUB_SHA"
+  published:
+    if: github.repository == 'markoblogo/TONFELD' && github.event_name == 'release' && github.event.release.tag_name == 'v0.42.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: python3 -B rust/release/release_042.py published "$RELEASE_ID" --commit "$GITHUB_SHA"

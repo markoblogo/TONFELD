@@ -1,0 +1,12 @@
+[package]
+name="tonfeld-jobs"
+version="0.1.0"
+edition="2024"
+[features]
+checkpoint=[]
+browser=["checkpoint"]
+transfer=["checkpoint"]
+[dependencies]
+serde_json={version="1",features=["float_roundtrip"]}
+sha2="0.10"
+libc="0.2"

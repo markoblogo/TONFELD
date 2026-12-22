@@ -1,6 +1,12 @@
 # TONFELD changelog
 
-## Unreleased · 0.41.14
+## [0.42.0](docs/releases/v0.42.0.md) · native candidate, build 613
+
+- Moved PLAYER to AppKit with libmpv and Rust components. Restored source switching through LOCAL.
+- Included separate Browser and Studio MCP entry points, asynchronous recording and recovery checks.
+- Added a shared-folder installer, reversible application updates and matching source inventories.
+
+## 0.41.14 · previous source preview
 
 - Expand PLAYER file support, stream handling and default-player controls on Apple Silicon.
 - Add Browser search providers, translation, full-page PNG capture and bookmark import. Keep tab controls responsive while media discovery runs.
