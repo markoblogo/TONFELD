@@ -175,6 +175,18 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
             const url = new URL(request.url);
             if (url.hostname !== 'app' || url.search || url.username || url.password || url.port) return new Response(null, { status: 404 });
             if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 });
+            const preview=/^\/preview\/([a-f0-9-]{36})\.webm$/.exec(url.pathname);
+            if(preview&&video&&request.method==='GET'){
+                const id=preview[1];
+                const stream=new ReadableStream({
+                    async pull(controller){
+                        const chunk=await video({op:'read-preview',id});
+                        if(chunk)controller.enqueue(chunk);else controller.close();
+                    },
+                    cancel(){return video({op:'stop',id});}
+                });
+                return new Response(stream,{headers:{'content-type':'video/webm','cache-control':'no-store'}});
+            }
             const staticFile = staticFiles[url.pathname];
             if (staticFile) return new Response(request.method === 'HEAD' ? null : await fs.readFile(staticFile[0]), { headers: {
                 'content-type': staticFile[1], 'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'",

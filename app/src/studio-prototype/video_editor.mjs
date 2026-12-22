@@ -197,36 +197,35 @@ async function togglePlayback(){
     const fps=state.plan.num/state.plan.den;
     el('vplay').textContent='■ Stop';
     if(head===length()-1)head=0;
-    async function chunk(at){
-        status('Preparing preview…');
-        try{
-            const {data,last}=await request({op:'play',at,proxy:showProxy});
+    const at=head;
+    status('Preparing preview…');
+    const fail=e=>{
+        if(playback===token){
+            const reason=player.error?.message||e.message;
+            stopPlayback();status(reason||'Cannot play preview');
+        }
+    };
+    try{
+        const {id,last}=await request({op:'play',at,proxy:showProxy});
+        if(playback!==token)return;
+        player.onerror=fail;
+        player.src='/preview/'+id+'.webm';
+        player.onended=()=>{
             if(playback!==token)return;
-            const url=URL.createObjectURL(new Blob([data],{type:'video/webm'}));
-            player.src=url;
-            player.onended=()=>{
-                if(playback!==token)return;
-                if(last<length())chunk(last);
-                else{stopPlayback();head=last-1;refresh();status('End of edit');}
-            };
-            const show=(_,info)=>{
-                if(playback!==token||player.src!==url)return;
-                head=Math.min(last-1,at+Math.round(info.mediaTime*fps));
-
-                draw();
-                player.requestVideoFrameCallback(show);
-            };
-            try{
-                await player.play();
-                if(playback===token){
-                    player.hidden=false;el('vm').hidden=true;
-                    status('Playing · '+(showProxy&&copies.size?'proxy enabled':'original'));
-                    player.requestVideoFrameCallback(show);
-                }
-            }finally{URL.revokeObjectURL(url);}
-        }catch(e){if(playback===token){stopPlayback();status(e.message);}}
-    }
-    await chunk(head);
+            stopPlayback();head=last-1;refresh();status('End of edit');
+        };
+        const show=(_,info)=>{
+            if(playback!==token)return;
+            head=Math.min(last-1,at+Math.round(info.mediaTime*fps));
+            draw();
+            player.requestVideoFrameCallback(show);
+        };
+        await player.play();
+        if(playback!==token)return;
+        player.hidden=false;el('vm').hidden=true;
+        status('Playing · '+(showProxy&&copies.size?'proxy enabled':'original'));
+        player.requestVideoFrameCallback(show);
+    }catch(e){fail(e);}
 }
 el('vplay').onclick=togglePlayback;
 el('vcopy').onclick=()=>{

@@ -52,3 +52,19 @@ Imports above 1280×720 pixels automatically request a temporary H.264 picture p
 References: [Kdenlive timeline](https://docs.kdenlive.org/en/user_interface/timeline.html), [BBC audiowaveform](https://github.com/bbc/audiowaveform), [video frame callbacks](https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback). No new runtime dependencies.
 
 Stage video_preview.cjs and style.css with the B kit. Use 30 frames of 1920×1080 at 30000/1001 with 48048 PCM samples at 48 kHz. For check-play.cjs use pattern.mov (testsrc2 with modulated tone) in the muted Electron harness. For node check-sync.cjs use flash.mov (black with frame 15 white, 1 kHz burst starting at sample 24024) and kit bin/ffmpeg and bin/ffprobe. Both original and proxy previews after a split and three-frame gap decoded to 33 frames, 52853 samples, flash 18 and first absolute amplitude above 5000 at sample 28832. This measures file timing, not physical speaker latency.
+
+## 0.44-C.1 · continuous preview and variable timestamps
+
+This supersedes C's ten-second windows. Stage video_stream.cjs alongside video_preview.cjs and the updated main, editor and session modules. A single FFmpeg process muxes WebM from the cursor through the remaining edit. The private STUDIO protocol serves a non-cacheable response under a random playback ID. Each pull reads stdout on demand. A stale cancellation cannot stop the replacement stream. The player supplies its own buffering. Seeking starts a new stream. The 48 decoder-input limit now applies to the remaining edit (a linked region costs two). This is a known limit for dense edits. The preview does not guarantee real-time decoding under CPU pressure.
+
+The waveform pass retains up to 4096 peak pairs, carries a partial sample across reads and no longer accumulates the complete PCM. For sources longer than 60 seconds, sample up to twelve thumbnail positions by seeking. The preview still limits proxy generation to 120 seconds and 512 MiB. Timing out leaves original playback available.
+
+For a detected VFR stream, use the existing project grid or 30 fps for an empty timeline. Map presentation times to the next grid boundary using FFmpeg fps round=up. Keep decoder preroll when seeking into a held picture. Still extraction, overview, proxy and playback use the same mapping. Audio stays on the project sample clock. Metadata detection compares average and nominal rates and frame count versus duration. It can miss irregular timestamps with matching metadata. This is not a full packet index. Offset audio and mismatched CFR sources remain outside the import profile.
+
+References: [FFmpeg fps](https://ffmpeg.org/ffmpeg-filters.html#fps), [BBC audiowaveform](https://github.com/bbc/audiowaveform), [MediaSource buffers](https://developer.mozilla.org/en-US/docs/Web/API/MediaSource/sourceBuffers). Chromium rejected the manual SourceBuffer trial for nonmonotone WebM block order. The staged application uses its existing streaming scheme instead.
+
+Short checks from the staged kit:
+
+- check-seam.cjs in the muted hidden harness with seam.mov (10.8 seconds at 25 fps, 48 kHz tone). At 2×, one initial waiting event at zero, playing at zero and ended at 10.801. No mid-stream waiting or stalls. This does not measure physical output.
+- node check-sync.cjs and node check-sync.cjs --vfr. For vfr.mov start with one second at 30 fps, white frame 12 and otherwise black. Drop odd frames before frame 18 without renumbering timestamps, retain 48 kHz PCM with tone onset at 19200. After split and three-frame gap, flash at 15, held at 16, threshold at 24003 with both picture paths.
+- node --test rust/video/stream.test.cjs from repo root. One hour of synthetic samples uses a reused 64000-byte block. This is a bounded aggregation check, not a one-hour playback measurement.

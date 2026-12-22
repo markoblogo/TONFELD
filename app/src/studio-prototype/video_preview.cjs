@@ -1,4 +1,5 @@
 'use strict';
+const {stream,envelope,grid}=require('./video_stream.cjs');
 const fs=require('node:fs/promises');
 const {execFile}=require('node:child_process');
 const path=require('node:path');
@@ -12,9 +13,9 @@ async function stamp(file){
     return [s.dev,s.ino,s.size,s.mtimeMs,s.ctimeMs].join('/');
 }
 function preview(tool,files){
-    let directory,closed=false;
+    let directory,closed=false,active,generation=0;
     const jobs=new Map();
-    function cancel(key){jobs.get(key)?.kill('SIGKILL');}
+    function cancel(key,id){if(id&&active?.id!==id)return;if(key==='play'){generation++;active=null;}jobs.get(key)?.kill('SIGKILL');}
     function run(key,args,timeout=30000){
         if(closed)throw Error('Closed');
         cancel(key);
@@ -37,21 +38,27 @@ function preview(tool,files){
         const s=await source(key),m=s.meta;
         if(s.overview)return s.overview;
         const stride=Math.ceil(m.frames/12);
-        const thumb=await run('thumb',[...local,'-i',s.proxy||s.file,'-map',s.proxy?'0:v:0':'0:'+m.index,
-            '-vf',`select=not(mod(n\\,${stride})),scale=120:68:force_original_aspect_ratio=decrease,pad=120:68:(ow-iw)/2:(oh-ih)/2,setsar=1`,
-            '-fps_mode','passthrough','-frames:v','12','-pix_fmt','rgba','-f','rawvideo','pipe:1']);
-        const peaks=[];
-        if(m.audio){
-            const pcm=await run('wave',[...local,'-i',s.file,'-map','0:a:0','-ac','1','-ar','8000','-f','s16le','pipe:1']);
-            const block=Math.max(1,Math.ceil(pcm.length/2/4096));
-            for(let i=0;i<pcm.length;i+=block*2){
-                let min=0,max=0;
-                for(let j=i;j<Math.min(pcm.length,i+block*2);j+=2){
-                    const v=pcm.readInt16LE(j);min=Math.min(v,min);max=Math.max(v,max);
-                }
-                peaks.push(min/32768,max/32768);
+        const scale='scale=120:68:force_original_aspect_ratio=decrease,pad=120:68:(ow-iw)/2:(oh-ih)/2,setsar=1';
+        const raw=['-pix_fmt','rgba','-f','rawvideo','pipe:1'];
+        const input=['-i',s.proxy||s.file,'-map',s.proxy?'0:v:0':'0:'+m.index];
+        const normalize=s.proxy?'':grid(m);
+        let thumb;
+        if(m.frames*m.den>60*m.num){
+            const tiles=[];
+            for(let i=0;i<m.frames;i+=stride){
+                const tile=await run('thumb',[...local,...(normalize?['-noaccurate_seek']:[]),
+                    '-ss',(i*m.den/m.num).toFixed(8),...input,'-vf',normalize+scale,'-frames:v','1',...raw]);
+                if(tile.length!==120*68*4)throw Error('Missing thumbnail');
+                tiles.push(tile);
             }
+            thumb=Buffer.concat(tiles);
+        }else{
+            thumb=await run('thumb',[...local,...input,'-vf',normalize+
+                `select=not(mod(n\\,${stride})),`+scale,'-fps_mode','passthrough','-frames:v','12',...raw]);
         }
+        const peaks=m.audio?await envelope(stream(tool('ffmpeg'),[...common,...local,'-i',s.file,
+            '-map','0:a:0','-ac','1','-ar','8000','-f','s16le','pipe:1'],jobs,'wave'),
+            Math.ceil(m.frames*m.den*8000/m.num)):[];
         await source(key);
         return s.overview={thumb,stride,peaks};
     }
@@ -62,7 +69,7 @@ function preview(tool,files){
         const dest=path.join(await directory,randomUUID()+'.mp4');
         try{
             await run('proxy',[...local,'-i',s.file,'-map','0:'+s.meta.index,'-an','-vf',
-                "scale=w='min(iw,1280)':h='min(ih,720)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+                grid(s.meta)+"scale=w='min(iw,1280)':h='min(ih,720)':force_original_aspect_ratio=decrease:force_divisible_by=2",
                 '-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-crf','21','-threads','2','-g','15','-pix_fmt','yuv420p','-fs','512M',dest],120000);
             const m=await require('./video_session.cjs').probe(dest,tool);
             if(m.frames!==s.meta.frames||m.num*s.meta.den!==s.meta.num*m.den)throw Error('Proxy timing mismatch');
@@ -75,7 +82,8 @@ function preview(tool,files){
     async function play({clips,num,den},at,useProxy){
         const total=Math.max(...clips.map(c=>c.at+c.end-c.start));
         if(!Number.isSafeInteger(at)||at<0||at>=total)throw Error('Invalid start');
-        const last=Math.min(total,at+Math.ceil(10*num/den));
+        cancel('play');
+        const ticket=generation,last=total;
         const args=[],filters=[],fps=num+'/'+den;
         const sample=k=>Number((BigInt(k)*48000n*BigInt(den)+BigInt(num)/2n)/BigInt(num));
         let input=0;
@@ -91,8 +99,10 @@ function preview(tool,files){
                     const s=await source(c.asset),copy=video&&useProxy&&s.proxy;
                     const src=c.start+(cursor-c.at);
                     const start=video?src*den/num:sample(src)/48000;
-                    args.push(...local,'-threads','1','-ss',start.toFixed(8),'-i',copy||s.file);
-                    graph=video?'['+input+':'+(copy?'v:0':s.meta.index)+']'+fit:
+                    const mapped=video&&!copy&&s.meta.vfr;
+                    args.push(...local,'-threads','1',...(mapped?['-noaccurate_seek']:[]),'-ss',start.toFixed(8),'-i',copy||s.file);
+                    const normalize=mapped?grid(s.meta):'';
+                    graph=video?'['+input+':'+(copy?'v:0':s.meta.index)+']'+normalize+fit:
                         '['+input+':a:0]aresample=48000,aformat=channel_layouts=stereo,apad';
                     input++;
                 }
@@ -110,16 +120,21 @@ function preview(tool,files){
             await add(last);
             filters.push(parts.join('')+'concat=n='+parts.length+(video?':v=1:a=0,setpts=N*'+den+'/('+num+'*TB)[v]':':v=0:a=1[a]'));
         }
-        const data=await run('play',[...args,'-filter_complex_threads','2','-filter_complex',filters.join(';'),
+        if(ticket!==generation||closed)throw Error('Stopped');
+        active=stream(tool('ffmpeg'),[...common,...args,'-filter_complex_threads','2','-filter_complex',filters.join(';'),
             '-map','[v]','-map','[a]','-r',fps,'-c:v','libvpx-vp9','-deadline','realtime','-cpu-used','7',
-            '-threads','2','-b:v','1500k','-c:a','libopus','-f','webm','pipe:1']);
-        return {data,last};
+            '-threads','2','-b:v','1500k','-c:a','libopus','-g','15','-lag-in-frames','0','-f','webm','-cluster_time_limit','250','pipe:1'],jobs,'play');
+        return {id:active.id,last};
+    }
+    async function read(id){
+        if(!active||active.id!==id)throw Error('Inactive preview');
+        return active.read();
     }
     async function close(){
         closed=true;
         for(const key of jobs.keys())cancel(key);
         if(directory)await fs.rm(await directory,{recursive:true,force:true});
     }
-    return {play,proxy,overview,cancel,close,source};
+    return {play,read,proxy,overview,cancel,close,source};
 }
 module.exports={preview,stamp};

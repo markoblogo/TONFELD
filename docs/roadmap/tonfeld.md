@@ -40,7 +40,7 @@ Target Audacity workflows. Evaluate WaveSurfer.js and cached peaks for long reco
 
 ## 0.44 · STUDIO Video
 
-[0.44-A architecture and checks](../../rust/video/README.md) · isolated linked-cut model. [0.44-B](../../rust/video/README.md#044-b--linked-editing-preview) adds an isolated Rust planner and session-only V1 and A1 editing. [0.44-C](../../rust/video/README.md#044-c--audiovisual-preview) adds short audiovisual playback, waveforms, thumbnails and picture proxies. Pending: continuous window handoff, long-media analysis and full VFR timestamp validation.
+[0.44-A architecture and checks](../../rust/video/README.md) · isolated linked-cut model. [0.44-B](../../rust/video/README.md#044-b--linked-editing-preview) adds an isolated Rust planner and session-only V1 and A1 editing. [0.44-C](../../rust/video/README.md#044-c--audiovisual-preview) adds short audiovisual playback, waveforms, thumbnails and picture proxies. [0.44-C.1](../../rust/video/README.md#044-c1--continuous-preview-and-variable-timestamps) streams one preview, reduces peaks incrementally and maps detected VFR to the project grid. Dense timelines and exhaustive timestamp detection remain open.
 
 Target everyday ChatCut workflows. Build a nondestructive timeline, titles, subtitles, transforms, speed, transitions, keyframes and aspect presets. Share audio markers with video edits. Study TEMPU's agent workflow and compare it with the existing review and export commands. Check project reopen, media relinking and matching GUI and MCP output.
 
