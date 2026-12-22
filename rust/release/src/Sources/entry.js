@@ -26,8 +26,8 @@ if(qa && !process.argv.includes('--source-studio')){
                 }
                 return;
             }
-            if(role==='Browser')setTimeout(()=>require('./launch').activatePeer().then(()=>{console.log('RETURN');setTimeout(()=>app.quit(),350)}).catch(()=>app.exit(3)),350);
-            else setTimeout(()=>app.quit(),500);
+            if(role==='Browser')setImmediate(()=>require('./launch').activatePeer().then(()=>{console.log('RETURN');setImmediate(()=>app.quit())}).catch(()=>app.exit(3)));
+            else setImmediate(()=>app.quit());
         });
     });
     setTimeout(()=>app.exit(2),6500).unref();

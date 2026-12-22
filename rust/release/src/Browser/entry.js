@@ -3,6 +3,7 @@ const {app}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const role=require('./package.json').pairRole==='Browser'?'Browser':'Sources';
 const qa=process.env.TF_R3K_QA==='1';
+if(qa && process.env.TF_R6_SOFTWARE==='1')app.disableHardwareAcceleration();
 const dir=path.join(app.getPath('appData'),qa?'TONFELD R6-D QA':'TONFELD R6-D Preview',role);
 fs.mkdirSync(dir,{recursive:true,mode:0o700});
 for(const k of ['userData','sessionData'])app.setPath(k,dir);
@@ -25,8 +26,8 @@ if(qa){
                 }
                 return;
             }
-            if(role==='Browser')setTimeout(()=>require('./launch').activatePeer().then(()=>{console.log('RETURN');setTimeout(()=>app.quit(),350)}).catch(()=>app.exit(3)),350);
-            else setTimeout(()=>app.quit(),500);
+            if(role==='Browser')setImmediate(()=>require('./launch').activatePeer().then(()=>{console.log('RETURN');setImmediate(()=>app.quit())}).catch(()=>app.exit(3)));
+            else setImmediate(()=>app.quit());
         });
     });
     setTimeout(()=>app.exit(2),6500).unref();
