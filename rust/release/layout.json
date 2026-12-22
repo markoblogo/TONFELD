@@ -437,5 +437,13 @@
   "Sources/src/studio/work.cjs": "rust/release/src/Sources/src/studio/work.cjs",
   "Sources/src/studio/workspace.js": "rust/release/src/Sources/src/studio/workspace.js",
   "Sources/transfer.cjs": "rust/release/src/Browser/transfer.cjs",
-  "Sources/view.cjs": "rust/release/src/Sources/view.cjs"
+  "Sources/view.cjs": "rust/release/src/Sources/view.cjs",
+  "Sources/src/studio-prototype/video_composition.mjs": "app/src/studio-prototype/video_composition.mjs",
+  "Sources/src/studio-prototype/video_editor.mjs": "app/src/studio-prototype/video_editor.mjs",
+  "Sources/src/studio-prototype/video_export.cjs": "app/src/studio-prototype/video_export.cjs",
+  "Sources/src/studio-prototype/video_portable.cjs": "app/src/studio-prototype/video_portable.cjs",
+  "Sources/src/studio-prototype/video_preview.cjs": "app/src/studio-prototype/video_preview.cjs",
+  "Sources/src/studio-prototype/video_projects.cjs": "app/src/studio-prototype/video_projects.cjs",
+  "Sources/src/studio-prototype/video_session.cjs": "app/src/studio-prototype/video_session.cjs",
+  "Sources/src/studio-prototype/video_stream.cjs": "app/src/studio-prototype/video_stream.cjs"
 }

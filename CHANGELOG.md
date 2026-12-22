@@ -1,11 +1,18 @@
 # TONFELD changelog
 
-## 0.42.2 · Unreleased
+## [0.44.0](docs/releases/v0.44.0.md) · build 616
+
+- Edit audio tracks and linked video in STUDIO. Save revisions, recover drafts and export finished media.
+- Pack video projects with their sources and relink identical copies after a move.
+- Use the new `studio_audio` and `studio_video` MCP tools. Browser retains its 11 tools.
+- Upgrade both apps together from build 613 and retain the prior pair for rollback.
+
+## 0.42.2 · Included in 0.44.0
 
 - Start internet radio from the PLAYER menu bar icon. Choose Lo-Fi, Focus, Ambient, Jazz, Nature or Sleep.
 - Change stations, save favorites, adjust volume and set a sleep timer while the radio window stays hidden.
 
-## [0.42.1](docs/releases/v0.42.1.md) · Unreleased
+## [0.42.1](docs/releases/v0.42.1.md) · Included in 0.44.0
 
 - Use one version for the Browser MCP executor and its Rust bridge.
 - Clarify native installation, MCP setup and rollback. Track the [roadmap](docs/roadmap/tonfeld.md).

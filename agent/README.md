@@ -1,6 +1,6 @@
 # TONFELD Browser MCP
 
-For 0.42.0, use the [bundled executable](../docs/updating.md#native-0420) and keep the enclosing application folder intact.
+For 0.44.0, use the [bundled executable](../docs/updating.md#native-0440) and keep the enclosing application folder intact.
 
 ## Standalone development setup
 

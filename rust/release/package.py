@@ -7,7 +7,7 @@ here = Path(__file__).resolve().parent
 repo = here.parents[1]
 app = repo/'app'
 work, python, yt = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
-version, build = (here/'VERSION').read_text().strip(), '615'
+version, build = (here/'VERSION').read_text().strip(), '616'
 kit = work/'stage/TONFELD R6-D'
 kit.mkdir(parents=True)
 player = kit/'TONFELD PLAYER R6-D.app/Contents'
@@ -91,7 +91,21 @@ for role in ['Browser','Sources','MCP/Browser/app']:
     link(kit/role/'native/bin',browser/'Resources/native')
 run(node,here/'bundle.cjs',kit,cwd=repo)
 run('bash',here/'native.sh',native,media/'lib')
+studio=kit/'Sources/src/studio-prototype'
+render=repo/'rust/video/render'
+lock=json.loads((render/'package-lock.json').read_text())['packages']
+for name in ['canvas','canvas-darwin-arm64']:
+    key='node_modules/@napi-rs/'+name
+    assert json.loads((render/key/'package.json').read_bytes())['version']==lock[key]['version']
+    copy(render/key,studio/'render'/key)
+copy(render/'package-lock.json',studio/'render/package-lock.json')
+copy(render/'node_modules/@napi-rs/canvas/LICENSE',kit/'licenses/Canvas.txt')
+copy(render/'node_modules/@napi-rs/canvas-darwin-arm64/sbom.cdx.json',kit/'licenses/Canvas-SBOM.json')
+skia=studio/'render/node_modules/@napi-rs/canvas-darwin-arm64/skia.darwin-arm64.node'
+run('install_name_tool','-id','@loader_path/skia.darwin-arm64.node',skia)
+sign(skia)
 parts = {
+    'tonfeld-video': studio/'tonfeld-video',
     'PLAYER': player/'MacOS/PLAYER',
     'review.node': kit/'Sources/src/studio/review.node',
     'studio-jobs': kit/'Sources/tonfeld-jobs',

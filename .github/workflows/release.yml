@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   plan:
-    if: github.ref != 'refs/tags/v0.42.0'
+    if: github.ref != 'refs/tags/v0.42.0' && github.ref != 'refs/tags/v0.44.0'
     runs-on: macos-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
@@ -38,7 +38,7 @@ jobs:
           const tag = process.env.GITHUB_REF_TYPE === 'tag'
             ? process.env.GITHUB_REF_NAME
             : JSON.parse(fs.readFileSync('.github/release-request.json', 'utf8')).tag;
-          if (tag === 'v0.42.0') throw Error('Use the native release procedure');
+          if (['v0.42.0', 'v0.44.0'].includes(tag)) throw Error('Use the native release procedure');
           if (!/^v\d+\.\d+\.\d+$/.test(tag) || tag !== 'v' + app.version) throw Error('Release request/version
           mismatch');
 

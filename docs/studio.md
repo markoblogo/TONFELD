@@ -1,4 +1,24 @@
-# STUDIO reviews
+# STUDIO
+
+## Editing in 0.44.0
+
+Open STUDIO from PLAYER. Review sessions retain timecoded notes and comparisons. For a new edit, choose **Audio** or **Video** and import media. Give the project a name and use **Save version** to create a checkpoint.
+
+### Audio
+
+Drag the clip header to move it. Drag across the waveform to select a passage. Loop the range, split or trim, and use Undo or Redo before saving. Use markers for cues. Check track effects and listen to the mix before exporting. Physical microphone capture was outside the 616 acceptance pass.
+
+### Video
+
+Import a MOV, MP4 or M4V. Split linked video and audio on the timeline. Check the canvas format, titles, subtitles and transitions in preview. Export the finished MP4. Keep a project version for further edits.
+
+### Recovery and transfer
+
+Pick a saved version or recover a draft from the versions list. Use **Pack with media** before moving a video project. Restore the package on the destination and check the cut. For a copied source, use relink and select the identical original. STUDIO checks its digest. A changed file may raise `SOURCE_CHANGED` even if its name matches. Keep the original revision until the restored export is verified.
+
+[Agent setup](updating.md#native-0440) · [Audio implementation](../rust/audio/README.md) · [Video implementation](../rust/video/README.md)
+
+## Historical review workspace design
 
 Unreleased review-workspace block, 11 December 2026. Choose STUDIO in the mode
 selector or Workspace menu (Cmd/Ctrl+Shift+S). PLAYER and STUDIO share one native

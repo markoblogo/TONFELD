@@ -1,8 +1,8 @@
-# Native Mac development build 0.42.2 (615)
+# Native Mac development build 0.44.0 (616)
 
 Build 613 is the published 0.42.0 package. Use its tagged checkout to reproduce the historical procedure.
 
-This checkout builds the paired applications, standalone Browser and Studio MCP entry points and local test ZIP. The previous installed applications, private archives and test profiles are not inputs. Existing R6-D application identifiers, folder names and storage keys are retained for compatibility. The legacy release workflow excludes v0.42.0. Use the [native checklist](../../docs/releases/native-0420.md) to verify build 613. A fresh build has different hashes and requires a separate review.
+This checkout builds the paired applications, standalone Browser and Studio MCP entry points and local test ZIP. The previous installed applications, private archives and test profiles are not inputs. Existing R6-D application identifiers, folder names and storage keys are retained for compatibility. The legacy release workflow excludes v0.42.0 and v0.44.0. Use the [native checklist](../../docs/releases/native-0420.md) to verify build 613. A fresh build has different hashes and requires a separate review.
 
 Use an Apple Silicon Mac with a desktop session, Xcode tools, Homebrew, Node with headers and license, rustup and uv. The workflow in .github/workflows/native-mac.yml is the reference clean build. Run from the repository root.
 
@@ -15,6 +15,7 @@ export NODE_HEADERS="$(node -p "require('path').dirname(require('path').dirname(
 export npm_package_config_node_gyp_nodedir="$(cd "$NODE_HEADERS/../.." && pwd)"
 export MPV_HEADERS="$(brew --prefix mpv)/include"
 npm ci --prefix agent
+npm ci --prefix rust/video/render --ignore-scripts
 (cd app && npm ci && node node_modules/electron/install.js && npm run build:media && node scripts/build-mac-location.js)
 (cd rust && cargo test --workspace --locked)
 python3 -B rust/release/package.py "$work" "$(uv python find 3.11.15)" "$work/yt-dlp_macos"
@@ -41,3 +42,7 @@ TF_SMOKE_PARENT="$work_test_directory" python3 -B rust/release/smoke.py "$kit" b
 Use a dedicated absolute path on Work for the parent. Smoke diagnostics measure cumulative milliseconds from each client launch. Subtract adjacent timestamps for request latency. The first empty list only checks the relay. Confirm create, stop and the final list. Run the independent test on a fresh copy. Remove only that temporary program copy once all clients and jobs finish. The default installation already keeps program files in Applications.
 
 For focus sampling compile focus.swift with swiftc. Pass an absent stop-file path, wait for ready, then create the stop file after shutdown. The three counters measure samples, foreground PID changes and samples with a TONFELD R6-D application active. Ensure the monitor covers the whole run. No window names or typed input are collected.
+
+## Build 616 distribution
+
+The development ZIP contains the paired runtime. The [release checklist](../../docs/releases/native-0440.md) covers the separate reviewed installer, license notices, source archives and GitHub verification. The local rehearsal generator only supports private test roots. The final packaging script adds the interactive installer path.
