@@ -108,3 +108,9 @@ Files → Pack with media writes the current video edit and copies the original 
 MCP pack and restore use Output and Input respectively. Relink takes an explicit version and a files array of {from,to} basenames. Only exact SHA-256 replacements are accepted. Imports hash sources incrementally, which adds I/O for large media. The preview merges consecutive runs of the same source independently for each lane without removing composition boundaries. Up to 48 discontinuous decoder inputs remain supported. This does not qualify arbitrary long renders. Audio allows 256 clips, 16 sources and 16 track effect chains.
 
 Local evidence covers virtual input, GUI restart, CFR/VFR sync, 256-part PCM equality, 30 contiguous video regions, package round trip and rejection of changed files. Independent scope is in [FW-044F.md](FW-044F.md). Physical microphone, legacy editor project migration, release licensing and replacement of installed software remain separate.
+
+### Framewright 0.44-F acceptance · PASS
+
+The isolated Studio MCP passed the [agreed checks](FW-044F.md). FW verified 437 files, 19 tools, PCM equality after 32 cuts, preserved markers, a 36-frame 1080×1920 export at 30 fps with 0.042 ms sync offset, identical restored MP4, decoded frames and audio, and rejection of changed input and path traversal.
+
+The first reconnect omitted diagnostics and returned STALE_CONNECTION. Call studio_diagnostics after every new connection. The follow-up ran only diagnostics (3 ms) and reopened the one-clip and 32-clip audio projects (37 and 9 ms) and original video version (175 ms). This closed the original PARTIAL without rerunning the export. Desktop installation, physical microphone and replacement of other apps remain outside this verdict.
