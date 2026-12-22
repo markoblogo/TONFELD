@@ -1463,6 +1463,11 @@ function createWindow() {
         const mode=process.argv.includes('--source-ytm')?'ytm':'radio';
         setPlaybackSource(mode);
         if(mode==='ytm')openYtmIfNeeded(true);
+        else if (quickMood && !quickStarted && tray) {
+            quickStarted = true;
+            hiddenByUser = true;
+            quickRadio.tune(quickMood);
+        }
         if(process.env.TF_R3K_QA)console.log('SOURCE',activeSource,Boolean(radioRecorder),Boolean(embeddedYtm));
         mainWindow.webContents.send('ytm-mode', settings.ytmMode);
         mainWindow.webContents.send('source-change', activeSource);
@@ -1480,7 +1485,7 @@ function createWindow() {
     });
 
     mainWindow.once('ready-to-show', () => {
-        if(!startupReview) mainWindow.show();
+        if(!startupReview && (!quickMood || !tray)) mainWindow.show();
         broadcastVisibility();
         if (pluginRuntime) {
             pluginRuntime.getStatusSnapshot().forEach((status) => {
@@ -1532,8 +1537,15 @@ function createWindow() {
     });
 }
 
+const quickMood = process.argv.includes('--source-radio') &&
+    require('./radio_menu').moods.find(name => process.argv.includes('--quick-radio=' + name));
+let quickRadio, quickStarted = false;
 function updateTrayMenu() {
-    if (!tray) return;
+    if (!tray || tray.isDestroyed()) return;
+    if (activeSource === 'radio' && quickRadio && !studioVisible) {
+        tray.setContextMenu(Menu.buildFromTemplate(quickRadio.template()));
+        return;
+    }
     const contextMenu = Menu.buildFromTemplate([
         { label: 'TONFELD', enabled: false },
         { label: appUpdates?.release ? 'Update available: ' + appUpdates.release.latest : 'Check for updates...', click: () => updatesWindow?.open() },
@@ -1605,7 +1617,7 @@ function createTray() {
     updateTrayMenu();
 
     tray.on('click', () => {
-        if (mainWindow) toggleWindow();
+        if (mainWindow && activeSource !== 'radio') toggleWindow();
     });
 }
 
@@ -1742,6 +1754,7 @@ function setPlaybackSource(source) {
     } else if (ytmSnapshot.state?.playing && bridge) {
         bridge.relayCommand({ v: 1, type: 'cmd', cmd: 'pause', id: `source-${Date.now()}` });
     }
+    if (activeSource === 'radio') quickRadio?.cancel();
     activeSource = source;
     updateApplicationMenu();
     if(source!=='local'&&rackVisible)showRack(false);
@@ -2459,6 +2472,27 @@ app.whenReady().then(() => {
     }
     createWindow();
     for (const event of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(event, fitPlayerToDisplay);
+    quickRadio = require('./radio_menu').radioMenu({
+        player: radioPlayer, library: radioLibrary, settings, save: saveSettings,
+        active: () => activeSource === 'radio' && !isQuitting,
+        refresh: updateTrayMenu, visible: () => mainWindow.isVisible(),
+        hide: () => { hiddenByUser = true; mainWindow.hide(); },
+        show: showPlayerWindow, exit: () => app.quit()
+    });
+    let quickState;
+    const syncRadio = () => {
+        const key = [radioPlayer.id, radioPlayer.wanted, radioPlayer.state.connecting,
+            radioPlayer.volume, radioLibrary.isFavorite(radioPlayer.id)].join('/');
+        if (key !== quickState && activeSource === 'radio') {
+            quickState = key;
+            updateTrayMenu();
+        }
+    };
+    radioPlayer.on('state', syncRadio);
+    radioPlayer.on('volume', syncRadio);
+    mainWindow.on('show', () => { if (activeSource === 'radio') updateTrayMenu(); });
+    powerMonitor.on('resume', quickRadio.check);
+    app.once('will-quit', quickRadio.cancel);
     createTray();
     updateApplicationMenu();
     setupIpc();

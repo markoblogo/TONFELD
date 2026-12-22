@@ -1,4 +1,4 @@
-name: Verify native 0.42.0 assets
+name: Verify native 0.44.0 assets
 'on':
   workflow_dispatch:
     inputs:
@@ -28,9 +28,9 @@ jobs:
           RELEASE_ID: ${{ inputs.draft_id }}
         run: |
           [[ "$RELEASE_ID" =~ ^[0-9]+$ ]]
-          python3 -B rust/release/release_042.py draft "$RELEASE_ID" --commit "$GITHUB_SHA"
+          python3 -B rust/release/release_044.py draft "$RELEASE_ID" --commit "$GITHUB_SHA"
   published:
-    if: github.repository == 'markoblogo/TONFELD' && github.event_name == 'release' && github.event.release.tag_name == 'v0.42.0'
+    if: github.repository == 'markoblogo/TONFELD' && github.event_name == 'release' && github.event.release.tag_name == 'v0.44.0'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -41,4 +41,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ github.event.release.id }}
-        run: python3 -B rust/release/release_042.py published "$RELEASE_ID" --commit "$GITHUB_SHA"
+        run: python3 -B rust/release/release_044.py published "$RELEASE_ID" --commit "$GITHUB_SHA"

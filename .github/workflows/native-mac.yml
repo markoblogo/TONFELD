@@ -17,7 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test release safeguards without network access
-        run: python3 -B rust/release/test_release_042.py
+        run: python3 -B rust/release/test_release_042.py && python3 -B rust/release/test_release_044.py
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -41,6 +41,7 @@ jobs:
       - name: Build media runtime and helpers
         run: |
           npm ci --prefix agent
+          npm ci --prefix rust/video/render --ignore-scripts
           cd app
           npm ci
           node node_modules/electron/install.js

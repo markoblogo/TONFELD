@@ -62,6 +62,7 @@ rust/r6a2/meter.inc
 rust/r6a2/probe.inc
 rust/r6a2/vinyl.h
 rust/release/README.md
+rust/release/VERSION
 rust/release/audit.py
 rust/release/bundle.cjs
 rust/release/export.sh
@@ -133,6 +134,7 @@ rust/release/src/Sources/src/browser/gallery.js
 rust/release/src/Sources/src/browser/streams.js
 rust/release/src/Sources/src/main/linked-main.js
 rust/release/src/Sources/src/main/main.js
+rust/release/src/Sources/src/main/radio_menu.js
 rust/release/src/Sources/src/renderer/index.html
 rust/release/src/Sources/src/studio-prototype/exports.js
 rust/release/src/Sources/src/studio-prototype/media.js

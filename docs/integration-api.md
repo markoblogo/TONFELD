@@ -1,6 +1,6 @@
 # Local Integration API (v1)
 
-This page describes the 0.41.x integration. For the native 0.42.0 MCP entry points see [candidate setup](updating.md#native-candidate-0420).
+This page describes the 0.41.x integration. For the native 0.42.0 MCP entry points see [MCP setup](updating.md#native-0420).
 
 This API controls PLAYER. The STUDIO mode advertises a separate
 authenticated loopback API, tonfeld-studio/1, with its own connection credentials,

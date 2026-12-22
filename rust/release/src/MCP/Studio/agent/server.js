@@ -207,7 +207,108 @@ tool(
   { ...change, project, packetSha256: sha, kind: z.enum(["review", "inspection"]) },
   (data) => agent.start({ ...data, group: "send" })
 );
+const audio=require('../app/src/studio-prototype/audio_store.cjs').store(
+    path.join(agent.output,'Audio'),runtime.mediaTool('ffmpeg'));
+const frame=z.number().int().nonnegative().max(1036800000);
+const fxSchema=z.object({
+    enabled:z.boolean(),noise:z.number().min(0).max(24).optional(),floor:z.number().min(-75).max(-25).optional(),
+    cut:z.union([z.literal(0),z.number().min(20).max(180)]).optional(),deEss:z.number().min(0).max(1).optional(),
+    eq:z.array(z.number().min(-12).max(12)).length(5).optional(),
+    ratio:z.number().min(1).max(12).optional(),threshold:z.number().min(-48).max(0).optional(),
+    target:z.number().min(-30).max(-10).optional(),ceiling:z.number().min(-12).max(0).optional()
+}).strict().describe('Master chain: cut Hz, FFT noise reduction and floor dB, EQ gains at 100/300/1000/3000/10000 Hz, deEss, compressor threshold dB and ratio, integrated target LUFS and sample ceiling dBFS. Omit target or ceiling to bypass that stage.');
+const audioClip=z.object({
+    id:z.number().int().min(0).max(15),lane:z.number().int().min(0).max(1023),
+    start:frame,end:frame,at:frame,gain:z.number().min(0).max(2),
+    fadeIn:frame.optional(),fadeOut:frame.optional(),left:frame.optional(),right:frame.optional()
+});
+tool('studio_audio','Import a local Input basename, list/open saved versions, save a new edit or export a saved version. Use source indices and 48000 Hz frames. End is exclusive. For split/trim retain envelope offsets left/right. Import and save in one connection.',{
+    action:z.enum(['import','list','open','save','export']),
+    file:z.string().min(1).max(255).optional(),version:z.string().max(64).optional(),
+    format:z.enum(['wav','flac','mp3','m4a']).optional(),
+    project:z.object({schema:z.literal('tonfeld-audio/1'),fx:fxSchema.optional(),
+        markers:z.array(z.object({at:frame,label:z.string().max(64)})).max(256).optional()
+            .describe('Absolute musical cues in 48 kHz timeline frames, independent of clip offsets.'),
+        bpm:z.number().min(30).max(300).optional(),cursor:frame.optional(),
+        tracks:z.array(z.object({lane:z.number().int().min(0).max(1023),fx:fxSchema})).max(16).optional()
+            .describe('One effects chain per lane, applied before summing and master FX.'),
+        name:z.string().min(1).max(100),
+        sources:z.array(z.object({key:z.string().regex(/^[a-f0-9]{64}$/),frames:frame,name:z.string().max(255)})).min(1).max(16),
+        clips:z.array(audioClip).min(1).max(256),range:z.tuple([frame,frame]).nullable().optional()}).optional()
+},async data=>{
+    const fs=require('node:fs/promises');
+    if(await fs.realpath(agent.output)!==agent.output)throw Error('Invalid output');
+    return audio.exclusive(async()=>{
+        switch(data.action){
+        case 'import':{
+            const f=data.file;
+            if(!f || f.startsWith('.') || path.basename(f)!==f || /[\\\x00-\x1f]/.test(f) ||
+                await fs.realpath(agent.input)!==agent.input)throw Error('Invalid input');
+            return audio.add(path.join(agent.input,f));
+        }
+        case 'list':return audio.list();
+        case 'open':return audio.open(data.version);
+        case 'save':return {version:await audio.save(data.project)};
+        case 'export':return audio.render(await audio.open(data.version),data.format||'wav',agent.output);
+        }
+    });
+});
+const videoStep=z.object({
+    op:z.enum(['append','split','in','out','move','delete','link','unlink','compose']),
+    file:file.optional(),id:frame.optional(),at:frame.optional(),
+    details:z.object({
+        action:z.enum(['format','text','remove','fade','base','key','drop','reset']),
+        ratio:z.enum(['16:9','9:16','1:1']).optional(),
+        index:z.number().int().min(-1).optional(),kind:z.enum(['title','subtitle']).optional(),
+        start:frame.optional(),end:frame.optional(),text:z.string().max(300).optional(),
+        color:z.enum(['black','white','none']).optional(),duration:frame.optional(),
+        id:frame.optional(),at:frame.optional(),
+        value:z.object({zoom:z.number(),angle:z.number(),x:z.number(),y:z.number(),
+            left:z.number(),right:z.number(),top:z.number(),bottom:z.number()}).strict().optional()
+    }).strict().optional()
+}).strict();
+let rendering=false;
+tool('studio_video','Create from Input MP4/MOV basename using append. Edit forks a version. Use integer timeline frames, exclusive ends. Compose takes details. Text index -1 adds a cue. Export a pinned version to Output as H.264/AAC MP4. Pack copies media. Restore reads Input/project.tfvideo and sibling media. Relink verifies files by SHA-256.',{
+    action:z.enum(['create','edit','list','open','export','pack','restore','relink']),
+    files:z.array(z.object({from:file,to:file}).strict()).max(512).optional(),version:z.string().max(110).optional(),
+    name:z.string().trim().min(1).max(100).optional(),steps:z.array(videoStep).min(1).max(64).optional()
+},async data=>{
+    if(rendering)throw Object.assign(Error(),{code:'VIDEO_BUSY'});
+    const edit=require('../app/src/studio-prototype/video_projects.cjs').store({
+        root:path.join(agent.output,'Video'),input:agent.input,output:agent.output,tool:runtime.mediaTool
+    });
+    rendering=true;
+    try{
+        if(data.action==='list')return await edit({op:'list'});
+        if(data.action==='restore'||data.action==='relink'){
+            const state=await edit({op:data.action,version:data.version,files:data.files});
+            if(!state)throw Object.assign(Error(),{code:'MISSING_REPLACEMENT'});
+            return {version:state.revision,plan:state.plan,scene:state.scene};
+        }
+        if(data.action!=='create'){
+            if(!data.version)throw Object.assign(Error(),{code:'VERSION_REQUIRED'});
+            const state=await edit({op:'open',version:data.version});
+            if(data.action==='open')return state;
+            if(data.action==='pack'){
+                const packed=await edit({op:'pack'});
+                return {...packed,directory:path.basename(packed.directory)};
+            }
+            if(data.action==='export'){
+                const result=await edit({op:'export'});
+                return {...result,version:data.version,output:path.basename(result.output)};
+            }
+        }
+        if(!data.steps||(data.action==='create'&&data.steps[0].op!=='append'))throw Object.assign(Error(),{code:'STEPS_REQUIRED'});
+        for(const step of data.steps){
+            if(step.op==='append'&&!step.file)throw Object.assign(Error(),{code:'INVALID_FILE'});
+            await edit(step);
+        }
+        const state=await edit({op:'save',name:data.name});
+        return {version:state.revision,plan:state.plan,scene:state.scene};
+    }finally{rendering=false;await edit.close();}
+});
 async function close() {
+  await audio.close();
   await agent.close();
   await server.close();
 }

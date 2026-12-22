@@ -1,5 +1,9 @@
 # TONFELD Browser MCP
 
+For 0.44.0, use the [bundled executable](../docs/updating.md#native-0440) and keep the enclosing application folder intact.
+
+## Standalone development setup
+
 Optional local stdio server for Apple Silicon Macs. Build the app dependencies, native helpers and media runtime first, following the [desktop build](../README.md#build-from-source). Use Node 22 or newer and a new private directory outside the checkout.
 
 ```sh

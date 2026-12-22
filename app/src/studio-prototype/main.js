@@ -17,6 +17,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     await fs.mkdir(profile, { recursive: true, mode: 0o700 });
     await fs.chmod(profile, 0o700);
     output ||= path.join(profile, 'exports');
+    let audio,video;
     let session, ready, closed = false, closePromise;
     const rendererReady = new Promise((resolve) => { ready = resolve; });
     const pending = new Map();
@@ -26,8 +27,17 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     const trusted = (event) => event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && event.senderFrame.url === ENTRY;
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
-    window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-    window.webContents.session.setPermissionCheckHandler(() => false);
+    let micUntil=0;
+    const mayRecord=(wc,permission)=>permission==='media'&&wc===window.webContents&&
+        wc.getURL()===ENTRY&&Date.now()<micUntil;
+    window.webContents.session.setPermissionRequestHandler((wc,permission,callback,details)=>{
+        const ok=mayRecord(wc,permission)&&details.isMainFrame&&details.requestingUrl===ENTRY&&
+            details.mediaTypes?.length===1&&details.mediaTypes[0]==='audio';
+        if(ok)micUntil=0;
+        callback(ok);
+    });
+    window.webContents.session.setPermissionCheckHandler((wc,permission,origin,details)=>
+        mayRecord(wc,permission)&&details?.mediaType==='audio');
     const render = async (request) => {
         let readyTimer;
         try {
@@ -68,6 +78,61 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     ipcMain.on('studio:frame-result', onResult);
     ipcMain.handle('studio:command', async (event, action, data = {}) => {
         if (!trusted(event)) throw failure('UNTRUSTED_SENDER');
+        if(action==='video-ready')return !!sessionFactory&&require('node:fs').existsSync(path.join(__dirname,'tonfeld-video'));
+        if(action==='video-edit'&&sessionFactory&&session?.state()?.studio){
+            video??=require('./video_projects.cjs').store({root:path.join(profile,'VideoProjects'),pick:async missing=>{
+                const result=await dialog.showOpenDialog({title:missing?'Locate '+missing:'Import video',properties:['openFile'],filters:[{name:'Video',extensions:['mp4','mov','m4v']}]});
+                return result.canceled?null:result.filePaths[0];
+            },tool:require('../main/media_runtime').mediaTool});
+            if(data.op==='restore')return video({op:'restore',pickManifest:async()=>{
+                const result=await dialog.showOpenDialog({properties:['openFile'],filters:[{name:'Video project',extensions:['tfvideo']}]});
+                return result.canceled?null:result.filePaths[0];
+            }});
+            if(data.op==='export'||data.op==='pack'){
+                const result=await video({op:data.op,folder:async()=>{
+                    const pick=await dialog.showOpenDialog({properties:['openDirectory','createDirectory']});
+                    return pick.canceled?null:pick.filePaths[0];
+                }});
+                if(result)shell.showItemInFolder(result.output||result.directory);
+                return result;
+            }
+            return video(data);
+        }
+        if (action === 'audio-project' && sessionFactory && session?.state()?.studio) {
+            const api=require('./audio_store.cjs');
+            audio??=api.store(path.join(profile,'AudioProjects'),require('../main/media_runtime').mediaTool('ffmpeg'));
+            if(data.action==='cancel-preview')return audio.cancelPreview();
+            if(data.action==='autosave')return audio.autosave(data.project,data.draft);
+            if(data.action==='read')return audio.read(data.key,data.offset,data.count);
+            return audio.exclusive(async()=>{
+                switch(data.action){
+                case 'add': {
+                    const choice=await dialog.showOpenDialog({properties:['openFile'],filters:[{name:'Audio',extensions:api.extensions}]});
+                    return choice.canceled?null:audio.add(choice.filePaths[0]);
+                }
+                case 'mic-start': {
+                    const ok=await audio.capture(data.action);
+                    micUntil=Date.now()+30000;
+                    return ok;
+                }
+                case 'mic-stop': case 'mic-discard': case 'mic-data':
+                    micUntil=0;
+                    return audio.capture(data.action,data.samples);
+                case 'list': return audio.list();
+                case 'open': return audio.open(data.id);
+                case 'preview': return audio.preview(data.project);
+                case 'save': return audio.save(data.project);
+                case 'export': {
+                    const choice=await dialog.showOpenDialog({properties:['openDirectory','createDirectory']});
+                    if(choice.canceled)return null;
+                    const result=await audio.render(data.project,data.format,choice.filePaths[0]);
+                    shell.showItemInFolder(result.output);
+                    return result;
+                }
+                default: throw failure('UNKNOWN_COMMAND');
+                }
+            });
+        }
         if (action === 'ready') { ready(); return true; }
         if (action === 'state') return session?.state() || null;
         if (handleCommand) {
@@ -103,6 +168,12 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         '/player-controls.css': [path.join(__dirname, '../renderer/components/player-controls.css'), 'text/css'],
         '/wordmark.svg': [path.join(__dirname, '../renderer/assets/tonfeld-wordmark.svg'), 'image/svg+xml'],
         '/index.html': [path.join(__dirname, 'index.html'), 'text/html'],
+        '/audio_editor.mjs': [path.join(__dirname, 'audio_editor.mjs'), 'text/javascript'],
+        '/audio_capture.mjs': [path.join(__dirname, 'audio_capture.mjs'), 'text/javascript'],
+        '/audio_spectrum.mjs': [path.join(__dirname, 'audio_spectrum.mjs'), 'text/javascript'],
+        '/video_composition.mjs': [path.join(__dirname,'video_composition.mjs'),'text/javascript'],
+        '/video_editor.mjs': [path.join(__dirname,'video_editor.mjs'),'text/javascript'],
+        '/audio_pcm.mjs': [path.join(__dirname, 'audio_pcm.mjs'), 'text/javascript'],
         '/renderer.mjs': [path.join(__dirname, 'renderer.mjs'), 'text/javascript'],
         '/collection_renderer.mjs': [path.join(__dirname, 'collection_renderer.mjs'), 'text/javascript'],
         '/browser_renderer.mjs': [path.join(__dirname, 'browser_renderer.mjs'), 'text/javascript'],
@@ -117,6 +188,18 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
             const url = new URL(request.url);
             if (url.hostname !== 'app' || url.search || url.username || url.password || url.port) return new Response(null, { status: 404 });
             if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 });
+            const preview=/^\/preview\/([a-f0-9-]{36})\.webm$/.exec(url.pathname);
+            if(preview&&video&&request.method==='GET'){
+                const id=preview[1];
+                const stream=new ReadableStream({
+                    async pull(controller){
+                        const chunk=await video({op:'read-preview',id});
+                        if(chunk)controller.enqueue(chunk);else controller.close();
+                    },
+                    cancel(){return video({op:'stop',id});}
+                });
+                return new Response(stream,{headers:{'content-type':'video/webm','cache-control':'no-store'}});
+            }
             const staticFile = staticFiles[url.pathname];
             if (staticFile) return new Response(request.method === 'HEAD' ? null : await fs.readFile(staticFile[0]), { headers: {
                 'content-type': staticFile[1], 'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'",
@@ -161,6 +244,8 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         pending.clear();
         await api.close();
         await fs.unlink(connectionFile).catch(() => {});
+        await audio?.close();
+        await video?.close();
         ipcMain.removeHandler('studio:command'); ipcMain.removeListener('studio:frame-result', onResult);
         studioProtocol.unhandle(SCHEME);
         closed = true;

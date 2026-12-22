@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>TONFELD • Audio review</title>
+<style>
+*{box-sizing:border-box}body{background:#121615;color:#eceee6;font:14px ui-monospace,monospace;margin:7vh auto;width:min(94%,1060px)}header,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}strong{font:900 24px system-ui;letter-spacing:-1px}small{color:#a6e7c4;letter-spacing:2px}main{overflow:auto;border:1px solid #45514b;margin:22px 0;background:#191f1e}svg{display:block;cursor:crosshair}button{background:#27302e;border:1px solid #58655e;color:inherit;padding:8px 14px;border-radius:4px;font:inherit}button:hover{border-color:#a6e7c4}input{accent-color:#a6e7c4}audio{max-width:100%}output{color:#ffc783}p{color:#aab8b0}
+</style>
+<header><strong>TONFELD</strong><small>STUDIO / AUDIO</small><span style="flex:1"></span>48 kHz · Stereo · 16 bit</header>
+<main><svg viewBox="0 0 1000 380" aria-label="Two tracks with a marker"></svg></main>
+<footer><audio controls preload="metadata" src="data:audio/wav;base64,__WAV__"></audio><button>Go to marker</button><output>0 samples</output><span style="flex:1"></span>Zoom <input type="range" min="1" max="6" value="1"></footer>
+<p>Mix preview · Click the timeline to seek. Peaks summarize 1024 source samples per channel.</p>
+<script>
+const {waves,project}=__DATA__;
+const svg=document.querySelector('svg'),audio=document.querySelector('audio');
+const lengthFrames=Math.max(...project.clips.map(c=>c.at+c.end-c.start));
+const x=f=>1000*f/lengthFrames;
+let g='';
+for(let f=0;f<lengthFrames;f+=4800)g+='<path stroke="#33423d" d="M'+x(f)+' 40v340"/><text x="'+(x(f)+5)+'" y="24" fill="#adbbb4">'+(f/48000).toFixed(1)+'</text>';
+project.clips.forEach((c,i)=>{
+ const y=123+164*i,color=['#a6e7c4','#9bbeef'][i];
+ g+='<rect x="'+x(c.at)+'" y="'+(y-76)+'" width="'+x(c.end-c.start)+'" height="152" fill="'+color+'" opacity=".09"/><text x="'+(x(c.at)+10)+'" y="'+(y-54)+'" fill="'+color+'">0'+(i+1)+' / '+(i?'R':'L')+' · '+c.gain+'×</text>';
+ const w=waves[c.id];
+ w.peaks.forEach(([lo,hi],k)=>{
+ const a=Math.max(0,k*w.stride-c.start),b=Math.min(c.end-c.start,(k+1)*w.stride-c.start);
+ if(b>a)g+='<rect fill="'+color+'" x="'+x(c.at+a)+'" y="'+(y-hi/200)+'" width="'+Math.max(.1,x(b-a)-2)+'" height="'+Math.max(.5,(hi-lo)/200)+'"/>';
+ });
+});
+const marker=project.markers[0];
+svg.innerHTML=g+'<path stroke="#ffc783" stroke-width="2" d="M'+x(marker)+' 33v347"/><path id="cursor" stroke="white" stroke-width="2" d="M0 33v347"/>';
+function draw(){
+ const f=Math.round(audio.currentTime*48000);
+ document.querySelector('#cursor').setAttribute('transform','translate('+x(f)+' 0)');
+ document.querySelector('output').value=f+' samples';
+ if(!audio.paused)requestAnimationFrame(draw);
+}
+audio.onplay=draw;audio.onseeked=()=>{if(audio.paused)draw()};audio.onpause=draw;
+document.querySelector('button').onclick=()=>audio.currentTime=marker/48000;
+svg.onclick=e=>audio.currentTime=(e.clientX-svg.getBoundingClientRect().left)/svg.getBoundingClientRect().width*lengthFrames/48000;
+document.querySelector('input').oninput=e=>{svg.style.width=e.target.value*100+'%';svg.style.height=svg.parentNode.clientWidth*.38+'px';svg.setAttribute('preserveAspectRatio','none')};
+</script></html>

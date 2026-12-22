@@ -6,10 +6,11 @@ out=${1:?output directory}
 L=${2:?libmpv directory}
 export CARGO_TARGET_DIR="$out/target"
 mkdir -p "$out"
-cargo build --locked --release -j 2 -p tonfeld-r3e -p tonfeld-browser-bridge -p tonfeld-review -p tonfeld-jobs --features tonfeld-r3e/bundle,tonfeld-browser-bridge/bundle,tonfeld-review/tonfeld-jobs,tonfeld-jobs/transfer
+cargo build --locked --release -j 2 -p tonfeld-video -p tonfeld-r3e -p tonfeld-browser-bridge -p tonfeld-review -p tonfeld-jobs --features tonfeld-r3e/bundle,tonfeld-browser-bridge/bundle,tonfeld-review/tonfeld-jobs,tonfeld-jobs/transfer
 lib="$CARGO_TARGET_DIR/release"
 cp "$lib/tonfeld-jobs" "$out/studio-jobs"
 cp "$lib/tonfeld-browser-bridge" "$out/bridge"
+cp "$lib/tonfeld-video" "$out/tonfeld-video"
 clang -arch arm64 -Wall -Werror -bundle -Wl,-undefined,dynamic_lookup -I"${NODE_HEADERS:-/opt/homebrew/include/node}" r4b/addon.c "$lib/libtonfeld_review.a" -o "$out/review.node"
 codesign -fs - "$out/review.node"
 cargo build --locked --release -j 2 -p tonfeld-jobs --features browser,transfer

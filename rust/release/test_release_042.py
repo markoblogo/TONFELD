@@ -9,6 +9,20 @@ from unittest.mock import patch
 import release_042 as release
 
 
+class NativeMetadata(unittest.TestCase):
+    def test_native_version_and_identity(self):
+        import plistlib
+        root = Path(__file__).parent
+        version = (root/'VERSION').read_text().strip()
+        self.assertRegex(version, r'^\d+\.\d+\.\d+$')
+        for role in ('Browser', 'Sources'):
+            with self.subTest(role=role):
+                self.assertEqual(json.loads((root/'src'/role/'package.json').read_text())['version'], version)
+        player = plistlib.loads((root/'player.plist').read_bytes())
+        self.assertEqual(player['CFBundleIdentifier'], 'local.tonfeld.r6d.player')
+        self.assertEqual(player['CFBundleDisplayName'], 'TONFELD PLAYER')
+
+
 class Distribution(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

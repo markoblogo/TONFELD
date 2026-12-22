@@ -1,0 +1,100 @@
+'use strict';
+const composition=import('./video_composition.mjs');
+const {execFile}=require('node:child_process');
+const {randomUUID}=require('node:crypto');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const planner=path.join(__dirname,'tonfeld-video');
+const run=(bin,args,input)=>new Promise((resolve,reject)=>{
+    const child=execFile(bin,args,{encoding:'buffer',timeout:8000,maxBuffer:4<<20},(err,out)=>
+        err?reject(Error('Could not read media or run planner')):resolve(out));
+    child.stdin.on('error',()=>{});
+    child.stdin.end(input);
+});
+const local=['-v','error','-protocol_whitelist','file','-format_whitelist','mov,matroska,webm,avi'];
+async function probe(file,tool,plan){
+    const {streams}=JSON.parse(await run(tool('ffprobe'),[...local,'-show_streams','-of','json',file]));
+    const v=streams.find(s=>s.codec_type==='video'&&!s.disposition?.attached_pic);
+    const a=streams.find(s=>s.codec_type==='audio');
+    if(!v||v.width*v.height>33554432)throw Error('Unsupported picture');
+    const [n,d]=v.avg_frame_rate.split('/').map(Number);
+    const duration=Number(v.duration);
+    if(!Number.isFinite(duration)||duration<=0)throw Error('Missing video duration');
+    const vfr=v.avg_frame_rate!==v.r_frame_rate||!Number.isSafeInteger(+v.nb_frames)||
+        !d||!n||Math.abs(duration*n/d-Number(v.nb_frames))>.51;
+    const [num,den]=vfr?(plan?.clips.length?[plan.num,plan.den]:[30,1]):[n,d];
+    const frames=vfr?Math.ceil(duration*num/den-0.0001):Number(v.nb_frames);
+    if(!Number.isSafeInteger(frames)||frames<=0)throw Error('Invalid video duration');
+    if(a&&(!Number.isFinite(+a.duration)||Math.abs(a.duration-v.duration)>den/num||
+        !(Math.abs(+a.start_time-v.start_time)<.001)))throw Error('Audio and video boundaries differ');
+    const rotation=Number(v.side_data_list?.find(x=>x.rotation!=null)?.rotation||0);
+    const aspect=Math.abs(rotation)%180===90?v.height/v.width:v.width/v.height;
+    return {aspect,num,den,frames,vfr,audio:!!a,name:path.basename(file),width:v.width,height:v.height,index:v.index};
+}
+function session(pick,tool){
+    const files=new Map(),undo=[],redo=[];
+    let current={plan:{clips:[],num:0,den:1,next:0},audio:[]},busy=false;
+    const {preview,stamp}=require('./video_preview.cjs');
+    const media=preview(tool,files);
+    async function edit(cmd){
+        if(cmd.op==='overview')return media.overview(cmd.asset);
+        if(cmd.op==='proxy')return media.proxy(cmd.asset);
+        if(cmd.op==='play')return media.play(current.plan,cmd.at,cmd.proxy);
+        if(cmd.op==='read-preview')return media.read(cmd.id);
+        if(cmd.op==='stop')return media.cancel('play',cmd.id);
+        if(busy)throw Error('Editor busy');
+        busy=true;
+        try{
+            const {op,details}=cmd;
+            const {blank,change,afterCut}=await composition;
+            current.scene??=blank();
+            if(op==='undo'||op==='redo'){
+                const [from,to]=op==='undo'?[undo,redo]:[redo,undo];
+                if(from.length){to.push(current);current=from.pop();}
+            }else if(op==='frame'){
+                const c=current.plan.clips.find(v=>v.id===cmd.id&&v.video);
+                if(!c||!Number.isInteger(cmd.at)||cmd.at<c.at||cmd.at>=c.at+c.end-c.start)return null;
+                const {file,meta,proxy}=await media.source(c.asset);
+                const copy=cmd.proxy&&proxy;
+                const index=c.start+cmd.at-c.at;
+                const sec=index*meta.den/meta.num;
+                const mapped=meta.vfr&&!copy;
+                const filter=mapped?require('./video_stream.cjs').grid(meta):'';
+                return run(tool('ffmpeg'),[...local,...(mapped?['-noaccurate_seek']:[]),'-ss',sec.toFixed(8),'-i',copy||file,'-map',copy?'0:v:0':'0:'+meta.index,
+                    '-frames:v','1','-vf',filter+require('./video_preview.cjs').fit,'-f','image2pipe','-c:v','mjpeg','pipe:1']);
+            }else if(op!=='state'){
+                let source;
+                if(op==='append'){
+                    const file=await pick();
+                    if(!file)return null;
+                    if(!(await fs.stat(file)).isFile())throw Error('Select local video');
+                    const meta=await probe(file,tool,current.plan);
+                    source={file,meta,stamp:await stamp(file)};
+                    cmd={op,...meta,asset:randomUUID()};
+                }else cmd={op,id:cmd.id,at:cmd.at};
+                const next=op==='compose'?{...current,scene:change(current.scene,current.plan,details)}:
+                    JSON.parse(await run(planner,[],JSON.stringify([current.plan,cmd])));
+                if(next.error)throw Error(next.error);
+                if(op!=='compose')next.scene=afterCut(current.scene,next.plan,cmd);
+                if(source)files.set(cmd.asset,source);
+                undo.push(current);
+                if(undo.length>64)undo.shift();
+                redo.length=0;
+                current=next;
+                const live=new Set([...undo,current].flatMap(s=>s.plan.clips.map(c=>c.asset)));
+                for(const key of files.keys())if(!live.has(key))files.delete(key);
+            }
+            const assets=Object.fromEntries(current.plan.clips.map(c=>[c.asset,files.get(c.asset).meta]));
+            return {...current,assets,undo:!!undo.length,redo:!!redo.length};
+        }finally{busy=false;}
+    }
+    edit.export=async folder=>{
+        const state=await edit({op:'state'});
+        const graph=await media.play(state.plan,0,false,true);
+        const verify=async()=>{for(const key of Object.keys(state.assets))await media.source(key);};
+        return require('./video_export.cjs').render(state,graph,tool,folder,verify);
+    };
+    edit.close=media.close;
+    return edit;
+}
+module.exports={session,probe};

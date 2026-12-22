@@ -9,9 +9,9 @@ async function activatePeer(){
         const p=spawn(process.execPath,[path.join(__dirname,'../Browser'),'--preview-test'],{detached:true,stdio:'ignore'});
         p.unref();return;
     }
-    if(fs.realpathSync(target)!==target)throw Error('Invalid Preview path');
+    if(fs.realpathSync(target)!==target)throw Error('Invalid PLAYER path');
     const {stdout}=await run('/usr/bin/plutil',['-extract','CFBundleIdentifier','raw',target+'/Contents/Info.plist']);
-    if(!stdout.trim().endsWith('.r6d.player'))throw Error('Wrong Preview');
+    if(!stdout.trim().endsWith('.r6d.player'))throw Error('Unexpected PLAYER identifier');
     await run('/usr/bin/open',[target],{timeout:3000});
 }
 module.exports={target,activatePeer};

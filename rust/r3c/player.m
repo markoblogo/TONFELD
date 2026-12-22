@@ -53,6 +53,7 @@ extern NSDictionary *tfCaption(NSInteger);
     NSMenu *sourceMenu;
     NSButton *localSource;
     NSTask *service,*browserQA;
+    NSStatusItem *radioStatus;
     BOOL readerMini;
 #endif
     NSMutableArray *remoteTargets;
@@ -638,7 +639,7 @@ extern NSDictionary *tfCaption(NSInteger);
 #ifdef TF_R6B
 #ifdef TF_R6D
     if(!testing)dir=[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/TONFELD R6-D Preview"];
-    window.title=@"TONFELD R6-D";
+    window.title=@"TONFELD PLAYER";
 #else
     if(!testing)dir=[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/TONFELD R6-B Preview"];
     window.title=@"TONFELD R6-B";

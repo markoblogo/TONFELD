@@ -42,7 +42,7 @@ def client(role):
   rpc('notifications/initialized',0)
   tools=rpc('tools/list',2)['tools']
   print(role,len(tools),flush=True)
-  assert len(tools)==(11 if role=="browser" else 17)
+  assert len(tools)==(11 if role=="browser" else 19)
   if role=="browser":
    assert len(tools)==11
    assert tools==json.loads(Path(__file__).resolve().parents[1].joinpath("r5d2/schema.json").read_text())
