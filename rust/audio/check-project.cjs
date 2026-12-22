@@ -76,5 +76,16 @@ async function connect(){
     assert.deepEqual(fs.readFileSync(bypass.output),fs.readFileSync(original.output));
     assert.notDeepEqual(fs.readFileSync(processed.output),fs.readFileSync(original.output));
     if(process.argv[4])assert.deepEqual(fs.readFileSync(processed.output),fs.readFileSync(process.argv[4]));
-    console.log('PASS MCP',processed);
+    const laneProject={...project,clips:[c,{...c,lane:1,at:c.end}],tracks:[{lane:1,fx}]};
+    const laneVersion=await call({action:'save',project:laneProject});
+    assert.deepEqual((await call({action:'open',version:laneVersion.version})).tracks,laneProject.tracks);
+    const trackMix=await render(laneVersion.version);
+    const pcmOf=r=>exec(ff,['-v','error','-i',r.output,'-f','s16le','pipe:1']);
+    const both=pcmOf(trackMix),first=pcmOf(original),second=pcmOf(processed);
+    assert.deepEqual(both.subarray(0,first.length),first);
+    assert.deepEqual(both.subarray(first.length),second);
+    await call({action:'save',project:{...laneProject,tracks:[...laneProject.tracks,...laneProject.tracks]}},true);
+    await call({action:'import',file:'../mic.wav'},true);
+    assert.ok(!fs.readdirSync(dir+'/Output/Audio').some(f=>f.endsWith('.stem')));
+    console.log('PASS MCP isolated lane, version and cleanup',trackMix.frames);
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>client?.close());

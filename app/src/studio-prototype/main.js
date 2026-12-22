@@ -27,8 +27,17 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     const trusted = (event) => event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && event.senderFrame.url === ENTRY;
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
-    window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-    window.webContents.session.setPermissionCheckHandler(() => false);
+    let micUntil=0;
+    const mayRecord=(wc,permission)=>permission==='media'&&wc===window.webContents&&
+        wc.getURL()===ENTRY&&Date.now()<micUntil;
+    window.webContents.session.setPermissionRequestHandler((wc,permission,callback,details)=>{
+        const ok=mayRecord(wc,permission)&&details.isMainFrame&&details.requestingUrl===ENTRY&&
+            details.mediaTypes?.length===1&&details.mediaTypes[0]==='audio';
+        if(ok)micUntil=0;
+        callback(ok);
+    });
+    window.webContents.session.setPermissionCheckHandler((wc,permission,origin,details)=>
+        mayRecord(wc,permission)&&details?.mediaType==='audio');
     const render = async (request) => {
         let readyTimer;
         try {
@@ -80,6 +89,14 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
                     const choice=await dialog.showOpenDialog({properties:['openFile'],filters:[{name:'Audio',extensions:api.extensions}]});
                     return choice.canceled?null:audio.add(choice.filePaths[0]);
                 }
+                case 'mic-start': {
+                    const ok=await audio.capture(data.action);
+                    micUntil=Date.now()+30000;
+                    return ok;
+                }
+                case 'mic-stop': case 'mic-discard': case 'mic-data':
+                    micUntil=0;
+                    return audio.capture(data.action,data.samples);
                 case 'list': return audio.list();
                 case 'open': return audio.open(data.id);
                 case 'preview': return audio.preview(data.project);
@@ -131,6 +148,8 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         '/wordmark.svg': [path.join(__dirname, '../renderer/assets/tonfeld-wordmark.svg'), 'image/svg+xml'],
         '/index.html': [path.join(__dirname, 'index.html'), 'text/html'],
         '/audio_editor.mjs': [path.join(__dirname, 'audio_editor.mjs'), 'text/javascript'],
+        '/audio_capture.mjs': [path.join(__dirname, 'audio_capture.mjs'), 'text/javascript'],
+        '/audio_spectrum.mjs': [path.join(__dirname, 'audio_spectrum.mjs'), 'text/javascript'],
         '/audio_pcm.mjs': [path.join(__dirname, 'audio_pcm.mjs'), 'text/javascript'],
         '/renderer.mjs': [path.join(__dirname, 'renderer.mjs'), 'text/javascript'],
         '/collection_renderer.mjs': [path.join(__dirname, 'collection_renderer.mjs'), 'text/javascript'],

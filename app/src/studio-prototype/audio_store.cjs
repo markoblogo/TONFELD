@@ -47,8 +47,16 @@ function validate(p){
     check(p?.schema==='tonfeld-audio/1' && typeof p.name==='string' && p.name.trim() && p.name.length<=100);
     check(Array.isArray(p.sources)&&p.sources.length>0&&p.sources.length<=16);
     effects.validate(p.fx);
-    for(const s of p.sources)check(typeof s?.key==='string'&&digest.test(s.key)&&integer(s.frames)&&s.frames>0&&typeof s.name==='string'&&s.name.length<=255);
     check(Array.isArray(p.clips)&&p.clips.length>0&&p.clips.length<=16);
+    const tracks=p.tracks??[];
+    check(Array.isArray(tracks)&&tracks.length<=16);
+    const seen=new Set();
+    for(const t of tracks){
+        check(integer(t?.lane)&&!seen.has(t.lane)&&p.clips.some(c=>c?.lane===t.lane)&&t.fx);
+        seen.add(t.lane);
+        effects.validate(t.fx);
+    }
+    for(const s of p.sources)check(typeof s?.key==='string'&&digest.test(s.key)&&integer(s.frames)&&s.frames>0&&typeof s.name==='string'&&s.name.length<=255);
     let frames=0;
     for(const c of p.clips){
         check(c&&[c.id,c.lane,c.start,c.end,c.at,c.fadeIn??0,c.fadeOut??0,c.left??0,c.right??0].every(integer));
@@ -86,22 +94,51 @@ function store(root,bin){
         const tmp=path.join(root,randomUUID()+'.part');
         try{
             await transcode(bin,['-protocol_whitelist','file','-f',formats[ext],'-i',file,'-map','0:a:0','-ar','48000','-ac','2','-f','s16le','-fs',String(limit*4+65536),tmp],signal);
-            const frames=(await fs.stat(tmp)).size/4;
-            check(integer(frames)&&frames>0,'AUDIO_LENGTH');
-            const key=await hash(tmp);
-            signal.throwIfAborted();
-            if(!temporary.has(key)){
-                try{check(await hash(permanent(key))===key,'SOURCE_CHANGED');}
-                catch(e){
-                    if(e.code!=='ENOENT')throw e;
-                    const staged=tmp+'.pcm';
-                    await fs.rename(tmp,staged);
-                    temporary.set(key,staged);
-                }
-            }
-            known.set(key,frames);
-            return {key,frames,name:path.basename(file)};
+            return await retain(tmp,path.basename(file));
         }finally{await fs.rm(tmp,{force:true});}
+    }
+    async function retain(tmp,name){
+        const frames=(await fs.stat(tmp)).size/4;
+        check(integer(frames)&&frames>0,'AUDIO_LENGTH');
+        const key=await hash(tmp);
+        signal.throwIfAborted();
+        if(!temporary.has(key)){
+            try{check(await hash(permanent(key))===key,'SOURCE_CHANGED');}
+            catch(e){
+                if(e.code!=='ENOENT')throw e;
+                const staged=tmp+'.pcm';
+                await fs.rename(tmp,staged);
+                temporary.set(key,staged);
+            }
+        }
+        known.set(key,frames);
+        return {key,frames,name};
+    }
+    let take;
+    async function capture(action,data){
+        if(action==='mic-start'){
+            check(!take,'ALREADY_RECORDING');
+            const file=path.join(root,randomUUID()+'.mic');
+            const fd=await fs.open(file,'wx',0o600);
+            take={file,fd,frames:0};
+            return true;
+        }
+        if(!take&&action==='mic-discard')return;
+        check(take,'NOT_RECORDING');
+        if(action==='mic-data'){
+            check(data instanceof Int16Array&&data.length>0&&data.length%2===0&&data.length<=16384);
+            check(take.frames+data.length/2<=limit,'AUDIO_LENGTH');
+            await take.fd.writeFile(Buffer.from(data.buffer,data.byteOffset,data.byteLength));
+            take.frames+=data.length/2;
+            return take.frames;
+        }
+        check(action==='mic-stop'||action==='mic-discard');
+        const {fd,file}=take;
+        take=null;
+        try{
+            await fd.close();
+            if(action==='mic-stop')return await retain(file,'Mic '+new Date().toISOString().slice(11,19));
+        }finally{await fs.rm(file,{force:true});}
     }
     async function read(key,offset,count){
         check(known.has(key)&&Number.isSafeInteger(offset)&&offset>=0&&Number.isInteger(count)&&count>0&&count<=1048576&&offset+count<=known.get(key)*4);
@@ -151,14 +188,31 @@ function store(root,bin){
     async function prepare(p,previewSignal){
         const jobSignal=previewSignal||signal;
         const frames=validate(p);
-        check(p.fx?.enabled,'FX_DISABLED');
-        const key='fx-'+createHash('sha256').update(JSON.stringify([p.sources,p.clips,p.fx])).digest('hex');
+        const tracks=(p.tracks||[]).filter(t=>t.fx.enabled);
+        check(p.fx?.enabled||tracks.length,'FX_DISABLED');
+        const key='fx-'+createHash('sha256').update(JSON.stringify([p.sources,p.clips,p.fx,tracks])).digest('hex');
         if(!previewSignal||cached?.key!==key)await verify(p,jobSignal);
         jobSignal.throwIfAborted();
         if(cached?.key===key)return cached;
         const output=path.join(root,randomUUID()+'.fx.pcm');
+        const stems=[],scratch=[];
         try{
-            const meter=await effects.processMix(bin,jobSignal,()=>chunks(p,frames,true),p.fx,output);
+            // Process each lane as one stream, preserving silence between edits.
+            for(const t of tracks){
+                jobSignal.throwIfAborted();
+                const clips=p.clips.filter(c=>c.lane===t.lane);
+                const start=Math.min(...clips.map(c=>c.at));
+                const count=Math.max(...clips.map(c=>c.at+c.end-c.start))-start;
+                const lane={...p,clips:clips.map(c=>({...c,at:c.at-start}))};
+                const tmp=path.join(root,randomUUID()+'.stem');
+                scratch.push(tmp);
+                await effects.processMix(bin,jobSignal,()=>chunks(lane,count,true),t.fx,tmp,true);
+                check((await fs.stat(tmp)).size===count*8,'FX_LENGTH_MISMATCH');
+                stems.push({fd:await openFile(tmp),start,end:start+count});
+            }
+            const dry={...p,clips:p.clips.filter(c=>!tracks.some(t=>t.lane===c.lane))};
+            const master=p.fx?.enabled?p.fx:{};
+            const meter=await effects.processMix(bin,jobSignal,()=>chunks(dry,frames,true,null,stems),master,output);
             jobSignal.throwIfAborted();
             check((await fs.stat(output)).size===frames*4,'FX_LENGTH_MISMATCH');
             if(cached){
@@ -169,14 +223,28 @@ function store(root,bin){
             cached={key,frames,...meter};
             return cached;
         }catch(e){await fs.rm(output,{force:true});throw e;}
+        finally{
+            await Promise.all(stems.map(s=>s.fd.close()));
+            await Promise.all(scratch.map(f=>fs.rm(f,{force:true})));
+        }
     }
-    async function* chunks(p,frames,float,meter){
+    async function* chunks(p,frames,float,meter,stems=[]){
         const {mix}=await import('./audio_pcm.mjs');
         const sources=p.sources.map(s=>({channels:2,offset:0,file:{slice:(a,b)=>({arrayBuffer:async()=>(await read(s.key,a,b-a)).buffer})}}));
 
         for(let i=0;i<frames;i+=48000){
             signal.throwIfAborted();
             const pair=await mix(p.clips,sources,i,Math.min(frames,i+48000));
+            for(const stem of stems){
+                const a=Math.max(i,stem.start),b=Math.min(i+pair[0].length,stem.end);
+                if(b<=a)continue;
+                const data=Buffer.alloc((b-a)*8);
+                check((await stem.fd.read(data,0,data.length,(a-stem.start)*8)).bytesRead===data.length,'STEM_READ_FAILED');
+                for(let j=0;j<b-a;j++){
+                    pair[0][a-i+j]+=data.readFloatLE(j*8);
+                    pair[1][a-i+j]+=data.readFloatLE(j*8+4);
+                }
+            }
             const block=Buffer.alloc(pair[0].length*(float?8:4));
             for(let j=0;j<pair[0].length;j++)for(let ch=0;ch<2;ch++){
                 if(float){block.writeFloatLE(pair[ch][j],j*8+ch*4);continue;}
@@ -189,7 +257,7 @@ function store(root,bin){
     }
     async function render(p,format,dir){
         check(Object.hasOwn(codecs,format),'INVALID_FORMAT');
-        const processed=p.fx?.enabled?await prepare(p):null;
+        const processed=(p.fx?.enabled||p.tracks?.some(t=>t.fx.enabled))?await prepare(p):null;
         const frames=processed?.frames??await verify(p);
         const meter={clipped:0};
         const tmp=path.join(dir,'.tf-'+randomUUID()+'.'+format);
@@ -229,8 +297,9 @@ function store(root,bin){
     async function close(){
         abort.abort();
         await finished;
+        if(take)await capture("mic-discard");
         for(const file of temporary.values())await fs.rm(file,{force:true});
     }
-    return {add,read,open,save,preview,cancelPreview,render,list,exclusive,close};
+    return {add,capture,read,open,save,preview,cancelPreview,render,list,exclusive,close};
 }
 module.exports={store,validate,extensions:Object.keys(formats)};

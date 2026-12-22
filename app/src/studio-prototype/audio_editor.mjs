@@ -2,7 +2,7 @@ import {openPCM,scan,mix,rate,overview,amplitude} from './audio_pcm.mjs';
 const $=id=>document.getElementById('au-'+id);
 const desk=document.getElementById('audio-desk'), canvas=$('grid'), scroll=$('scroll');
 const g=canvas.getContext('2d'), sources=[], history=[], future=[];
-let fx={enabled:false};
+let fx={enabled:false},lanes={},mic=null;
 let clips=[],selected=-1,head=0,range=null,loop=false,zoom=1,drag,context,run,loading=false;
 const row=108, top=34;
 const end=c=>c.at+c.end-c.start;
@@ -12,7 +12,7 @@ const scale=()=>scroll.clientWidth*zoom/Math.max(duration(),rate);
 const x=n=>n*scale()-scroll.scrollLeft;
 const frame=e=>Math.max(0,Math.round((e.clientX-canvas.getBoundingClientRect().left+scroll.scrollLeft)/scale()));
 const message=s=>$('status').textContent=s;
-function snapshot(){return structuredClone({fx,clips,selected,head,range,name:$('name').value});}
+function snapshot(){return structuredClone({fx,lanes,clips,selected,head,range,name:$('name').value});}
 function checkpoint(before=snapshot()){
     history.push(before);
     if(history.length>80)history.shift();
@@ -25,11 +25,12 @@ function restore(from,to){
     stop();to.push(snapshot());
     const state=from.pop();
     $('name').value=state.name;
-    ({fx,clips,selected,head,range}=state);syncFX();
+    ({fx,lanes,clips,selected,head,range}=state);syncFX();
     draw();
 }
 function draw(){
     if(!desk.open)return;
+    if(native)updateScope();
     const c=clips[selected], width=scroll.clientWidth,height=scroll.clientHeight;
     $('space').style.width=Math.ceil(Math.max(duration(),rate)*scale())+'px';
     $('space').style.height=top+row*Math.max(1,...clips.map(c=>c.lane+1))+'px';
@@ -58,7 +59,7 @@ function draw(){
         g.fillStyle=i===selected?color:'#35423e';g.fillRect(left,y,right-left,24);
         g.save();g.beginPath();g.rect(left,y,right-left,24);g.clip();
         g.fillStyle=i===selected?'#101918':'#eee';
-        g.fillText((clip.lane+1)+'   '+src.file.name+'   '+Math.round(100*clip.gain)+'%',Math.max(left,0)+8,y+12);
+        g.fillText((clip.lane+1)+(lanes[clip.lane]?.enabled?' FX   ':'   ')+src.file.name+'   '+Math.round(100*clip.gain)+'%',Math.max(left,0)+8,y+12);
         g.restore();g.fillStyle=color;
         const level=overview(src,scale()),p=level.peaks,unit=level.stride*scale();
         const origin=left-clip.start*scale();
@@ -90,7 +91,9 @@ function draw(){
     if(document.activeElement!==$('gain'))$('gain').value=Math.round((c?.gain??1)*100);
     $('level').textContent=$('gain').value+'%';
     $('undo').disabled=!history.length;$('redo').disabled=!future.length;
-    $('open').disabled=loading||clips.length>=16;
+    $('open').disabled=loading||clips.length>=16||!!mic;
+    $('mic').disabled=loading||!!mic?.stopping||(!mic&&clips.length>=16);
+    $('analysis').disabled=loading||!clips.length;
     $('save').disabled=$('export').disabled=loading||!clips.length||clips.some(c=>!sources[c.id].meta);
     $('load').disabled=loading||!$('list').value;
     for(const [id,key] of [['in','fadeIn'],['out','fadeOut']]){
@@ -121,7 +124,7 @@ async function play(){
         await context.resume();
         if(run!==state)return;
         let material=sources,timeline=clips;
-        if(fx.enabled){
+        if(wet()){
             draw();
             $('meter').textContent='Preparing processed mix…';
             state.preparing=true;
@@ -221,6 +224,7 @@ $('trim').onclick=()=>{
 };
 $('remove').onclick=()=>{
     stop();checkpoint();clips.splice(selected,1);selected=clips.length-1;
+    for(const lane of Object.keys(lanes))if(!clips.some(c=>c.lane===Number(lane)))delete lanes[lane];
     range=null;head=Math.min(head,duration());draw();
 };
 $('gain').onpointerdown=()=>stop();
@@ -270,6 +274,7 @@ document.getElementById('audio-edit').onclick=()=>{
     if(native&&!loading)versions().catch(e=>message(e.message));
 };
 function leave(){
+    if(mic){finishMic(mic);return;}
     stop();
     context?.suspend();
     desk.close();
@@ -279,7 +284,7 @@ desk.oncancel=e=>{e.preventDefault();leave();};
 scroll.onscroll=draw;
 new ResizeObserver(draw).observe(scroll);
 window.addEventListener('keydown',e=>{
-    if(!desk.open||loading)return;
+    if(!desk.open||loading||mic||$('analyzer')?.open)return;
     if(e.target.matches('input,select'))return;
     if(drag){e.preventDefault();e.stopImmediatePropagation();return;}
     const key=e.key.toLowerCase();
@@ -302,7 +307,8 @@ for(const [id,key,other] of [['in','fadeIn','fadeOut'],['out','fadeOut','fadeIn'
 }
 function project(){
     const ids=[...new Set(clips.map(c=>c.id))];
-    return {schema:'tonfeld-audio/1',fx,name:$('name').value.trim()||'Mix',
+    const tracks=Object.entries(lanes).map(([lane,fx])=>({lane:Number(lane),fx})).filter(t=>clips.some(c=>c.lane===t.lane));
+    return {schema:'tonfeld-audio/1',fx,tracks,name:$('name').value.trim()||'Mix',
         sources:ids.map(i=>sources[i].meta),range,
         clips:clips.map(c=>({...c,id:ids.indexOf(c.id)}))};
 }
@@ -362,7 +368,8 @@ if(native){
         const offset=sources.length;
         sources.push(...loaded);
         clips=p.clips.map(c=>({...c,id:c.id+offset}));
-        fx=p.fx??{enabled:false};syncFX();
+        lanes=Object.fromEntries((p.tracks||[]).map(t=>[t.lane,t.fx]));
+        $('scope').value='';fx=p.fx??{enabled:false};syncFX();
         $('name').value=p.name;range=p.range||null;head=range?.[0]||0;
         selected=0;scroll.scrollTop=0;resize(1);message('Opened '+p.name);
     });
@@ -383,15 +390,30 @@ const presets={
 const controls=[];
 function updateFX(next){
     const wasPlaying=!!run;
-    stop();checkpoint();fx=next;syncFX();draw();
+    stop();checkpoint();
+    if($('scope').value==='')fx=next;else lanes[$('scope').value]=next;
+    syncFX();draw();
     if(wasPlaying)play();
+}
+function wet(){return fx.enabled||clips.some(c=>lanes[c.lane]?.enabled);}
+function targetFX(){return $('scope').value===''?fx:lanes[$('scope').value]||{enabled:false};}
+function updateScope(){
+    const scope=$('scope'),ids=[...new Set(clips.map(c=>c.lane))].sort((a,b)=>a-b);
+    const key=ids.join(',');
+    if(scope.dataset.lanes===key)return;
+    const old=scope.value;
+    scope.dataset.lanes=key;
+    scope.replaceChildren(new Option('Master',''),...ids.map(id=>new Option('Track '+(id+1),id)));
+    if(old!==''&&ids.includes(Number(old)))scope.value=old;
+    syncFX();
 }
 function syncFX(){
     if(!native)return;
+    const fx=targetFX();
     $('preset').value=Object.keys(presets).find(k=>JSON.stringify(presets[k])===JSON.stringify(fx))||'custom';
     $('bypass').textContent=fx.enabled?'FX on':'FX off';
     $('bypass').setAttribute('aria-pressed',String(!!fx.enabled));
-    $('meter').textContent=fx.enabled?'Play to hear processed mix':'Original mix';
+    $('meter').textContent=wet()?'Play to hear processed mix':'Original mix';
     for(const refresh of controls)refresh();
 }
 function showMeter(r){
@@ -410,23 +432,24 @@ function control(group,key,title,min,max,step,initial,optional=false){
     const display=()=>{value.textContent=optional&&Number(slider.value)===min?'Off':slider.value;};
     slider.oninput=display;
     slider.onchange=()=>{
-        const n=Number(slider.value),next={...fx,enabled:true};
+        const fx=targetFX(),n=Number(slider.value),next={...fx,enabled:true};
         if(band){next.eq=[...(fx.eq||[0,0,0,0,0])];next.eq[key]=n;}
         else if(optional&&n===min)delete next[key];
         else next[key]=n;
         updateFX(next);
     };
-    controls.push(()=>{slider.value=(band?fx.eq?.[key]:fx[key])??initial;display();});
+    controls.push(()=>{const fx=targetFX();slider.value=(band?fx.eq?.[key]:fx[key])??initial;display();});
 }
 if(native){
     $('effects').hidden=false;
     $('panel').onclick=()=>{
         $('rack').hidden=!$('rack').hidden;
         $('panel').setAttribute('aria-expanded',String(!$('rack').hidden));
-        $('panel').textContent=$('rack').hidden?'Mix FX ▸':'Mix FX ▾';
+        $('panel').textContent=$('rack').hidden?'FX ▸':'FX ▾';
     };
     $('preset').onchange=()=>updateFX(structuredClone(presets[$('preset').value]));
-    $('bypass').onclick=()=>updateFX({...fx,enabled:!fx.enabled});
+    $('scope').onchange=syncFX;
+    $('bypass').onclick=()=>updateFX({...targetFX(),enabled:!targetFX().enabled});
     control('voice','cut','Cut Hz',0,180,20,0);
     control('voice','noise','Noise dB',0,24,1,0);
     control('voice','floor','Floor dB',-75,-25,1,-50);
@@ -437,4 +460,122 @@ if(native){
     control('master','target','LUFS',-31,-10,1,-31,true);
     control('master','ceiling','Limit dB',-12.5,0,.5,-12.5,true);
     syncFX();
+}
+
+async function analyze(){
+    const scope=$('scope').value,p=project();
+    let timeline=clips,material=sources;
+    if(scope!==''){
+        const lane=Number(scope);
+        timeline=clips.filter(c=>c.lane===lane);
+        p.clips=p.clips.filter(c=>c.lane===lane);
+        p.fx={enabled:false};p.tracks=p.tracks.filter(t=>t.lane===lane);
+        p.range=null;
+    }
+    const last=Math.max(...timeline.map(end));
+    const a=range?.[0]??(head>=last?0:head),b=Math.min(range?.[1]??last,last,a+rate*30);
+    if(b-a<64)throw Error('Select audio on this track');
+    if(p.fx.enabled||p.tracks.some(t=>t.fx.enabled)){
+        const result=await request('preview',{project:p});
+        material=[{file:pcmFile(result),offset:0,channels:2}];
+        timeline=[{at:0,start:0,end:result.frames,id:0,gain:1}];
+    }
+    const pair=[new Float32Array(b-a),new Float32Array(b-a)];
+    for(let i=a;i<b;i+=rate){
+        const part=await mix(timeline,material,i,Math.min(i+rate,b));
+        part.forEach((v,j)=>pair[j].set(v,i-a));
+    }
+    const {spectrum,plot}=await import('./audio_spectrum.mjs');
+    const render=()=>{
+        const data=spectrum(pair,Number($('size').value));
+        plot($('graph'),data,a,b,$('mode').value);
+        const peak=data.hz===null?'Silence':'Peak '+data.hz.toFixed(1)+' Hz · '+data.level.toFixed(1)+' dBFS';
+        $('peak').textContent=peak+' · Hann · '+(rate/data.n).toFixed(2)+' Hz/bin · '+($('mode').value==='map'?'Hz · −96 to 0 dBFS':'dBFS');
+    };
+    $('title').textContent=$('scope').selectedOptions[0].text+' · '+fmt(a)+' — '+fmt(b);
+    $('size').onchange=$('mode').onchange=render;
+    $('analyzer').onclose=()=>{
+        $('size').onchange=$('mode').onchange=$('graph').onpointermove=null;
+    };
+    render();message('Analysis complete');
+    if(desk.open)$('analyzer').showModal();
+}
+$('analysis').onclick=()=>job('Analyzing…',analyze);
+if(native){
+    $('done').onclick=()=>$('analyzer').close();
+    $('mic').hidden=false;
+    $('mic').onclick=e=>{
+        if(mic)return finishMic(mic);
+        if(e.isTrusted&&!loading&&clips.length<16)startMic();
+    };
+}
+function lockMic(on){
+    for(const child of desk.children)if(!child.contains($('mic')))child.inert=on;
+    $('close').disabled=on;
+    $('mic').setAttribute('aria-pressed',String(on));
+    $('mic').textContent=on?'■ Stop':'● Record';
+    $('input').hidden=!on;
+    $('input').value=0;
+    draw();
+}
+async function startMic(){
+    stop();
+    const take=mic={at:head,tail:Promise.resolve(),pending:0,frames:0};
+    lockMic(true);message('Waiting for microphone…');
+    try{
+        await request('mic-start');
+        if(take.stopping)return;
+        take.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{
+            channelCount:1,autoGainControl:false,noiseSuppression:false,echoCancellation:false
+        }});
+        if(take.stopping){take.stream.getTracks().forEach(t=>t.stop());return;}
+        const ctx=take.ctx=new AudioContext({sampleRate:rate});
+        await ctx.audioWorklet.addModule('./audio_capture.mjs');
+        await ctx.resume();
+        if(take.stopping)return;
+        const node=take.node=new AudioWorkletNode(ctx,'tonfeld-capture');
+        take.done=new Promise(resolve=>{
+            node.port.onmessage=({data})=>{
+                if(data===null)return resolve();
+                if(take.error||take.sealed)return;
+                if(++take.pending>16){take.error=Error('Recording stopped · disk too slow');finishMic(take);return;}
+                let peak=0;for(const x of data)peak=Math.max(peak,Math.abs(x));
+                $('input').value=peak/32768;
+                take.frames+=data.length/2;
+                message('Recording · '+fmt(take.frames)+(peak>=32767?' · Clipping':''));
+                take.tail=take.tail.then(()=>request('mic-data',{samples:data}))
+                    .catch(e=>{take.error=e;finishMic(take);}).finally(()=>take.pending--);
+            };
+        });
+        take.stream.getAudioTracks()[0].onended=()=>finishMic(take);
+        message('Recording · waiting for samples…');
+        take.input=ctx.createMediaStreamSource(take.stream);
+        take.input.connect(node).connect(ctx.destination);
+    }catch(error){take.error=error;await finishMic(take);}
+}
+async function finishMic(take){
+    if(take.stopping||take!==mic)return;
+    take.stopping=true;
+    $('mic').disabled=true;
+    try{
+        if(take.node)take.node.port.postMessage('flush');
+        take.stream?.getTracks().forEach(t=>t.stop());
+        if(take.done)await Promise.race([take.done,new Promise(resolve=>setTimeout(resolve,700))]);
+        take.sealed=true;
+        await take.ctx?.close();
+        await take.tail;
+        if(!take.frames){await request('mic-discard');message(take.error?.message||'No audio captured');return;}
+        const meta=await request('mic-stop');
+        message('Building waveform…');
+        const src=await source(meta);
+        checkpoint();
+        const lane=Math.max(-1,...clips.map(c=>c.lane))+1;
+        clips.push({lane,id:sources.push(src)-1,at:take.at,start:0,end:src.frames,gain:1});
+        selected=clips.length-1;head=take.at;range=null;
+        draw();scroll.scrollTop=lane*row;
+        message((take.error?'Partial recording · ':'Recorded ')+fmt(src.frames)+' · Save version to keep');
+    }catch(error){
+        await request('mic-discard').catch(()=>{});
+        message(error.message);
+    }finally{mic=null;lockMic(false);}
 }

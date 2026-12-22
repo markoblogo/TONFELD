@@ -65,6 +65,19 @@ async function run(fx,signal,length=48000){
     const raw=await audio.read(preview.key,0,preview.frames*4);
     const wav=await audio.exclusive(()=>audio.render(project,'wav',tmp));
     assert.deepEqual(raw,execFileSync(bin,['-v','error','-i',wav.output,'-f','s16le','pipe:1']));
+    const stacked={...project,fx:{enabled:false},tracks:[{lane:1,fx:{enabled:true,eq:[0,0,6,0,0]}}],
+        clips:[project.clips[0],{...project.clips[0],lane:1}]};
+    const together=await audio.exclusive(()=>audio.preview(stacked));
+    const sum=await audio.read(together.key,0,together.frames*4);
+    const dry=execFileSync(bin,['-v','error','-i',file,'-ac','2','-f','s16le','pipe:1']);
+    const ratio=sum.readInt16LE(24012*4)/dry.readInt16LE(24012*4);
+    assert.ok(Math.abs(ratio-(1+10**.3))<.003);
+    const mono=new Int16Array([120,120,-32,-32]);
+    await audio.exclusive(()=>audio.capture('mic-start'));
+    await audio.exclusive(()=>audio.capture('mic-data',mono));
+    const take=await audio.exclusive(()=>audio.capture('mic-stop'));
+    assert.equal(take.frames,2);
+    assert.deepEqual(await audio.read(take.key,0,8),Buffer.from(mono.buffer));
     await audio.close();
     assert.ok(!fs.readdirSync(tmp).some(f=>f.endsWith('.pcm')));
     console.log('PASS cancellation, retry, preview/export and cleanup');

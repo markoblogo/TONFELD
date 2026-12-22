@@ -56,3 +56,19 @@ The processed stereo mix is cached on disk at 48 kHz PCM16 until replaced or clo
 ```
 
 EQ gains in dB run from 100 Hz through 300 Hz, 1 kHz, 3 kHz and 10 kHz. Omit target or ceiling to bypass that stage. Run node rust/audio/check-fx.cjs PATH_TO_FFMPEG. The check-project.cjs integration test accepts an optional third argument pointing to the matching GUI narration WAV from a one-second 440 Hz tone with 100/200 ms fades.
+
+## 0.43-E · Tracks, capture and spectrum
+
+Choose Master or Track N to target FX and Spectrum. A track processor runs across the lane, including gaps between cuts. Stereo float stems preserve headroom until the master is rendered. Temporary stem space is 8 bytes per active stereo frame at 48 kHz, in addition to the cached mix. Project tracks are optional for older versions. The existing studio_audio save command accepts tracks such as [{"lane":0,"fx":{"enabled":true,"eq":[0,0,6,0,0]}}]. Lanes are zero-based. MCP does not expose a recorder.
+
+Press Record in the STUDIO window to request the default microphone. Stop places the take on a new lane at the initial playhead. The worklet captures mono at 48 kHz, writes dual mono in bounded blocks and does not monitor to speakers. Save a version to keep the take. Recording stops ordinary playback. No simultaneous backing track or punch-in recording is provided.
+
+Spectrum reads the selection or starts at the playhead for up to 30 seconds. Master includes all effects. Track N includes just that lane and its processing. An initial processed render can cover the whole timeline. The graph uses a periodic Hann window and 1024, 4096 or 8192 samples, channel power averaging, up to 480 analysis windows and a logarithmic 20 Hz–24 kHz scale. A fitted peak is an estimate. Use longer windows for frequency resolution and shorter windows for timing. No spectral editing.
+
+References include [Audacity spectrogram view](https://manual.audacityteam.org/man/spectrogram_view.html), [Plot Spectrum](https://manual.audacityteam.org/man/plot_spectrum.html) and [WaveSurfer Spectrogram](https://wavesurfer.xyz/docs/classes/plugins_spectrogram.default.html). The implementation uses local JS, Web Audio and the bundled FFmpeg.
+
+### Local qualification
+
+Run node --test rust/audio/editor.test.mjs rust/audio/spectrum.test.mjs, then check-fx.cjs and check-project.cjs as described above. check-tracks.cjs expects an isolated, active STUDIO pane and data/Input/tone.wav from the integration fixture. It injects a synthetic MediaStream before pressing Record and substitutes the picker and Finder. It does not test the OS microphone permission prompt, physical input or human listening.
+
+The short checks cover a 440 Hz clip and a virtual 1 kHz recording, track settings saved and reloaded, independent and overlapping stems, preview/export and cleanup. The 1 kHz estimate was 1000.2 Hz. A 96,000-frame MCP export matched the separate dry and wet references byte for byte. Remaining retirement gates include real microphone and listening checks, review of existing project files, long-session recovery and independent FW acceptance. TONFELD does not load Audacity AUP3 projects.

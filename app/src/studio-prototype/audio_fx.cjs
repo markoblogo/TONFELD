@@ -31,7 +31,7 @@ function filters(f){
     if(f.ratio>1)chain.push('acompressor=threshold='+linear(f.threshold??-18)+':ratio='+f.ratio+':attack=10:release=150:makeup=1');
     return chain;
 }
-async function pass(bin,signal,input,chain,output,meter){
+async function pass(bin,signal,input,chain,output,meter,float=false){
     const measuring=!output;
     const args=['-nostdin','-v',measuring?'info':'error','-xerror','-f','f32le','-ar','48000','-ac','2','-i','pipe:0'];
     if(measuring)chain.push('loudnorm=print_format=json');
@@ -65,6 +65,7 @@ async function pass(bin,signal,input,chain,output,meter){
     }
     const jobs=[done,pipeline(input,child.stdin,{signal})];
     if(measuring)child.stdout.resume();
+    else if(float)jobs.push(pipeline(child.stdout,createWriteStream(output,{flags:"wx",mode:0o600}),{signal}));
     else jobs.push(pipeline(child.stdout,quantize,createWriteStream(output,{flags:'wx',mode:0o600}),{signal}));
     try{await Promise.all(jobs);}
     catch(e){child.kill();await Promise.allSettled(jobs);throw e;}
@@ -74,7 +75,7 @@ async function pass(bin,signal,input,chain,output,meter){
         return Number.isFinite(value)?value:null;
     }
 }
-async function processMix(bin,signal,input,fx,output){
+async function processMix(bin,signal,input,fx,output,float=false){
     const chain=filters(fx);
     const meter={peak:0,clipped:0,gainDb:0};
     if(fx.target!==undefined){
@@ -85,7 +86,7 @@ async function processMix(bin,signal,input,fx,output){
         }
     }
     if(fx.ceiling!==undefined)chain.push('alimiter=limit='+linear(fx.ceiling)+':attack=5:release=60:level=0:latency=1');
-    await pass(bin,signal,input(),chain,output,meter);
+    await pass(bin,signal,input(),chain,output,meter,float);
     return meter;
 }
 module.exports={validate,processMix};

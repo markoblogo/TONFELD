@@ -226,7 +226,10 @@ tool('studio_audio','Import a local Input basename, list/open saved versions, sa
     action:z.enum(['import','list','open','save','export']),
     file:z.string().min(1).max(255).optional(),version:z.string().max(64).optional(),
     format:z.enum(['wav','flac','mp3','m4a']).optional(),
-    project:z.object({schema:z.literal('tonfeld-audio/1'),fx:fxSchema.optional(),name:z.string().min(1).max(100),
+    project:z.object({schema:z.literal('tonfeld-audio/1'),fx:fxSchema.optional(),
+        tracks:z.array(z.object({lane:z.number().int().min(0).max(1023),fx:fxSchema})).max(16).optional()
+            .describe('One effects chain per lane, applied before summing and master FX.'),
+        name:z.string().min(1).max(100),
         sources:z.array(z.object({key:z.string().regex(/^[a-f0-9]{64}$/),frames:frame,name:z.string().max(255)})).min(1).max(16),
         clips:z.array(audioClip).min(1).max(16),range:z.tuple([frame,frame]).nullable().optional()}).optional()
 },async data=>{

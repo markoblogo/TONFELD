@@ -32,6 +32,8 @@ Accept after a short real-stream check, a failed stream, timer expiry, and resta
 
 [0.43-D Mix FX](../../rust/audio/README.md#043-d--mix-fx) adds master processing, presets and a shared processed preview/export cache. Short local checks passed. Still qualify real voice material, extended workloads and FW before retiring Audacity.
 
+[0.43-E](../../rust/audio/README.md#043-e--tracks-capture-and-spectrum) adds per-lane effects before master processing, a user-only microphone recorder and spectrum views. Virtual input passed. Keep Audacity installed pending hardware, project migration, recovery and independent checks.
+
 Target Audacity workflows. Evaluate WaveSurfer.js and cached peaks for long recordings, FFmpeg and Rust DSP. Add zoom, multitrack alignment, loop regions, beat markers, trim, split, fades, levels, noise reduction and export. Verify sample alignment, undo and repeatable agent exports.
 
 ## 0.44 · STUDIO Video
