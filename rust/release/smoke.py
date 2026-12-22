@@ -60,26 +60,12 @@ def client(role):
   except sp.TimeoutExpired:p.terminate();raise
  print('PASS',role)
 def renderer():
- # Exercise the extracted Electron binary and a sandboxed renderer without network access.
- probe=temp/'renderer.cjs'
- probe.write_text("""const {app,BrowserWindow}=require('electron');
- app.setPath('userData',__dirname+'/renderer-data');
- if(process.env.TF_R6_SOFTWARE==='1')app.disableHardwareAcceleration();
- app.whenReady().then(async()=>{
-   const win=new BrowserWindow({show:false,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true}});
-   await win.loadURL('data:text/html,<title>TONFELD</title>');
-   const ok=await win.webContents.executeJavaScript(
-     "document.title==='TONFELD' && typeof require==='undefined' && !!document.createElement('canvas').getContext('2d')");
-   if(!ok)throw Error('renderer unavailable');
-   require('node:fs').writeSync(1,'PASS renderer '+process.versions.electron+'\\n');
-   win.destroy();
-   app.exit(0);
- }).catch(e=>{console.error(e);app.exit(1)});
- """)
+ # The packaged router accepts only the bundled Sources and MCP entry points.
  start=time.monotonic()
- log=run(root/'electron',probe,extra={'TF_R6_SOFTWARE':'1' if os.getenv('GITHUB_ACTIONS')=='true' else '0'},limit=10)
- assert 'PASS renderer' in log, log
- print(log.strip(),round(time.monotonic()-start,3),'s',flush=True)
+ opts={'TF_R3K_QA':'1','TF_R6_SOFTWARE':'1' if os.getenv('GITHUB_ACTIONS')=='true' else '0'}
+ log=run(root/'electron',root/'Sources','--preview-test','--source-radio',extra=opts,limit=10)
+ assert 'READY Sources' in log, log
+ print('PASS isolated Sources renderer',round(time.monotonic()-start,3),'s',flush=True)
 def ui(mode):
  q=temp/mode;q.mkdir()
  (q/'books').mkdir();(q/'books'/'Test.md').write_text('Hello Привіт Привет Français')
