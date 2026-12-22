@@ -4,7 +4,7 @@
 
 **TONFELD brings media playback, video review and web capture to Apple Silicon Macs.** One download includes two independent apps. Open a recording from **TONFELD Browser** in **PLAYER**, close the browser and keep watching. Switch to **STUDIO** to mark the frames you want to review.
 
-[Download for Mac](https://github.com/markoblogo/TONFELD/releases/latest) · [Installation](#install-and-update) · [Release notes](docs/releases/v0.41.7.md)
+[Download for Mac](https://github.com/markoblogo/TONFELD/releases/latest) · [Installation](#install-and-update) · [Release notes](docs/releases/v0.42.0.md) · [Roadmap](docs/roadmap/tonfeld.md)
 
 **[Watch the demo on YouTube](https://youtu.be/YEk6wQTMyag)** · [Framewright](https://markoblogo.github.io/framewright/) reviews *ZERO CENSUS* frame by frame in TONFELD.
 
@@ -12,26 +12,14 @@
 
 ## Install and update
 
-| Version | What to use |
-| --- | --- |
-| [0.41.7 stable](https://github.com/markoblogo/TONFELD/releases/tag/v0.41.7) | Public Mac download. Follow the two-app instructions below. |
-| [0.42.0 candidate](docs/releases/v0.42.0.md) | Release candidate 613. Use Install.command and keep the entire shared folder together. |
+**[TONFELD 0.42.0 · build 613](https://github.com/markoblogo/TONFELD/releases/tag/v0.42.0)** requires macOS 27.2 or later on Apple Silicon. Both apps use ad hoc signatures without Apple notarization. Gatekeeper may block first launch.
 
-### 0.42.0 preview
+1. Download the [DMG](https://github.com/markoblogo/TONFELD/releases/download/v0.42.0/TONFELD-0.42.0-mac.dmg) or [ZIP](https://github.com/markoblogo/TONFELD/releases/download/v0.42.0/TONFELD-0.42.0-mac.zip). Compare its SHA-256 with [SHA256SUMS](https://github.com/markoblogo/TONFELD/releases/download/v0.42.0/SHA256SUMS).
+2. Finish recordings and exports. Quit both apps and stop their MCP clients. Back up profiles and projects.
+3. Mount the DMG or unpack the entire ZIP. Open **Install.command** and confirm in Terminal. If macOS blocks launch, stop and report the message.
+4. Open PLAYER or Browser from `/Applications/TONFELD 0.42.0`. Keep both apps and their supporting folders together. The R6-D names in build 613 are expected.
 
-PLAYER now uses AppKit and libmpv with Rust components. Click **LOCAL** to change sources. Browser runs independently on Electron. STUDIO retains its Electron interface and uses native review and export components. Agents can use separate Browser and Studio MCP processes without opening the personal Browser. See [setup and rollback](docs/updating.md#native-candidate-0420).
-
-### Stable 0.41.7
-
-**Requires macOS 27.2 or later on Apple Silicon.** The [0.41.7 release](https://github.com/markoblogo/TONFELD/releases/tag/v0.41.7) includes the media runtime. Both apps use ad hoc signatures and lack Apple notarization. Gatekeeper may block the first launch.
-
-1. Choose the Mac DMG or ZIP. Compare its SHA-256 with the matching entry in `SHA256SUMS` on the release page.
-2. If updating, finish any recordings and exports, quit both apps and back up the apps and their [profiles](docs/updating.md).
-3. Copy **TONFELD.app** and **TONFELD Browser.app** into Applications. Keep their original names and matching versions in the same folder so the switch buttons work.
-
-Launch either app independently. Your default file associations stay unchanged. Browser has its own profile. Private preview profiles and sign-ins do not merge automatically.
-
-Use **Help → Check for updates** for future releases. See [updates and rollback](docs/updating.md) before restoring an earlier version.
+PLAYER uses AppKit and libmpv with Rust components. Click **LOCAL** to switch sources. Browser runs independently on Electron. STUDIO retains its Electron interface. See [MCP setup, updates and rollback](docs/updating.md#native-0420). Older standalone apps and their profiles remain separate.
 
 ## PLAYER and Reader
 
@@ -42,7 +30,7 @@ Use **Help → Check for updates** for future releases. See [updates and rollbac
 
 ## TONFELD Browser
 
-**Browser in the 0.42.0 candidate** includes search provider selection, Kagi, page translation, full-page screenshots and bookmark import. Translation sends the selected public URL to the chosen service. [Browser MCP](agent/README.md) runs separately. The packaged release linked above remains 0.41.7.
+**Browser 0.42.0** includes search provider selection, Kagi, page translation, full-page screenshots and bookmark import. Translation sends the selected public URL to the chosen service. [Browser MCP](agent/README.md) runs separately.
 
 Browse with tabs, bookmarks and history. Right-click a linked picture to open or copy either the link or the image address. Use **Save As** to choose a destination or manage downloads in the queue. Individual media files go straight into the selected folder. Matching names get numbered.
 
@@ -62,7 +50,7 @@ Open a compatible download or recording in **PLAYER**, or send a video directly 
 | Check an edit | Request an [inspection pack](docs/studio-inspection.md) of exact PNG frames and contact sheets. Send timecoded feedback to the linked Framewright project. |
 | Review a delivery | Switch between the available YouTube, Shorts and TikTok versions. Save the video, cover and subtitles, or copy the supplied title, description, tags or caption for the selected version. |
 
-The desktop package does not install or switch the Browser MCP server or STUDIO Agent.
+The installer includes [Browser and STUDIO MCP executables](docs/updating.md#native-0420). Register each one in your MCP client. Installing the apps leaves existing client configuration and permissions unchanged.
 
 ## Recording and privacy
 
@@ -70,11 +58,11 @@ In PLAYER, **REC** uses the microphone in LOCAL mode or the current stream in RA
 
 The built-in YouTube Music session is separate from external browsers. The [optional companion](docs/browser-support.md) connects an external Chromium browser. Online services receive normal network requests when you use them. The FM dial plays internet streams. Device location is optional.
 
-The [integration API](docs/integration-api.md) and [WebSocket bridge](docs/protocol.md) listen on loopback by default. Keep authentication and origin restrictions enabled. See the [security policy](SECURITY.md).
+The legacy 0.41.x [integration API](docs/integration-api.md) and [WebSocket bridge](docs/protocol.md) listen on loopback by default. Keep authentication and origin restrictions enabled. See the [security policy](SECURITY.md).
 
 ## Build from source
 
-For the **native 0.42.0 candidate**, use the [Apple Silicon build guide](rust/release/README.md). It builds PLAYER, Browser and both MCP services. The [release checklist](docs/releases/native-0420.md) explains how the source archives match the installers.
+For the **native development build**, use the [Apple Silicon build guide](rust/release/README.md). It builds PLAYER, Browser and both MCP services. The [release checklist](docs/releases/native-0420.md) explains how the source archives match the installers.
 
 ### Legacy Electron pair
 

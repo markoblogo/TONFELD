@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>TONFELD PLAYER R6-D</string>
+	<string>TONFELD PLAYER</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -56,7 +56,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>local.tonfeld.r6d.player</string>
 	<key>CFBundleName</key>
-	<string>TONFELD PLAYER R6-D</string>
+	<string>TONFELD PLAYER</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>NSHighResolutionCapable</key>

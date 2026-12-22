@@ -1,4 +1,6 @@
-# Native Mac candidate 0.42.0 (612 base, 613 candidate)
+# Native Mac development build 0.42.1 (614)
+
+Build 613 is the published 0.42.0 package. Use its tagged checkout to reproduce the historical procedure.
 
 This checkout builds the paired applications, standalone Browser and Studio MCP entry points and local test ZIP. The previous installed applications, private archives and test profiles are not inputs. Existing R6-D application identifiers, folder names and storage keys are retained for compatibility. The legacy release workflow excludes v0.42.0. Use the [native checklist](../../docs/releases/native-0420.md) to verify build 613. A fresh build has different hashes and requires a separate review.
 

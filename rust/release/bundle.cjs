@@ -26,7 +26,7 @@ const native = {
                 'job.timeline=timeline;', 'job.timeline=timeline; admitted?.({jobId,accepted:true});')
         }));
         api.onLoad({filter: /\/agent\/browser\.js$/}, ({path: file}) => {
-            let code = fs.readFileSync(file,'utf8').replaceAll('0.41.14','0.42.0');
+            let code = fs.readFileSync(file,'utf8').replaceAll('0.41.14',fs.readFileSync(path.join(__dirname,'VERSION'),'utf8').trim());
             code = replace(code, "const home=path.resolve(__dirname,'../..');", 'const home=process.cwd();');
             code = replace(code,description.split(' With background=')[0],description);
             code = replace(code,'inputSchema:sequence.schema(z)','inputSchema:{...sequence.schema(z),background:z.boolean().optional()}');

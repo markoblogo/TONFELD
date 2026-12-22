@@ -2,13 +2,17 @@
 
 Use [the latest stable release](https://github.com/markoblogo/TONFELD/releases/latest) to check which package is public. The [0.41.7 package](releases/v0.41.7.md) includes two separate applications. Older single-app packages contain only TONFELD.app.
 
-## Native candidate 0.42.0
+## Native 0.42.0
 
-Follow the [candidate instructions](releases/v0.42.0.md) for release candidate 613. Keep the DMG or the extracted package for rollback. Install.command checks the payload, app identifiers and signatures before switching a managed installation. It will refuse to overwrite a retained backup. The candidate does not merge older 0.41.x profiles or replace those apps.
+Follow the [installation instructions](releases/v0.42.0.md) for release build 613. Keep the DMG or the extracted package for rollback. Install.command checks the payload, app identifiers and signatures before switching a managed installation. It will refuse to overwrite a retained backup. The installer does not merge older 0.41.x profiles or replace those apps.
 
 Quit PLAYER and Browser and stop both MCP clients before switching builds. Rollback.command exchanges the live directory with `/Applications/.TONFELD-042-rollback/previous`. Running it again switches back. A fresh installation has no previous copy. Preserve any interrupted staging directories for inspection. Keep separate profile backups before opening the new build.
 
 To configure an MCP client, choose the executable under `/Applications/TONFELD 0.42.0/MCP/` named `browser-mcp` or `studio-mcp`. Use the full path as the executable, with no shell or extra arguments. Both use stdio. Keep personal sessions, site approvals and project permissions separate. The installer does not grant access or edit client settings.
+
+Start a fresh client after replacing the executables. A disconnected chat can retain a closed transport. Check Browser with list, create, stop and a final empty list in an isolated workspace. Check Studio diagnostics and a synthetic inspection. Build 613 exposes 11 Browser and 17 Studio tools. Keep existing TF_R6B_DATA settings. Use local executables even when media lives on an external drive.
+
+The 0.42.0 installer checks its own version and build. If a previous backup already exists, preserve it separately before updating. For a first installation alongside 0.41.x, reopen the previous standalone pair to go back. Switching app folders does not restore any profile. Keep the existing Application Support folder named TONFELD R6-D Preview intact.
 
 ## Legacy updates through 0.41.x
 

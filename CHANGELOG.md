@@ -1,6 +1,12 @@
 # TONFELD changelog
 
-## [0.42.0](docs/releases/v0.42.0.md) · native candidate, build 613
+## [0.42.1](docs/releases/v0.42.1.md) · Unreleased
+
+- Use one version for the Browser MCP executor and its Rust bridge.
+- Clarify native installation, MCP setup and rollback. Track the [roadmap](docs/roadmap/tonfeld.md).
+- Simplify PLAYER and Browser display names while retaining existing profile and bundle paths.
+
+## [0.42.0](docs/releases/v0.42.0.md) · 2026-12-22 · build 613
 
 - Moved PLAYER to AppKit with libmpv and Rust components. Restored source switching through LOCAL.
 - Included separate Browser and Studio MCP entry points, asynchronous recording and recovery checks.

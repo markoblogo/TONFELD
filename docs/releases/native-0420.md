@@ -1,12 +1,12 @@
 # Native release review · 0.42.0 build 613
 
-**Release candidate 613.** Framewright passed the recording test and flagged focus for review. Publication is pending. The published release remains 0.41.7. The Framewright verdict for 604 applies only to that build.
+**Published build 613.** [Release](https://github.com/markoblogo/TONFELD/releases/tag/v0.42.0) · [Verified assets](https://github.com/markoblogo/TONFELD/actions/runs/51077527549) · [Verified production downloader](https://github.com/markoblogo/TONFELD/actions/runs/51077527023). The procedure below records the original release gates. Do not restage an existing tag.
 
 ## Scope of verification
 
 Framewright checked the [locked ZIP](../../rust/release/613.sha256) with executables on local storage and workspace data on an external volume. Studio inspection completed in 4.32 seconds. Browser created a workspace in 391 ms. A single three-second background recording produced 92 distinct frames at 1920 × 1080 with a maximum interval of 50 ms. A new client verified the saved file after disconnect. Two changes of foreground application went to other apps according to WindowServer. An Electron Helper resource permission warning remains. Direct execution from external storage previously timed out. Use local executables for both MCP services.
 
-The native CI build tests the 612 source baseline. The 613 packaging step changes bundle versions and ad hoc signatures. The archived base source commit is dcf15a89ee8a73302e89cfbbcad0570759188395. The 613 source kit includes the packaging delta. Historical build scripts in the supplement refer to 612. Never substitute a CI archive for a locked asset.
+The release-time native CI build tested the 612 source baseline. The 613 packaging step changes bundle versions and ad hoc signatures. The archived base source commit is dcf15a89ee8a73302e89cfbbcad0570759188395. The 613 source kit includes the packaging delta. Historical build scripts in the supplement refer to 612. Never substitute a CI archive for a locked asset.
 
 ## What to retain
 
@@ -29,7 +29,7 @@ The [source collector](../../rust/release/native_sources.py) reads pinned upstre
 
 For independent verification, unpack the supplement in a fresh directory and run the collector with that directory and a new downloads folder. Compare inventory entries by name and hash. ZIP timestamps may differ. The exact supplier recipes and hashes establish source coverage for the identified dependencies. They cannot establish binary reproducibility or the absence of undeclared static inputs. Keep external distribution on hold until the maintainer reviews this limitation and the package. RELEASE_CANDIDATE identifies the artifact, without conferring approval.
 
-## Operator procedure
+## Historical operator procedure
 
 1. Run from the repository root with Python 3.11 or later. Keep asset files outside the checkout. Run `python3 -B rust/release/release_042.py verify /path/to/assets` and `python3 -B rust/release/test_release_042.py`. The latter mocks GitHub writes.
 2. Before any external staging, review the entire archive set for private data and rights, collect the FW verdict for the exact hashes and get explicit owner authorization. Use a clean checkout of merged main. Do not edit the legacy release request or push a v0.42.0 tag.

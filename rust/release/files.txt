@@ -62,6 +62,7 @@ rust/r6a2/meter.inc
 rust/r6a2/probe.inc
 rust/r6a2/vinyl.h
 rust/release/README.md
+rust/release/VERSION
 rust/release/audit.py
 rust/release/bundle.cjs
 rust/release/export.sh

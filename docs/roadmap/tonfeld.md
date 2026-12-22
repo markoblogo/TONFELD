@@ -1,0 +1,37 @@
+# TONFELD roadmap
+
+[0.42.0 for Apple Silicon](../releases/v0.42.0.md) is the published baseline. The milestones below describe planned work. Each release needs its own package, checksums and acceptance record.
+
+## 0.42.1 · Transition
+
+Keep the native PLAYER, independent Browser, STUDIO and both MCP services compatible with existing profiles and file associations. Clean up visible labels while preserving bundle identifiers, storage keys, on-disk names and the shared folder layout. Verify the installed pair separately from the next build. Check a fresh MCP connection after replacement, the production downloader, upgrade, reverse swap and return. Confirm authentication with the owner before replacing a live profile.
+
+## 0.42.x · PLAYER → RADIO
+
+Replace the everyday workflow of [AuraFi](https://ariv.one/tools/) using the existing radio transport. Compare behavior with [Ariv's description of stored settings](https://ariv.one/privacy). Implement an original menu bar control with one-click playback while the main window is hidden. Offer lo-fi, focus, ambient, jazz, nature and sleep stations. Include favorites, volume, sleep timer, next station and unavailable-stream recovery.
+
+Accept after a short real-stream check, a failed stream, timer expiry, and restart with favorites and preferences preserved. Switching between LOCAL, RADIO and YouTube Music must stop overlapping playback. Keep personal station data local. Check the owner's favorites before retiring AuraFi.
+
+## 0.43 · STUDIO Audio
+
+Target Audacity workflows. Evaluate WaveSurfer.js and cached peaks for long recordings, FFmpeg and Rust DSP. Add zoom, multitrack alignment, loop regions, beat markers, trim, split, fades, levels, noise reduction and export. Verify sample alignment, undo and repeatable agent exports.
+
+## 0.44 · STUDIO Video
+
+Target everyday ChatCut workflows. Build a nondestructive timeline, titles, subtitles, transforms, speed, transitions, keyframes and aspect presets. Share audio markers with video edits. Study TEMPU's agent workflow and compare it with the existing review and export commands. Check project reopen, media relinking and matching GUI and MCP output.
+
+## 0.45 · STUDIO Photo
+
+Add crop, resize, color, layers, background removal, text, thumbnails and batch conversion. Preserve originals. Inventory small media utilities by actual task before replacing them.
+
+## 0.46 · VHS and TV
+
+Discuss [VHS Productions](https://github.com/dmitrykurash/vhs-productions) before integration. Review licenses and test effect stacks in preview and export. Explore a retro TV view for approved streams, YouTube and compatible services. Qualify protected playback separately.
+
+## 0.47–0.48 · Browser and shared media
+
+Measure concurrent personal and agent workloads, resource use and capture quality before moving more logic to Rust or changing engines. Keep process isolation. Unify asset references, search, presets and job tracking while retaining separate permissions and compatible MCP entry points.
+
+## Retirement rule
+
+Research donors and licenses first. Compare actual daily workflows on a short fixture. Obtain owner acceptance and complete any required data transfer before removing an application. Obtain independent Framewright acceptance for agent-facing changes. A roadmap entry alone never authorizes removal.

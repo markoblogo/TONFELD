@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 work=${1:?absolute build directory}
-name=TONFELD-0.42.0-612-arm64.zip
+name="TONFELD-$(cat VERSION)-614-arm64.zip"
 (cd "$work"; shasum -a 256 -c "$name.sha256")
 dest=$(mktemp -d "$work/check.XXXXXX")
 unzip -q "$work/$name" -d "$dest"
@@ -14,11 +14,12 @@ from pathlib import Path
 import hashlib,sys,json,plistlib
 kit=Path(sys.argv[1])
 meta=json.loads((kit/'build.json').read_text())
-assert meta['version']=='0.42.0' and meta['build']=='612'
+assert meta['version']==Path('VERSION').read_text().strip() and meta['build']=='614'
 for role in ('PLAYER','Browser'):
     app=kit/f'TONFELD {role} R6-D.app/Contents'
     info=plistlib.loads((app/'Info.plist').read_bytes())
     assert info['CFBundleIdentifier']=='local.tonfeld.r6d.'+role.lower()
+    assert info['CFBundleDisplayName']=='TONFELD '+role
     assert info['CFBundleVersion']==meta['build']
     assert info['CFBundleShortVersionString']==meta['version']
     assert (app/'MacOS'/info['CFBundleExecutable']).is_file()
