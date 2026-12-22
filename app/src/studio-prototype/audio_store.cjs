@@ -13,6 +13,8 @@ function check(ok,code='INVALID_AUDIO_PROJECT'){
     if(!ok)throw Object.assign(Error(code),{code});
 }
 const integer=x=>Number.isSafeInteger(x)&&x>=0&&x<=limit;
+const versionId=/^\d{13}-[a-f0-9-]{36}$/;
+const draftId=/^draft-[a-f0-9-]{36}-\d{13}$/;
 const digest=/^[a-f0-9]{64}$/;
 async function openFile(file){
     const fd=await fs.open(file,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
@@ -46,6 +48,11 @@ async function transcode(bin,args,signal,stream){
 function validate(p){
     check(p?.schema==='tonfeld-audio/1' && typeof p.name==='string' && p.name.trim() && p.name.length<=100);
     check(Array.isArray(p.sources)&&p.sources.length>0&&p.sources.length<=16);
+    const markers=p.markers??[];
+    check(Array.isArray(markers)&&markers.length<=256);
+    for(const m of markers)check(integer(m?.at)&&typeof m.label==='string'&&m.label.length<=64);
+    if(p.bpm!==undefined)check(Number.isFinite(p.bpm)&&p.bpm>=30&&p.bpm<=300);
+    if(p.cursor!==undefined)check(integer(p.cursor));
     effects.validate(p.fx);
     check(Array.isArray(p.clips)&&p.clips.length>0&&p.clips.length<=16);
     const tracks=p.tracks??[];
@@ -150,7 +157,7 @@ function store(root,bin){
         }finally{await fd.close();}
     }
     async function open(id){
-        check(typeof id==='string'&&/^[0-9]{13}-[a-f0-9-]{36}$/.test(id));
+        check(typeof id==='string'&&(versionId.test(id)||draftId.test(id)));
         const fd=await openFile(path.join(root,id+'.json'));
         let project;
         try{check((await fd.stat()).size<=65536);project=JSON.parse(await fd.readFile('utf8'));}
@@ -159,21 +166,39 @@ function store(root,bin){
         for(const s of project.sources)known.set(s.key,s.frames);
         return project;
     }
-    async function save(p){
+    let lastDraftTime=0,pending=Promise.resolve();
+    const linked=new Set();
+    function autosave(p,draft){
+        check(typeof draft==='string'&&/^[a-f0-9-]{36}$/.test(draft));
+        const op=pending.then(async()=>{await init();return save(p,draft);});
+        pending=op.catch(()=>{});
+        return op;
+    }
+    async function save(p,draft){
         check(JSON.stringify(p).length<30000);
-        await verify(p);
-        const id=Date.now()+'-'+randomUUID(),dest=path.join(root,id+'.json');
+        if(draft){
+            validate(p);
+            for(const s of p.sources)check(known.get(s.key)===s.frames,'SOURCE_CHANGED');
+        }else await verify(p);
+        const prefix='draft-'+draft+'-';
+        const id=draft?prefix+(lastDraftTime=Math.max(Date.now(),lastDraftTime+1)):Date.now()+'-'+randomUUID();
+        const dest=path.join(root,id+'.json');
         try{
             const body=JSON.stringify(p);
             check(Buffer.byteLength(body)<=65536);
             for(const {key} of p.sources){
-                if(!temporary.has(key))continue;
+                if(!temporary.has(key)||linked.has(key))continue;
                 try{await publish(fileFor(key),permanent(key));}
                 catch(e){if(e.code!=='EEXIST')throw e;check(await hash(permanent(key))===key,'SOURCE_CHANGED');}
+                linked.add(key);
             }
-            await fs.writeFile(dest+'.part',body,{flag:'wx',mode:0o600});
+            const fd=await fs.open(dest+'.part','wx',0o600);
+            try{await fd.writeFile(body);await fd.sync();}finally{await fd.close();}
             await fs.rename(dest+'.part',dest);
-
+            if(draft){
+                const previous=(await fs.readdir(root)).filter(f=>f.startsWith(prefix)&&f.endsWith('.json')&&draftId.test(f.slice(0,-5))).sort().reverse();
+                for(const stale of previous.slice(2))await fs.rm(path.join(root,stale),{force:true});
+            }
             return id;
         }finally{await fs.rm(dest+'.part',{force:true});}
     }
@@ -271,7 +296,11 @@ function store(root,bin){
         }finally{await fs.rm(tmp,{force:true});}
     }
     async function list(){
-        const ids=(await fs.readdir(root)).filter(f=>/^\d{13}-[a-f0-9-]{36}\.json$/.test(f)).sort().reverse().map(f=>f.slice(0,-5));
+        await pending;
+        const ids=(await fs.readdir(root)).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5))
+            .filter(id=>versionId.test(id)||draftId.test(id));
+        const timestamp=id=>Number(id.startsWith('draft-')?id.slice(-13):id.slice(0,13));
+        ids.sort((a,b)=>timestamp(b)-timestamp(a));
         const rows=[];
         for(const id of ids){
             let fd;
@@ -279,7 +308,7 @@ function store(root,bin){
                 fd=await openFile(path.join(root,id+'.json'));
                 if((await fd.stat()).size<=65536){
                     const p=JSON.parse(await fd.readFile('utf8'));validate(p);
-                    rows.push({id,name:p.name});
+                    rows.push({id,name:p.name,...(draftId.test(id)?{draft:true,time:timestamp(id)}:{})});
                 }
             }catch{ /* Ignore incomplete or unrelated manifests. */ }
             finally{await fd?.close();}
@@ -297,9 +326,10 @@ function store(root,bin){
     async function close(){
         abort.abort();
         await finished;
+        await pending;
         if(take)await capture("mic-discard");
         for(const file of temporary.values())await fs.rm(file,{force:true});
     }
-    return {add,capture,read,open,save,preview,cancelPreview,render,list,exclusive,close};
+    return {add,capture,read,open,save,autosave,preview,cancelPreview,render,list,exclusive,close};
 }
 module.exports={store,validate,extensions:Object.keys(formats)};

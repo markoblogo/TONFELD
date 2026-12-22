@@ -72,3 +72,15 @@ References include [Audacity spectrogram view](https://manual.audacityteam.org/m
 Run node --test rust/audio/editor.test.mjs rust/audio/spectrum.test.mjs, then check-fx.cjs and check-project.cjs as described above. check-tracks.cjs expects an isolated, active STUDIO pane and data/Input/tone.wav from the integration fixture. It injects a synthetic MediaStream before pressing Record and substitutes the picker and Finder. It does not test the OS microphone permission prompt, physical input or human listening.
 
 The short checks cover a 440 Hz clip and a virtual 1 kHz recording, track settings saved and reloaded, independent and overlapping stems, preview/export and cleanup. The 1 kHz estimate was 1000.2 Hz. A 96,000-frame MCP export matched the separate dry and wet references byte for byte. Remaining retirement gates include real microphone and listening checks, review of existing project files, long-session recovery and independent FW acceptance. TONFELD does not load Audacity AUP3 projects.
+
+## 0.43-F — recovery, markers and overdub
+
+In the desktop editor, wait for **Autosaved** after editing a nonempty mix. Reopen Audio, select a Draft and choose **Recover**. Save Version creates an independent manual snapshot. The last two successful drafts per editing session are retained. Opening a draft starts a separate editing session. If the newest manifest cannot be parsed, select the preceding draft. Recovery depends on the retained PCM files. Empty timelines, pending writes and recordings interrupted before Stop are outside this guarantee.
+
+Use M or + Marker to mark the cursor, select a cue to seek, edit its label or remove it. Add Beats places up to 256 total timeline markers from the selection start or cursor using a fixed tempo (30–300 BPM). It does not detect tempo. Markers stay at absolute project positions when moving clips. The optional markers (at, label), cursor and bpm fields round-trip through Studio MCP with positions in 48 kHz frames. Recording remains user-only.
+
+For overdub, position the cursor inside the mix, use headphones, enable Overdub and press Record. Stop adds the input on a separate lane. Playback and input use one AudioContext clock. Physical device latency and acoustic leakage require a hardware check.
+
+Short verification: run node --test rust/audio/{editor.test.mjs,spectrum.test.mjs,recovery.test.cjs}. The isolated Electron harness runs check-overdub.cjs twice with a two-second 440 Hz tone.wav and synthetic 1 kHz input. Exit after Autosaved, then reopen with the same test profile and export. The recovered take began at frame 24000. The middle half-second measured 0.180 at 1 kHz and below 0.001 at 440 Hz (linear full scale).
+
+Design references: [Audacity recovery](https://manual.audacityteam.org/man/recovery.html), [overdubs](https://manual.audacityteam.org/man/tutorial_recording_multi_track_overdubs.html), [Ardour markers](https://manual.ardour.org/working-with-markers/) and [AudioWorklet currentFrame](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorkletGlobalScope/currentFrame).

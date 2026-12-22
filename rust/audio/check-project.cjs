@@ -34,7 +34,7 @@ async function connect(){
         console.log(ext,s.frames);
         if(ext==='wav')source=s;
     }
-    const project={name:'Tone',schema:'tonfeld-audio/1',sources:[source],
+    const project={markers:[{at:2400,label:'Verse'}],bpm:120,cursor:2400,name:'Tone',schema:'tonfeld-audio/1',sources:[source],
         clips:[{id:0,lane:0,start:0,end:source.frames,at:0,gain:1,fadeIn:4800,fadeOut:9600}]};
     const {version}=await call({action:'save',project});
     await call({action:'save',project:{...project,clips:[{...project.clips[0],end:99999}]}},true);

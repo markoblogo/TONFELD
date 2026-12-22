@@ -227,6 +227,9 @@ tool('studio_audio','Import a local Input basename, list/open saved versions, sa
     file:z.string().min(1).max(255).optional(),version:z.string().max(64).optional(),
     format:z.enum(['wav','flac','mp3','m4a']).optional(),
     project:z.object({schema:z.literal('tonfeld-audio/1'),fx:fxSchema.optional(),
+        markers:z.array(z.object({at:frame,label:z.string().max(64)})).max(256).optional()
+            .describe('Absolute musical cues in 48 kHz timeline frames, independent of clip offsets.'),
+        bpm:z.number().min(30).max(300).optional(),cursor:frame.optional(),
         tracks:z.array(z.object({lane:z.number().int().min(0).max(1023),fx:fxSchema})).max(16).optional()
             .describe('One effects chain per lane, applied before summing and master FX.'),
         name:z.string().min(1).max(100),

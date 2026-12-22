@@ -82,6 +82,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
             const api=require('./audio_store.cjs');
             audio??=api.store(path.join(profile,'AudioProjects'),require('../main/media_runtime').mediaTool('ffmpeg'));
             if(data.action==='cancel-preview')return audio.cancelPreview();
+            if(data.action==='autosave')return audio.autosave(data.project,data.draft);
             if(data.action==='read')return audio.read(data.key,data.offset,data.count);
             return audio.exclusive(async()=>{
                 switch(data.action){

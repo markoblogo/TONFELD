@@ -1,0 +1,23 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs/promises'),path=require('node:path');
+const {store}=require('../../app/src/studio-prototype/audio_store.cjs');
+test('rotate drafts and recover after newest manifest breaks',async t=>{
+    const dir=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'mix-'));
+    t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+    const a=store(dir),id=require('node:crypto').randomUUID();
+    await a.capture('mic-start');
+    await a.capture('mic-data',new Int16Array(9600));
+    const s=await a.capture('mic-stop');
+    const p={schema:'tonfeld-audio/1',name:'Mix',sources:[s],clips:[{lane:0,id:0,start:0,end:s.frames,at:0,gain:1}]};
+    const manual=await a.save(p);
+    const [old,prev,last]=await Promise.all([10,20,30].map(at=>a.autosave({...p,markers:[{at,label:'Verse'}]},id)));
+    await a.close();
+    const b=store(dir);
+    assert.equal((await b.list()).length,3);
+    await assert.rejects(b.open(old));
+    await fs.writeFile(path.join(dir,last+'.json'),'{');
+    assert.equal((await b.list()).length,2);
+    assert.equal((await b.open(prev)).markers[0].at,20);
+    assert.deepEqual(await b.open(manual),p);
+    await b.close();
+});

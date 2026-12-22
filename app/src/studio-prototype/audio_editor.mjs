@@ -2,6 +2,7 @@ import {openPCM,scan,mix,rate,overview,amplitude} from './audio_pcm.mjs';
 const $=id=>document.getElementById('au-'+id);
 const desk=document.getElementById('audio-desk'), canvas=$('grid'), scroll=$('scroll');
 const g=canvas.getContext('2d'), sources=[], history=[], future=[];
+let markers=[],bpm=120,draft=crypto.randomUUID(),revision=0,overdub=false;
 let fx={enabled:false},lanes={},mic=null;
 let clips=[],selected=-1,head=0,range=null,loop=false,zoom=1,drag,context,run,loading=false;
 const row=108, top=34;
@@ -12,8 +13,9 @@ const scale=()=>scroll.clientWidth*zoom/Math.max(duration(),rate);
 const x=n=>n*scale()-scroll.scrollLeft;
 const frame=e=>Math.max(0,Math.round((e.clientX-canvas.getBoundingClientRect().left+scroll.scrollLeft)/scale()));
 const message=s=>$('status').textContent=s;
-function snapshot(){return structuredClone({fx,lanes,clips,selected,head,range,name:$('name').value});}
-function checkpoint(before=snapshot()){
+function snapshot(){return structuredClone({markers,bpm,draft,fx,lanes,clips,selected,head,range,name:$('name').value});}
+function checkpoint(before=snapshot(),save=true){
+    if(save)queueMicrotask(autosave);
     history.push(before);
     if(history.length>80)history.shift();
     future.length=0;
@@ -25,7 +27,7 @@ function restore(from,to){
     stop();to.push(snapshot());
     const state=from.pop();
     $('name').value=state.name;
-    ({fx,lanes,clips,selected,head,range}=state);syncFX();
+    ({markers,bpm,draft,fx,lanes,clips,selected,head,range}=state);syncFX();refreshMarkers();autosave();
     draw();
 }
 function draw(){
@@ -75,6 +77,13 @@ function draw(){
         if(i===selected){g.strokeStyle=color;g.strokeRect(left+.5,y+.5,right-left-1,row-6);}
     });
     g.restore();
+    for(const [index,m] of markers.entries()){
+        const pos=x(m.at);
+        if(pos<0||pos>width)continue;
+        g.fillStyle='#ffcb71';g.fillRect(pos,top-9,1,height-top+9);
+        g.fillRect(pos-3,top-9,7,7);
+        if(String(index)===$('marks').value)g.fillText(m.label,pos+6,top-6);
+    }
     if(range){
         g.fillStyle='#ffc56036';g.fillRect(x(range[0]),0,x(range[1])-x(range[0]),height);
         g.fillStyle='#ffc560';for(const n of range)g.fillRect(x(n),0,1,height);
@@ -92,6 +101,8 @@ function draw(){
     $('level').textContent=$('gain').value+'%';
     $('undo').disabled=!history.length;$('redo').disabled=!future.length;
     $('open').disabled=loading||clips.length>=16||!!mic;
+    $('overdub').disabled=!!mic||!clips.length||loading;
+    $('mark').disabled=$('beats').disabled=!clips.length||markers.length>=256;
     $('mic').disabled=loading||!!mic?.stopping||(!mic&&clips.length>=16);
     $('analysis').disabled=loading||!clips.length;
     $('save').disabled=$('export').disabled=loading||!clips.length||clips.some(c=>!sources[c.id].meta);
@@ -289,7 +300,7 @@ window.addEventListener('keydown',e=>{
     if(drag){e.preventDefault();e.stopImmediatePropagation();return;}
     const key=e.key.toLowerCase();
     const id=(e.metaKey||e.ctrlKey)?(key==='z'?(e.shiftKey?'redo':'undo'):null):
-        ({' ':'play',s:'split',l:'loop',backspace:'remove',delete:'remove'})[key];
+        ({' ':'play',s:'split',l:'loop',m:'mark',backspace:'remove',delete:'remove'})[key];
     if(id){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)$(id).click();}
 },true);
 
@@ -308,14 +319,17 @@ for(const [id,key,other] of [['in','fadeIn','fadeOut'],['out','fadeOut','fadeIn'
 function project(){
     const ids=[...new Set(clips.map(c=>c.id))];
     const tracks=Object.entries(lanes).map(([lane,fx])=>({lane:Number(lane),fx})).filter(t=>clips.some(c=>c.lane===t.lane));
-    return {schema:'tonfeld-audio/1',fx,tracks,name:$('name').value.trim()||'Mix',
+    return {schema:'tonfeld-audio/1',markers,bpm,cursor:head,fx,tracks,name:$('name').value.trim()||'Mix',
         sources:ids.map(i=>sources[i].meta),range,
         clips:clips.map(c=>({...c,id:ids.indexOf(c.id)}))};
 }
 async function versions(id){
     const rows=await request('list');
-    $('list').replaceChildren(...rows.map(r=>new Option(r.name+' · '+new Date(Number(r.id.slice(0,13))).toLocaleString(),r.id)));
+    $('list').replaceChildren(...rows.map(r=>new Option((r.draft?'Draft · ':'')+r.name+' · '+new Date(r.time??Number(r.id.slice(0,13))).toLocaleString(),r.id)));
     if(id)$('list').value=id;
+    $('list').onchange=()=>{$('load').textContent=$('list').value.startsWith('draft-')?'Recover':'Open';};
+    $('list').onchange();
+    if(!clips.length&&rows[0]?.draft)message('Autosaved edit available · Recover to review');
     draw();
 }
 async function job(label,fn){
@@ -362,15 +376,20 @@ if(native){
         await versions(id);message('Version saved on this Mac');
     });
     $('load').onclick=()=>job('Opening…',async()=>{
-        const p=await request('open',{id:$('list').value}),loaded=[];
+        const id=$('list').value;
+        const p=await request('open',{id}),loaded=[];
         for(const meta of p.sources)loaded.push(await source(meta));
-        stop();checkpoint();
+        stop();checkpoint(snapshot(),false);
+        draft=crypto.randomUUID();
+        revision++;
+        markers=p.markers||[];bpm=p.bpm||120;refreshMarkers();
+        $('draft').textContent=id.startsWith('draft-')?'Recovered · Save version':'Saved version';
         const offset=sources.length;
         sources.push(...loaded);
         clips=p.clips.map(c=>({...c,id:c.id+offset}));
         lanes=Object.fromEntries((p.tracks||[]).map(t=>[t.lane,t.fx]));
         $('scope').value='';fx=p.fx??{enabled:false};syncFX();
-        $('name').value=p.name;range=p.range||null;head=range?.[0]||0;
+        $('name').value=p.name;range=p.range||null;head=Math.min(p.cursor??range?.[0]??0,duration());
         selected=0;scroll.scrollTop=0;resize(1);message('Opened '+p.name);
     });
     $('export').onclick=()=>job('Exporting mix…',async()=>{
@@ -520,9 +539,15 @@ function lockMic(on){
 }
 async function startMic(){
     stop();
-    const take=mic={at:head,tail:Promise.resolve(),pending:0,frames:0};
+    const take=mic={backing:overdub&&clips.length>0,at:head,tail:Promise.resolve(),pending:0,frames:0};
     lockMic(true);message('Waiting for microphone…');
     try{
+        if(take.backing){
+            if(head>=duration())throw Error('Place the cursor inside the backing track');
+            message('Preparing backing mix…');
+            take.backing=await backing(take);
+            if(take.stopping)return;
+        }
         await request('mic-start');
         if(take.stopping)return;
         take.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{
@@ -533,7 +558,8 @@ async function startMic(){
         await ctx.audioWorklet.addModule('./audio_capture.mjs');
         await ctx.resume();
         if(take.stopping)return;
-        const node=take.node=new AudioWorkletNode(ctx,'tonfeld-capture');
+        const startFrame=Math.ceil(ctx.currentTime*rate/128)*128+4096;
+        const node=take.node=new AudioWorkletNode(ctx,'tonfeld-capture',{processorOptions:{startFrame}});
         take.done=new Promise(resolve=>{
             node.port.onmessage=({data})=>{
                 if(data===null)return resolve();
@@ -542,6 +568,8 @@ async function startMic(){
                 let peak=0;for(const x of data)peak=Math.max(peak,Math.abs(x));
                 $('input').value=peak/32768;
                 take.frames+=data.length/2;
+                head=take.at+take.frames;
+                draw();
                 message('Recording · '+fmt(take.frames)+(peak>=32767?' · Clipping':''));
                 take.tail=take.tail.then(()=>request('mic-data',{samples:data}))
                     .catch(e=>{take.error=e;finishMic(take);}).finally(()=>take.pending--);
@@ -551,11 +579,17 @@ async function startMic(){
         message('Recording · waiting for samples…');
         take.input=ctx.createMediaStreamSource(take.stream);
         take.input.connect(node).connect(ctx.destination);
+        if(take.backing)take.backing(ctx,startFrame/rate);
     }catch(error){take.error=error;await finishMic(take);}
 }
 async function finishMic(take){
     if(take.stopping||take!==mic)return;
     take.stopping=true;
+    clearTimeout(take.timer);
+    if(take.backing===true)request('cancel-preview').catch(()=>{});
+    head=take.at;
+    $('overdub').disabled=!!mic||!clips.length||loading;
+    $('mark').disabled=$('beats').disabled=!clips.length||markers.length>=256;
     $('mic').disabled=true;
     try{
         if(take.node)take.node.port.postMessage('flush');
@@ -563,7 +597,7 @@ async function finishMic(take){
         if(take.done)await Promise.race([take.done,new Promise(resolve=>setTimeout(resolve,700))]);
         take.sealed=true;
         await take.ctx?.close();
-        await take.tail;
+        await take.tail;head=take.at;
         if(!take.frames){await request('mic-discard');message(take.error?.message||'No audio captured');return;}
         const meta=await request('mic-stop');
         message('Building waveform…');
@@ -573,9 +607,111 @@ async function finishMic(take){
         clips.push({lane,id:sources.push(src)-1,at:take.at,start:0,end:src.frames,gain:1});
         selected=clips.length-1;head=take.at;range=null;
         draw();scroll.scrollTop=lane*row;
-        message((take.error?'Partial recording · ':'Recorded ')+fmt(src.frames)+' · Save version to keep');
+        message((take.error?'Partial recording · ':'Recorded ')+fmt(src.frames));
     }catch(error){
         await request('mic-discard').catch(()=>{});
         message(error.message);
     }finally{mic=null;lockMic(false);}
+}
+
+async function autosave(){
+    if(!native||!clips.length||clips.some(c=>!sources[c.id]?.meta))return;
+    const token=++revision;
+    $('draft').textContent='Saving draft…';
+    try{
+        await request('autosave',{draft,project:project()});
+        if(token===revision)$('draft').textContent='Autosaved';
+    }catch(error){
+        if(token===revision){$('draft').textContent='Draft failed';message(error.message);}
+    }
+}
+function refreshMarkers(selectedAt=markers[0]?.at){
+    markers.sort((a,b)=>a.at-b.at);
+    $('marks').replaceChildren(...markers.map((m,i)=>new Option(fmt(m.at)+' · '+m.label,i)));
+    const index=markers.findIndex(m=>m.at===selectedAt);
+    $('marks').selectedIndex=Math.max(index,0);
+    $('label').value=markers[$('marks').selectedIndex]?.label||'';
+    $('label').disabled=$('unmark').disabled=!markers.length;
+    $('bpm').value=bpm;
+}
+if(native){
+    $('cues').hidden=false;
+    $('overdub').hidden=false;
+    $('overdub').onclick=()=>{
+        overdub=!overdub;
+        $('overdub').setAttribute('aria-pressed',String(overdub));
+        message(overdub?'Use headphones · backing starts at cursor':'Record input only');
+    };
+    $('name').onchange=autosave;
+    $('mark').onclick=()=>{
+        const at=Math.min(head,duration());
+        if(!markers.some(m=>m.at===at)){
+            checkpoint();markers.push({at,label:'Cue '+(markers.length+1)});
+        }
+        refreshMarkers(at);draw();
+    };
+    $('marks').onchange=()=>{
+        const cue=markers[$('marks').selectedIndex];
+        if(!cue)return;
+        stop();head=Math.min(duration(),cue.at);range=null;
+        $('label').value=cue.label;resize(zoom);
+    };
+    $('label').onchange=()=>{
+        const m=markers[$('marks').selectedIndex];
+        if(!m)return;
+        checkpoint();m.label=$('label').value.trim()||'Cue';refreshMarkers(m.at);draw();
+    };
+    $('unmark').onclick=()=>{
+        checkpoint();markers.splice($('marks').selectedIndex,1);refreshMarkers();draw();
+    };
+    $('bpm').onchange=()=>{
+        checkpoint();bpm=Math.max(30,Math.min(300,Number($('bpm').value)||120));$('bpm').value=bpm;
+    };
+    $('beats').onclick=()=>{
+        const [start,last]=range||[head,duration()];
+        if(last<=start)return message('Choose a range for beats');
+        const used=new Set(markers.map(m=>m.at));
+        checkpoint();
+        for(let i=0;;i++){
+            const at=start+Math.round(i*60*rate/bpm);
+            if(at>=last)break;
+            if(markers.length>=256){message('Marker limit · 256');break;}
+            if(!used.has(at))markers.push({at,label:'Beat '+(i+1)});
+        }
+        refreshMarkers(start);draw();
+    };
+    refreshMarkers();
+}
+
+// Prepare the first block before asking for the mic. Both nodes use the same render clock.
+async function backing(take){
+    let timeline=clips,material=sources;
+    const last=duration();
+    if(wet()){
+        const result=await request('preview',{project:project()});
+        timeline=[{at:0,start:0,end:result.frames,id:0,gain:1}];
+        material=[{file:pcmFile(result),offset:0,channels:2}];
+    }
+    let pos=take.at;
+    const read=()=>mix(timeline,material,pos,Math.min(pos+rate,last));
+    const first=await read();
+    return (ctx,start)=>{
+        async function schedule(pair){
+            if(take.stopping)return;
+            const buf=ctx.createBuffer(2,pair[0].length,rate);
+            pair.forEach((v,i)=>buf.copyToChannel(v,i));
+            const node=ctx.createBufferSource();
+            node.buffer=buf;node.connect(ctx.destination);
+            const when=start+(pos-take.at)/rate;
+            if(when<ctx.currentTime)throw Error('Backing underrun');
+            node.start(when);
+            pos+=buf.length;
+            if(pos<last){
+                take.timer=setTimeout(()=>read().then(schedule).catch(fail),
+                    Math.max(0,(start+(pos-take.at)/rate-ctx.currentTime-.65)*1000));
+            }
+        }
+        function fail(e){take.error=e;finishMic(take);}
+        schedule(first).catch(fail);
+    };
 }

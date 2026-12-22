@@ -160,3 +160,9 @@ body.web-mode>:not(header):not(#web-panel),body.web-mode #open,body.web-mode #st
 #au-analyzer select{width:auto;height:28px;font-size:12px}
 #au-graph{visibility:visible;width:100%;height:auto;margin:12px 0}
 #au-meter{font-size:11px}
+#audio-desk #au-cues input,#audio-desk #au-marks{height:26px;font-size:12px;padding:3px}
+#audio-desk #au-bpm{width:62px}
+#audio-desk #au-marks{width:192px}
+#audio-desk #au-label{width:132px}
+#au-draft{margin-left:auto;color:#b9f6b9}
+#audio-desk #au-overdub[hidden],#audio-desk #au-cues[hidden]{display:none}
