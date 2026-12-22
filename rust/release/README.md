@@ -1,4 +1,4 @@
-# Native Mac candidate 0.42.0 (608)
+# Native Mac candidate 0.42.0 (609)
 
 This checkout builds the paired applications, standalone Browser and Studio MCP entry points and local test ZIP. The previous installed applications, private archives and test profiles are not inputs. Existing R6-D application identifiers, folder names and storage keys are retained for compatibility. The existing public release workflow remains separate.
 

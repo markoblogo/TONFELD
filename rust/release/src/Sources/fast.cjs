@@ -45,7 +45,7 @@ else {
     if(c.workspace.record.notes.at(-1)?.text!=='TF test note'&&!c.workspace.record.notes.some(n=>n.text==='TF test note'))throw Error('Missing note');
     if(!c.workspace.record.player.sub?.digest)throw Error('Missing external');
     await c.workspace.seek({timeSec:1.25,expectedRevision:c.workspace.revision});
-    console.log('PASS STUDIO SEEK');
+    console.error('PASS STUDIO SEEK');
    }
    c.window.show();
   }
@@ -69,8 +69,8 @@ else {
   }
   if(qa){
    if(!c.workspace.record||!c.window.webContents||!c.window.active)throw Error('Missing workspace');
-   console.log('STUDIO READY',c.workspace.store.data.sessions.length);
-   setTimeout(()=>finish(),350);
+   console.error('STUDIO READY',c.workspace.store.data.sessions.length);
+   setImmediate(()=>finish());
   }
  }).catch(e=>{if(!qa)dialog.showErrorBox('STUDIO',e.message);console.error(e.message);app.exit(2)});
 }

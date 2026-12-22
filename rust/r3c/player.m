@@ -759,7 +759,14 @@ extern NSDictionary *tfCaption(NSInteger);
 #include "../r3d/probe.inc"
 #endif
 -(void)probe{
-    if(NSProcessInfo.processInfo.systemUptime-start>10){fprintf(stderr,"FAILED %d\n",phase);[NSApp terminate:nil];return;}
+    if(NSProcessInfo.processInfo.systemUptime-start>10){
+        fprintf(stderr,"FAILED %d ready=%d paused=%d position=%.3f visible=%d\n",
+            phase,!!state.ready,!!state.paused,state.time,!!window.visible);
+#ifdef TF_R3K
+        fprintf(stderr,"Source present=%d running=%d\n",!!service,!!service.running);
+#endif
+        [NSApp terminate:nil];return;
+    }
     if(transition)return;
 #ifdef TF_R6B
     if(getenv("TF_R6C_VOLUME")){

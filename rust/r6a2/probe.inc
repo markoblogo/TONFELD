@@ -35,12 +35,13 @@ if(getenv("TF_R6_UI")){
             if(!vinyl.hidden&&vinyl.level>0){fprintf(stderr,"PASS VINYL %.3f\n",vinyl.level);[NSApp terminate:nil];}
             return;
         }
+        if(!state.paused){setValue(Pause,1);return;}
         if(!addCaption(@"1\n00:00:00,000 --> 00:00:02,000\nTest\n",@"QA.srt")){fprintf(stderr,"FAIL CAPTION\n");[NSApp terminate:nil];return;}
         phase++;return;
     }
     if(phase==1&&state.ready){
         for(NSDictionary *row in trackRows(NO))if([row[@"selected"] boolValue]&&[row[@"external"] boolValue]){
-            fprintf(stderr,"PASS EXTERNAL\n");
+            fprintf(stderr,"PASS EXTERNAL at %.3f s\n",NSProcessInfo.processInfo.systemUptime-start);
             [self sendCurrent:[sourceMenu itemWithTitle:@"Quick Note…"]];phase++;return;
         }
     }

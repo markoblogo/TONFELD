@@ -54,6 +54,7 @@
         task.terminationHandler=^(NSTask *child){
             dispatch_async(dispatch_get_main_queue(),^{
                 if(!self->attached||self->service!=child)return;
+                if(self->testing)fprintf(stderr,"Source exited %d after %.3f s\n",child.terminationStatus,NSProcessInfo.processInfo.systemUptime-self->start);
                 self->service=nil;[self->window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
 #ifdef TF_R4C1
                 if(item.tag==4&&(child.terminationStatus==41||child.terminationStatus==42)){
@@ -70,6 +71,7 @@
         [pipe.fileHandleForWriting writeData:request error:nil];[pipe.fileHandleForWriting closeFile];
     });
 #endif
+    if(testing)fprintf(stderr,"Source launched after %.3f s\n",NSProcessInfo.processInfo.systemUptime-start);
     if(!browser)[window orderOut:nil];
     if(testing&&browser)browserQA=task;
 }
