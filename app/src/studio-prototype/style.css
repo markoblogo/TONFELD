@@ -176,3 +176,5 @@ body.web-mode>:not(header):not(#web-panel),body.web-mode #open,body.web-mode #st
 #vl{display:block;touch-action:none;cursor:crosshair}
 #vd footer{display:block;color:#a1ada5}
 #vd canvas{visibility:visible}
+#vd #vscreen{position:static;min-height:60px;flex:1;object-fit:contain;background:#090b0a;width:100%;height:auto;visibility:visible}
+#vd #vscreen[hidden],#vd #vm[hidden]{display:none}

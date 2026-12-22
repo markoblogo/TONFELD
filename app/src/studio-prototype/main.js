@@ -220,6 +220,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         await api.close();
         await fs.unlink(connectionFile).catch(() => {});
         await audio?.close();
+        await video?.close();
         ipcMain.removeHandler('studio:command'); ipcMain.removeListener('studio:frame-result', onResult);
         studioProtocol.unhandle(SCHEME);
         closed = true;

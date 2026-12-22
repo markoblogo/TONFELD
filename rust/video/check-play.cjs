@@ -1,0 +1,26 @@
+module.exports=async wc=>{
+ const assert=require('node:assert/strict');
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const js=s=>wc.executeJavaScript(s,true);
+ await wait(350);
+ require('electron').dialog.showOpenDialog=async()=>({filePaths:[process.cwd()+'/pattern.mov']});
+ await js("document.getElementById('video-edit').onclick()");
+ await js("document.getElementById('vi').onclick()");
+ const status=()=>js("document.getElementById('vs').textContent");
+ console.log(await status());
+ const get=()=>js("studio.command('video-edit',{op:'state'})");
+ assert.equal((await get()).audio[0].end,48048);
+ for(let i=0;i<20&&!await js("document.getElementById('vcopy').textContent.includes('✓')");i++)await wait(100);
+ await wait(350);
+ assert.equal(await js("document.getElementById('vcopy').textContent"),'Proxy ✓');
+ await js("document.getElementById('vplay').onclick()");
+ console.log(await status());
+ await wait(320);
+ assert.ok(await js("document.getElementById('vscreen').currentTime>0"));
+ console.log(await js("document.getElementById('vt').textContent"));
+ require('fs').writeFileSync('play.png',(await wc.capturePage()).toPNG());
+ await wait(1100);
+ console.log(await status());
+ assert.equal(await status(),'End of edit');
+ console.log('PASS playback');
+};

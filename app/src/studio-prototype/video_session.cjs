@@ -28,7 +28,13 @@ async function probe(file,tool){
 function session(pick,tool){
     const files=new Map(),undo=[],redo=[];
     let current={plan:{clips:[],num:0,den:1,next:0},audio:[]},busy=false;
-    return async function edit(cmd){
+    const {preview,stamp}=require('./video_preview.cjs');
+    const media=preview(tool,files);
+    async function edit(cmd){
+        if(cmd.op==='overview')return media.overview(cmd.asset);
+        if(cmd.op==='proxy')return media.proxy(cmd.asset);
+        if(cmd.op==='play')return media.play(current.plan,cmd.at,cmd.proxy);
+        if(cmd.op==='stop')return media.cancel('play');
         if(busy)throw Error('Editor busy');
         busy=true;
         try{
@@ -39,9 +45,10 @@ function session(pick,tool){
             }else if(op==='frame'){
                 const c=current.plan.clips.find(v=>v.id===cmd.id&&v.video);
                 if(!c||!Number.isInteger(cmd.at)||cmd.at<c.at||cmd.at>=c.at+c.end-c.start)return null;
-                const {file,meta}=files.get(c.asset);
+                const {file,meta,proxy}=await media.source(c.asset);
+                const copy=cmd.proxy&&proxy;
                 const sec=(c.start+cmd.at-c.at)*meta.den/meta.num;
-                return run(tool('ffmpeg'),[...local,'-ss',sec.toFixed(8),'-i',file,'-map','0:'+meta.index,
+                return run(tool('ffmpeg'),[...local,'-ss',sec.toFixed(8),'-i',copy||file,'-map',copy?'0:v:0':'0:'+meta.index,
                     '-frames:v','1','-vf','scale=640:-2','-f','image2pipe','-c:v','mjpeg','pipe:1']);
             }else if(op!=='state'){
                 let source;
@@ -50,7 +57,7 @@ function session(pick,tool){
                     if(!file)return null;
                     if(!(await fs.stat(file)).isFile())throw Error('Select local video');
                     const meta=await probe(file,tool);
-                    source={file,meta};
+                    source={file,meta,stamp:await stamp(file)};
                     cmd={op,...meta,asset:randomUUID()};
                 }else cmd={op,id:cmd.id,at:cmd.at};
                 const next=JSON.parse(await run(planner,[],JSON.stringify([current.plan,cmd])));
@@ -66,6 +73,8 @@ function session(pick,tool){
             const assets=Object.fromEntries(current.plan.clips.map(c=>[c.asset,files.get(c.asset).meta]));
             return {...current,assets,undo:!!undo.length,redo:!!redo.length};
         }finally{busy=false;}
-    };
+    }
+    edit.close=media.close;
+    return edit;
 }
 module.exports={session,probe};

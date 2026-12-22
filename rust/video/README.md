@@ -42,3 +42,13 @@ Rust owns edit geometry. A linked region uses one identity, two projections and 
 [Grouping in Kdenlive](https://docs.kdenlive.org/en/cutting_and_assembling/grouping.html) informed shared split and move. The editor follows the existing Audio desk, with a frame monitor over two lanes.
 
 For the isolated QA harness use check.cjs with a local demo.mp4 in the working directory (30 frames at 30000/1001, 320×180 testsrc2 and 48 kHz sine, 1.001 s). Run with the preview profile only. The last overlap error is intentional and tests unchanged state.
+
+## 0.44-C · audiovisual preview
+
+Play or Space starts at the playhead. Stop, seek or edit to leave playback. A single WebM contains VP9 and Opus. Missing picture becomes black and missing sound becomes silence. FFmpeg renders at most ten seconds per request with up to 48 input segments. Subsequent windows prepare on demand and can pause at boundaries. This is a preview, not a continuous long-form transport or export. The player supplies the displayed frame time to the cursor.
+
+Imports above 1280×720 pixels automatically request a temporary H.264 picture proxy. Toggle Proxy / Original for picture comparison. The audio always comes from the chosen original. Reject changed file stamps and mismatched proxy counts or rates. Proxies have a 512 MiB per-file limit and 120 s timeout. Normal session shutdown removes the temporary directory. Concurrent analysis jobs of the same kind supersede one another. The overview samples up to twelve thumbnail frames per source and up to 4096 mono min/max blocks. The current waveform pass buffers 8 kHz PCM up to 32 MiB. Longer clips need streaming analysis. CFR import constraints still apply.
+
+References: [Kdenlive timeline](https://docs.kdenlive.org/en/user_interface/timeline.html), [BBC audiowaveform](https://github.com/bbc/audiowaveform), [video frame callbacks](https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback). No new runtime dependencies.
+
+Stage video_preview.cjs and style.css with the B kit. Use 30 frames of 1920×1080 at 30000/1001 with 48048 PCM samples at 48 kHz. For check-play.cjs use pattern.mov (testsrc2 with modulated tone) in the muted Electron harness. For node check-sync.cjs use flash.mov (black with frame 15 white, 1 kHz burst starting at sample 24024) and kit bin/ffmpeg and bin/ffprobe. Both original and proxy previews after a split and three-frame gap decoded to 33 frames, 52853 samples, flash 18 and first absolute amplitude above 5000 at sample 28832. This measures file timing, not physical speaker latency.
