@@ -103,6 +103,8 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         '/player-controls.css': [path.join(__dirname, '../renderer/components/player-controls.css'), 'text/css'],
         '/wordmark.svg': [path.join(__dirname, '../renderer/assets/tonfeld-wordmark.svg'), 'image/svg+xml'],
         '/index.html': [path.join(__dirname, 'index.html'), 'text/html'],
+        '/audio_editor.mjs': [path.join(__dirname, 'audio_editor.mjs'), 'text/javascript'],
+        '/audio_pcm.mjs': [path.join(__dirname, 'audio_pcm.mjs'), 'text/javascript'],
         '/renderer.mjs': [path.join(__dirname, 'renderer.mjs'), 'text/javascript'],
         '/collection_renderer.mjs': [path.join(__dirname, 'collection_renderer.mjs'), 'text/javascript'],
         '/browser_renderer.mjs': [path.join(__dirname, 'browser_renderer.mjs'), 'text/javascript'],

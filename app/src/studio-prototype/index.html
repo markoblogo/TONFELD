@@ -13,6 +13,7 @@
 <div id="web-search" hidden><input id="web-query" type="search" placeholder="Find on page" maxlength="256"><span id="web-matches"></span><button id="web-earlier">↑</button><button id="web-later">↓</button><button id="web-endfind">×</button></div>
 <div class="web-row"><button id="web-takes" title="Recordings and recovery">Takes</button><button id="web-link" title="Save public post from address bar">↓ Link</button><button id="web-scan">Media</button><select id="web-media" aria-label="Media"></select><button id="web-save">↓ Download</button><span id="web-status" role="status"></span><button id="web-jobs">Queue</button><button id="web-cancel">Cancel</button><button id="web-show">Finder</button></div></div>
 <section id="studio-library" class="library-bar" hidden>
+  <button id="audio-edit">Audio</button>
   <label>SESSION<select id="sessions"></select></label><button id="session-new">New session</button>
   <label class="session-name">NAME<input id="session-title" maxlength="120"></label><button id="session-rename">Save name</button>
   <span id="save-status">Saved on this Mac</span>
@@ -115,5 +116,17 @@
   </aside>
 </main>
 <footer><span id="status" role="status">Open a video to start a review.</span></footer>
+<dialog id="audio-desk" aria-label="Audio editor">
+  <div class="au-row"><strong>STUDIO / AUDIO</strong><button id="au-open">＋ Add WAV</button><input id="au-files" type="file" accept=".wav" multiple hidden>
+  <span id="au-status" role="status">PCM 16-bit · 48 kHz · mono / stereo</span><button id="au-close">Back to review</button></div>
+  <div class="au-row"><button id="au-play">▶ Play</button><button id="au-loop" aria-pressed="false">Loop</button><output id="au-clock"></output>
+  <button id="au-split">Split</button><button id="au-trim">Keep range</button><button id="au-remove">Delete</button>
+  <button id="au-undo">Undo</button><button id="au-redo">Redo</button>
+  <button id="au-minus" aria-label="Zoom out">−</button><button id="au-fit">Fit</button><button id="au-plus" aria-label="Zoom in">＋</button></div>
+  <div id="au-scroll"><div id="au-space"></div><canvas id="au-grid" tabindex="0" aria-label="Audio timeline"></canvas></div>
+  <div class="au-row"><span id="au-range"></span><label>Gain <input type="range" min="0" max="200" id="au-gain"></label><output id="au-level"></output></div>
+  <div class="au-row">Drag clip title to move · Drag waveform to select · Space play · S split · L loop · Edits last until STUDIO closes</div>
+</dialog>
+<script type="module" src="audio_editor.mjs"></script>
 <script type="module" src="renderer.mjs"></script>
 </body></html>

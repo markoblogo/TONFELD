@@ -24,7 +24,9 @@ Accept after a short real-stream check, a failed stream, timer expiry, and resta
 
 ## 0.43 · STUDIO Audio
 
-[0.43-A isolated prototype](../../rust/audio/README.md) covers PCM peaks, clip placement, gain, markers and WAV rendering through a test MCP. Main STUDIO integration and interactive editing remain pending.
+[0.43-A isolated prototype](../../rust/audio/README.md) covers PCM peaks, clip placement, gain, markers and WAV rendering through a test MCP. The following slice adds interactive editing.
+
+0.43-B adds the [in-memory STUDIO editor](../../rust/audio/README.md#043-b--studio-audio-editor) with a PCM WAV timeline, range loops, split, trim, gain and undo. Persistent edits and MCP integration remain open.
 
 Target Audacity workflows. Evaluate WaveSurfer.js and cached peaks for long recordings, FFmpeg and Rust DSP. Add zoom, multitrack alignment, loop regions, beat markers, trim, split, fades, levels, noise reduction and export. Verify sample alignment, undo and repeatable agent exports.
 
