@@ -2,6 +2,12 @@
 
 [0.42.0 for Apple Silicon](../releases/v0.42.0.md) is the published baseline. The milestones below describe planned work. Each release needs its own package, checksums and acceptance record.
 
+## Next combined update · through 0.44
+
+Keep 0.42.0 installed while developing RADIO, STUDIO Audio and STUDIO Video. Run short isolated checks after each block. Reuse the audio timeline and markers in video. Treat 0.42.2 and 0.43 as development milestones.
+
+After Video, build one candidate for PLAYER, Browser and both MCP services. Check migration on copies, rollback, profile and project retention, then run owner and independent Framewright acceptance. Resolve blockers before updating the Mac. Assess AuraFi, Audacity and ChatCut separately under the retirement rule below.
+
 ## 0.42.1 · Transition
 
 Keep the native PLAYER, independent Browser, STUDIO and both MCP services compatible with existing profiles and file associations. Clean up visible labels while preserving bundle identifiers, storage keys, on-disk names and the shared folder layout. Verify the installed pair separately from the next build. Check a fresh MCP connection after replacement, the production downloader, upgrade, reverse swap and return. Confirm authentication with the owner before replacing a live profile.
