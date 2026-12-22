@@ -3,6 +3,20 @@
 const {app,BrowserWindow,dialog}=require('electron');
 const {createStudioWindow}=require('./src/studio/window');
 const qa=process.env.TF_R3K_QA==='1';
+const startupViews=new Set();
+function keepAwake(_,view){
+ if(!view.getBackgroundThrottling())return;
+ view.setBackgroundThrottling(false);
+ startupViews.add(view);
+}
+if(process.argv.includes('--player-link'))app.on('web-contents-created',keepAwake);
+function endStartup(){
+ app.off('web-contents-created',keepAwake);
+ for(const view of startupViews)if(!view.isDestroyed())view.setBackgroundThrottling(true);
+ startupViews.clear();
+}
+function trace(step){if(qa)console.error('STUDIO',step,Math.round(process.uptime()*1000));}
+trace('entry');
 let getPosition,host,opening,closing=false;
 async function finish(mode='local'){
  if(closing)return;
@@ -31,16 +45,20 @@ else {
  app.on('before-quit',e=>{if(opening){e.preventDefault();finish()}});
  app.on('activate',()=>host?.show());
  app.whenReady().then(async()=>{
+  trace("app ready");
   host=new BrowserWindow({frame:false,show:false,width:1040,height:690,backgroundColor:'#171a1b',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
   host.on('close',e=>{e.preventDefault();finish()});
   opening=createStudioWindow({hostWindow:host,onStudio:()=>{},onPlayer:()=>{},navigate:mode=>setImmediate(()=>finish(mode))});
   const c=await opening;
+  trace('window ready');
   c.snapshot=()=>require('./view.cjs').snapshot(c);
   await transfer.handle(c,req);
   if(process.argv.includes('--player-link')){
    const raw=require('node:fs').readFileSync(0,'utf8');
    if(Buffer.byteLength(raw)>12582912)throw Error('INVALID_LINK');
+   trace('link start');
    getPosition=await require('./link.cjs').apply(c.workspace,JSON.parse(raw));
+   trace('link ready');
    if(qa&&process.env.TF_R6_UI==='1'){
     if(c.workspace.record.notes.at(-1)?.text!=='TF test note'&&!c.workspace.record.notes.some(n=>n.text==='TF test note'))throw Error('Missing note');
     if(!c.workspace.record.player.sub?.digest)throw Error('Missing external');
@@ -48,6 +66,7 @@ else {
     console.error('PASS STUDIO SEEK');
    }
    c.window.show();
+   endStartup();
   }
   if(qa&&process.env.TF_R4D_VIEW==='1'){
    const fs=require('node:fs/promises'),path=require('node:path');
