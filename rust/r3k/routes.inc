@@ -22,6 +22,21 @@
     NSTask *task=[NSTask new];
     task.executableURL=[NSURL fileURLWithPath:[[root stringByAppendingPathComponent:@"electron"] stringByResolvingSymlinksInPath]];
     task.arguments=@[[root stringByAppendingPathComponent:browser?@"Browser":@"Sources"],@"--preview-test",item.tag==4?@"--source-studio":item.tag==2?@"--source-ytm":@"--source-radio"];
+#ifdef TF_046_RELEASE
+    if(item.tag==5){
+        task.executableURL=[NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"TONFELD TV.app/Contents/MacOS/TV"]];
+        task.arguments=@[];
+    }
+#elif defined(TF_046F)
+    if(item.representedObject){[self notice:@"Open STUDIO from LOCAL"];return;}
+    if(item.tag==5){
+        task.executableURL=[NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"TONFELD TV 046F1 Preview.app/Contents/MacOS/TVPreview"]];
+        task.arguments=@[];
+    }else if(item.tag==4){
+        task.executableURL=[NSURL fileURLWithPath:[[root stringByAppendingPathComponent:@"kit/preview-electron"] stringByResolvingSymlinksInPath]];
+        task.arguments=@[[root stringByAppendingPathComponent:@"studio.cjs"]];
+    }else{[self notice:@"Use STUDIO or TV in this Preview"];return;}
+#endif
     if(item.tag==1 && [item.representedObject isKindOfClass:NSString.class])
         task.arguments=[task.arguments arrayByAddingObject:[@"--quick-radio=" stringByAppendingString:item.representedObject]];
     if(testing){
@@ -63,6 +78,15 @@
                     [self online:[self->sourceMenu itemAtIndex:child.terminationStatus-40]];return;
                 }
 #endif
+#ifdef TF_046F
+                if(getenv("TF046_CHECK")){
+                    NSLog(@"Channel %ld returned %d",(long)item.tag,child.terminationStatus);
+                    if(child.terminationStatus)exit(8);
+                    if(item.tag==4)[self online:[self->sourceMenu itemWithTag:5]];
+                    else [NSApp terminate:nil];
+                    return;
+                }
+#endif
                 if(child.terminationStatus)[self notice:@"Source unavailable"];
             });
         };
@@ -96,9 +120,15 @@
 #ifdef TF_R4
     [titles addObject:@"STUDIO"];
 #endif
+#if defined(TF_046F) || defined(TF_046_RELEASE)
+    [titles addObject:@"TV"];
+#endif
     for(NSString *title in titles){
-        NSMenuItem *it=[sourceMenu addItemWithTitle:title action:i?@selector(online:):@selector(showBook:) keyEquivalent:@[@"r",@"d",@"y",@"b",@"s"][i]];
+        NSMenuItem *it=[sourceMenu addItemWithTitle:title action:i?@selector(online:):@selector(showBook:) keyEquivalent:@[@"r",@"d",@"y",@"b",@"s",@"t"][i]];
         it.keyEquivalentModifierMask=NSEventModifierFlagCommand|NSEventModifierFlagShift;it.target=self;it.tag=i++;
+#ifdef TF_046F
+        it.hidden=it.tag>0&&it.tag<4;
+#endif
     }
     if(!testing && !radioStatus){
         radioStatus=[NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];

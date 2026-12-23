@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TONFELD STUDIO prototype</title><link rel="stylesheet" href="style.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TONFELD STUDIO prototype</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="photo.css"></head>
 <body>
 <header class="tf-titlebar"><div class="workspace-heading"><img class="tf-wordmark" src="wordmark.svg" alt="TONFELD"><select class="tf-mode-select" id="workspace-select" title="Choose a TONFELD mode" aria-label="TONFELD mode" hidden><option value="local">LOCAL</option><option value="ytm">YT MUSIC</option><option value="radio">RADIO</option><option value="browser">BROWSER</option><option value="studio" selected>STUDIO</option></select><span class="tag" id="studio-mode">STUDIO / PROTOTYPE</span></div><div class="window-actions tf-window-controls"><button class="tf-title-action" id="web-toggle" hidden>Browser</button><button class="tf-title-action" id="open">Open video…</button><button class="tf-window-control" id="app-hide" hidden>Hide</button><button class="tf-window-control" id="app-maximize" hidden>Maximize</button><button class="tf-window-control tf-quit" id="app-quit" hidden>Quit</button></div></header>
 <div id="web-panel" hidden>
@@ -13,7 +13,7 @@
 <div id="web-search" hidden><input id="web-query" type="search" placeholder="Find on page" maxlength="256"><span id="web-matches"></span><button id="web-earlier">↑</button><button id="web-later">↓</button><button id="web-endfind">×</button></div>
 <div class="web-row"><button id="web-takes" title="Recordings and recovery">Takes</button><button id="web-link" title="Save public post from address bar">↓ Link</button><button id="web-scan">Media</button><select id="web-media" aria-label="Media"></select><button id="web-save">↓ Download</button><span id="web-status" role="status"></span><button id="web-jobs">Queue</button><button id="web-cancel">Cancel</button><button id="web-show">Finder</button></div></div>
 <section id="studio-library" class="library-bar" hidden>
-  <button id="audio-edit">Audio</button> <button id="video-edit" hidden>Video</button>
+  <button id="audio-edit">Audio</button> <button id="video-edit" hidden>Video</button> <button id="photo-edit" hidden>Photo</button>
   <label>SESSION<select id="sessions"></select></label><button id="session-new">New session</button>
   <label class="session-name">NAME<input id="session-title" maxlength="120"></label><button id="session-rename">Save name</button>
   <span id="save-status">Saved on this Mac</span>
@@ -117,13 +117,16 @@
 </main>
 <footer><span id="status" role="status">Open a video to start a review.</span></footer>
 <dialog id="vd" aria-label="Video editor">
-<div><strong>STUDIO / VIDEO</strong><button id="vi">+ Import</button><button id="vplay">▶ Play</button><button id="vcopy">Proxy</button><span id="vs">Session only</span><button id="vx">Back to review</button></div>
+<div><strong>STUDIO / VIDEO</strong><button id="vi">+ Import</button><button id="vphoto">Frame → Photo</button><button id="vplay">▶ Play</button><button id="vcopy">Proxy</button><span id="vs">Session only</span><button id="vx">Back to review</button></div>
 <div id="vprojects"><button id="vnew">New</button><input id="vname" maxlength="100" aria-label="Project name" value="New edit">
 <button id="vsave">Save version</button><select id="vlist" aria-label="Versions and drafts"></select>
 <button id="vopen">Open</button><select id="vtransfer" aria-label="Project files"><option value="">Files…</option><option value="pack">Pack with media…</option><option value="restore">Open package…</option><option value="relink">Locate missing files…</option></select><span id="vdraft"></span><button id="vexport">Export MP4…</button></div>
 <div id="vstage"><canvas id="vm" width="960" height="540"></canvas>
 <aside id="vpanel">
 <div><strong>Canvas</strong> <select id="vratio" aria-label="Canvas ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></div>
+<div><label>FX <select id="vfx"><option value="off">Original</option><option value="vhs">VHS</option><option value="crt">CRT</option><option value="both">VHS + CRT</option><option value="film8">8 mm</option><option value="mono">B&amp;W TV</option><option value="rgb">RGB Split</option><option value="tracking">Tracking</option></select></label>
+<input aria-label="FX strength percent" type="number" id="vstrength" min="0" max="100" step="1" value="80"> %
+<label><input type="checkbox" id="vfxtext"> Apply to titles &amp; subtitles</label></div>
 <nav><button id="vimage">Picture</button> <button id="vtext">Text</button></nav>
 <div id="vpic"><div><button id="vfill">Fill</button> <small>Crop &amp; size % · Turn °</small></div><div id="vfields"></div>
 <button id="vapply">Apply</button> <button id="vkey">◆ Key</button> <button id="vdrop">− Key</button>
@@ -189,4 +192,25 @@
 </dialog>
 <script type="module" src="audio_editor.mjs"></script>
 <script type="module" src="renderer.mjs"></script>
+<dialog id="ph" aria-label="Photo editor">
+  <div class="ph-bar"><strong>STUDIO / PHOTO</strong><button id="ph-open">Open photo…</button>
+    <button id="ph-layers">Layers + collage</button><button id="ph-batch">Batch</button><span id="ph-file">No photo</span><button id="ph-undo">Undo</button><button id="ph-redo">Redo</button>
+    <button id="ph-original">Original</button><button id="ph-reset">Reset</button><button id="ph-close">Done</button></div>
+  <div class="ph-body">
+    <div id="ph-stage"><canvas id="ph-view" hidden></canvas><div id="ph-empty">Open a photo to begin<br><small>PNG · JPEG · HEIC · TIFF · WebP</small></div></div>
+    <div class="ph-tools">
+      <fieldset id="ph-controls" disabled>
+        <div class="ph-line"><b>Frame</b><button id="ph-left" aria-label="Rotate left">↶ 90°</button><button id="ph-right" aria-label="Rotate right">↷ 90°</button></div>
+        <div class="ph-line"><select id="ph-ratio" aria-label="Crop ratio"><option value="0">Free crop</option><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option><option>3:2</option><option>4:5</option></select><button id="ph-crop">Crop</button><button hidden id="ph-cancel">Cancel</button></div>
+        <div class="ph-line"><label>W <input id="ph-width" type="number" min="1" max="16384"></label>×<label>H <input id="ph-height" type="number" min="1" max="16384"></label></div>
+        <label><input id="ph-lock" type="checkbox" checked> Lock proportions</label>
+        <b>Adjust</b><div id="ph-sliders"></div>
+        <b>Filters</b><div id="ph-filters"></div>
+        <div class="ph-line"><select id="ph-type" aria-label="Export format"><option value="png">PNG</option><option value="jpeg">JPEG · white</option></select><button id="ph-export">Export…</button></div>
+      </fieldset>
+    </div>
+  </div>
+  <div class="ph-bar"><span id="ph-status" role="status">Ready</span><span id="ph-size"></span></div>
+</dialog>
+<script type="module" src="photo_editor.mjs"></script>
 </body></html>

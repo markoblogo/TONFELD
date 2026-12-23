@@ -2473,6 +2473,7 @@ app.whenReady().then(() => {
     createWindow();
     for (const event of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(event, fitPlayerToDisplay);
     quickRadio = require('./radio_menu').radioMenu({
+        auraDirectory: path.join(app.getPath('appData'), 'AuraFi'),
         player: radioPlayer, library: radioLibrary, settings, save: saveSettings,
         active: () => activeSource === 'radio' && !isQuitting,
         refresh: updateTrayMenu, visible: () => mainWindow.isVisible(),

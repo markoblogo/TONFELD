@@ -52,11 +52,12 @@ class RadioLibrary {
         this.file = path.join(directory, 'radio-library-v1.json'); this.browser = browser;
         this.places = places || new RadioPlaces({directory,provider:frequencyProvider}); this.placeArea = null; this.placeWarning = '';
         this.selectedPlaceId = ''; this.deviceLocation = null;
-        this.stations = new Map(); this.favorites = new Set(); this.tuning = new Map(); this.failed = new Map(); this.checked = new Map(); this.location = null; this.searchController = null; this.locatedAt = 0;
+        this.recent = []; this.stations = new Map(); this.favorites = new Set(); this.tuning = new Map(); this.failed = new Map(); this.checked = new Map(); this.location = null; this.searchController = null; this.locatedAt = 0;
         try {
-            if (fs.statSync(this.file).size > 8 * 1024 * 1024) return;
+            if (fs.statSync(this.file).size > 8 * 1024 * 1024) throw new Error('Oversize library');
             const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
             for (const raw of (saved.stations || []).slice(0, 2000)) { const station = stationFrom({ ...raw, stationuuid: raw.uuid }); if (station) this.stations.set(station.id, station); }
+            this.recent = [...new Set(Array.isArray(saved.recent) ? saved.recent : [])].filter(id => this.stations.has(id)).slice(0,100);
             this.favorites = new Set((saved.favorites || []).filter((id) => this.stations.has(id)).slice(0, 500));
             for (const item of (saved.failed || []).slice(0, 2000)) if (this.stations.has(item.id) && Number.isFinite(item.until) && item.until > Date.now() && item.until <= Date.now() + 300000) this.failed.set(item.id, item.until);
             for (const item of (saved.checked || []).slice(0, 2000)) if (this.stations.has(item.id) && Number.isFinite(item.at) && item.at <= Date.now() && item.at > Date.now() - 900000 && item.address === this.addressKey(item.id)) this.checked.set(item.id, item);
@@ -65,16 +66,55 @@ class RadioLibrary {
             this.deviceLocation = Object.hasOwn(saved,'deviceLocation') ? null : this.location;
             if (saved.deviceLocation && Number.isFinite(saved.deviceLocation.lat) && Math.abs(saved.deviceLocation.lat)<=90 && Number.isFinite(saved.deviceLocation.lon) && Math.abs(saved.deviceLocation.lon)<=180) this.deviceLocation={...saved.deviceLocation};
             if (typeof saved.selectedPlaceId === 'string' && this.places.available().some((a)=>a.id===saved.selectedPlaceId)) this.selectedPlaceId=saved.selectedPlaceId;
-        } catch { /* first launch */ }
+        } catch (error) { this.loadFailed = error.code !== 'ENOENT'; }
+    }
+    heard(id) {
+        if (!this.stations.has(id) || this.recent[0] === id) return;
+        this.recent = [id, ...this.recent.filter(other => other !== id)].slice(0,100);
+        this.save();
+    }
+    importAuraFi(directory) {
+        if (this.loadFailed) throw new Error('Cannot merge into unreadable radio library');
+        // Read both lists before committing. Keep existing history ahead of imports.
+        const stations = new Map(this.stations), favorites = new Set(this.favorites);
+        const recent = new Set(this.recent);
+        let skipped = 0, found = false;
+        for (const [file, target] of [['favorites.json',favorites], ['recents.json',recent]]) {
+            const source = path.join(directory,file);
+            if (!fs.existsSync(source)) continue;
+            found = true;
+            const stat = fs.lstatSync(source);
+            if (!stat.isFile() || stat.size > 4194304) throw new Error('Invalid AuraFi file');
+            const rows = JSON.parse(fs.readFileSync(source,'utf8'));
+            if (!Array.isArray(rows) || rows.length > 2000) throw new Error('Invalid AuraFi list');
+            for (const row of rows) {
+                const station = stationFrom(row);
+                if (!station || station.hls) { skipped++; continue; }
+                const existing = stations.get(station.id) || [...stations.values()].find(s => s.url === station.url);
+                const id = existing?.id || station.id;
+                if (target.has(id)) continue;
+                if (target.size >= (target === favorites ? 500 : 100)) { skipped++; continue; }
+                if (!existing) stations.set(id,station);
+                target.add(id);
+            }
+        }
+        if (!found) throw new Error('No AuraFi files');
+        const result = {favorites:favorites.size-this.favorites.size, recent:recent.size-this.recent.length, skipped};
+        if (!result.favorites && !result.recent) return result;
+        if (stations.size > 2000) throw new Error('Station library full');
+        const prior = {stations:this.stations, favorites:this.favorites, recent:this.recent, checked:this.checked};
+        Object.assign(this,{stations,favorites,recent:[...recent]});
+        try { this.save(); } catch (error) { Object.assign(this,prior); throw error; }
+        return result;
     }
     save() {
         const mapped = this.broadcasts();
-        const important = (s) => this.isFavorite(s.id) || this.tuning.has(s.id) || s.custom || this.activeId === s.id || mapped.some((b) => s.countrycode === b.countrycode && fmCatalog.matches(s, b));
+        const important = (s) => this.recent.includes(s.id) || this.isFavorite(s.id) || this.tuning.has(s.id) || s.custom || this.activeId === s.id || mapped.some((b) => s.countrycode === b.countrycode && fmCatalog.matches(s, b));
         const keep = [...this.stations.values()].reverse().sort((a, b) => Number(important(b)) - Number(important(a))).slice(0, 2000);
         const temp = this.file + '.tmp';
         const keptIds = new Set(keep.map((s) => s.id));
         this.checked = new Map([...this.checked].filter(([id, item]) => keptIds.has(id) && item.at > Date.now() - 900000));
-        fs.writeFileSync(temp, JSON.stringify({ stations: keep, favorites: [...this.favorites], tuning: [...this.tuning.values()], failed: [...this.failed].filter(([,until]) => until > Date.now()).map(([id,until]) => ({id,until})), checked: [...this.checked.values()], location: this.location, deviceLocation:this.deviceLocation, selectedPlaceId:this.selectedPlaceId }), { mode: 0o600 });
+        fs.writeFileSync(temp, JSON.stringify({ stations: keep, recent: this.recent.filter(id => keptIds.has(id)), favorites: [...this.favorites], tuning: [...this.tuning.values()], failed: [...this.failed].filter(([,until]) => until > Date.now()).map(([id,until]) => ({id,until})), checked: [...this.checked.values()], location: this.location, deviceLocation:this.deviceLocation, selectedPlaceId:this.selectedPlaceId }), { mode: 0o600 });
         fs.renameSync(temp, this.file); this.stations = new Map(keep.map((s) => [s.id, s]));
     }
     usable(station) { return !station.hls && !(this.failed.get(station.id) > Date.now()); }

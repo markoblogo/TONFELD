@@ -1,24 +1,17 @@
 # TONFELD roadmap
 
-[Public releases](https://github.com/markoblogo/TONFELD/releases) · [0.44.0 release record](../releases/native-0440.md)
+[Published builds](https://github.com/markoblogo/TONFELD/releases) · [0.46.0 release record](../releases/native-0460.md)
 
-## Combined milestone · 0.44.0 (616)
+## 0.46.0 · local acceptance complete
 
-The candidate combines the 0.42 transition and menu bar radio, [STUDIO Audio](../../rust/audio/README.md) and [STUDIO Video](../../rust/video/README.md). Local upgrade and rollback rehearsal, independent Framewright checks and a Mac upgrade from 613 are complete. Track GitHub publication separately. The installed Browser still uses Electron.
+Build 620 brings together the 0.44.3 radio and audio changes, [Photo](../../rust/photo/README.md), [Video FX](../../rust/fx/README.md) and [TV](../../rust/fx/TV.md). Framewright verified the installers, icons, Photo export, Film8 round trip and local TV playback. The Mac upgrade from 618 preserved the existing Browser sign-ins. Public availability is tracked on GitHub.
 
-### Follow-up checks
+## Before expanding the editors
 
-- Exercise longer edits, variable frame rates and proxy playback on real footage. Check microphone recording with the owner and compare it with the existing audio workflow.
-- Retest the Browser shutdown warning and editor screenshot capture. Check radio failover, sleep and favorite stations during everyday use.
-- Evaluate AuraFi, Audacity and ChatCut separately under the retirement rule. Keep originals and external tools until their workflows are accepted.
-
-## 0.45 · STUDIO Photo
-
-Add crop, resize, color, layers, background removal, text, thumbnails and batch conversion. Preserve originals. Inventory small media utilities by actual task before replacing them.
-
-## 0.46 · VHS and TV
-
-Discuss [VHS Productions](https://github.com/dmitrykurash/vhs-productions) before integration. Review licenses and test effect stacks in preview and export. Explore a retro TV view for approved streams, YouTube and compatible services. Qualify protected playback separately.
+1. Check audible sync with a non-silent source, a longer variable-frame-rate timeline and proxy playback. Compare the same real Framewright edit in ChatCut.
+2. Check Photo cutouts on difficult edges, keyboard focus and repeatable batch recovery. Keep existing photo tools until the daily workflow passes.
+3. Investigate the TV permission warning and the Rezka automatic playback failure. Verify Netflix playback separately when an account is available.
+4. Retest radio failover, sleep and browser shutdown during ordinary use.
 
 ## 0.47–0.48 · Browser and shared media
 

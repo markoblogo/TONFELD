@@ -1,0 +1,15 @@
+# 0.46-C | TV Preview
+
+Isolated AppKit experiment following approved.png. No registration as a file handler. Put demo.mp4 in OUT and use the FX README build environment with bash rust/fx/tv-build.sh. The ad hoc signed app still requires the development mpv runtime. TF_TV_QA=1 runs a muted local → DW check, TF_TV_WEB=1 additionally selects the alternative web → local test.
+
+Design references: [Kodi IPTV Simple](https://github.com/kodi-pvr/pvr.iptvsimple) for channel selection independent of the manifest, [mpv](https://mpv.io/manual/stable/) for playback, [Apple HLS](https://developer.apple.com/streaming/examples/) for the control stream. No donor code imported.
+
+01–03 create temporary WKWebViews. Leave playback controls to each site. CSS presets only on the two recognized non-Netflix hosts, main frame only. No protected-media processing. A new web session starts on each switch. This spike does not connect to Browser profiles. The + menu includes DW, Apple and trusted HTTPS m3u8 addresses for the session. Do not expose this manual input to MCP. The demuxer protocol list is not a full redirect policy. Local and HLS share Metal. Default viewing uses original aspect ratio and original pixels. TV menu reopens the most recent local file from the beginning.
+
+Six-second packaged smoke: 1920-wide local then DW, 1600×900 drawable, 181 submitted and completed, zero GPU errors or skipped drawables. One mpv decoder drop during local startup. Audio muted. Apple control played separately with timestamp warnings. Web smoke reached each hostname and returned to local. Only Rezka finished a navigation in its time slot. No confirmation of website playback, CSS appearance, accounts, manual controls, subjective audio or sustained cadence. Before promotion verify those, macOS titlebar hit testing, saved channels, redirects, aspect options and Browser handoff.
+
+## 0.46-C.1 · channel profiles and favorites
+
+Supersedes ephemeral web sessions in C. The C1 bundle has a separate identifier. Each channel uses a stable [WebKit data store](https://developer.apple.com/documentation/webkit/wkwebsitedatastore) and releases the view on switch. Back and reload operate on the current view. Star bookmarks the channel home or an HTTPS HLS URL without query, credentials or fragment. Only star trusted public feed paths as the full path is stored in preferences. Unstar to remove. Unsaved streams remain temporary.
+
+QA uses separate suites for anonymous navigation and synthetic markers. With TF_TV_QA=1 run TF_TV_STORAGE=write then read in separate processes. First immediate exit lost a marker. Retaining stores and allowing 1.2 s for shutdown passed 3/3 with a unique run marker, including isolation and favorites restoration. This is a grace period, not a durability guarantee. TF_TV_WEB=1 finished all three public navigations and returned to local playback. No account login, protected playback or manual UI verification. [Netflix browser requirements](https://help.netflix.com/en/node/30081) do not establish WKWebView compatibility.

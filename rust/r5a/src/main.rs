@@ -270,7 +270,7 @@ impl Bridge {
         };
         if matches!(task.method.as_str(), "initialize" | "restart") {
             self.initialized =
-                v["result"]["serverInfo"] == json!({"name":"tonfeld-browser","version":include_str!("../../release/VERSION").trim()});
+                v["result"]["serverInfo"] == json!({"name":"tonfeld-browser","version":option_env!("TF_RC_VERSION").unwrap_or(include_str!("../../release/VERSION").trim())});
             if !self.initialized {
                 self.init = None;
                 self.reset("STALE_EXECUTOR")?;

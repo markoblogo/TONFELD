@@ -71,7 +71,7 @@ References include [Audacity spectrogram view](https://manual.audacityteam.org/m
 
 Run node --test rust/audio/editor.test.mjs rust/audio/spectrum.test.mjs, then check-fx.cjs and check-project.cjs as described above. check-tracks.cjs expects an isolated, active STUDIO pane and data/Input/tone.wav from the integration fixture. It injects a synthetic MediaStream before pressing Record and substitutes the picker and Finder. It does not test the OS microphone permission prompt, physical input or human listening.
 
-The short checks cover a 440 Hz clip and a virtual 1 kHz recording, track settings saved and reloaded, independent and overlapping stems, preview/export and cleanup. The 1 kHz estimate was 1000.2 Hz. A 96,000-frame MCP export matched the separate dry and wet references byte for byte. Remaining retirement gates include real microphone and listening checks, review of existing project files, long-session recovery and independent FW acceptance. TONFELD does not load Audacity AUP3 projects.
+The short checks cover a 440 Hz clip and a virtual 1 kHz recording, track settings saved and reloaded, independent and overlapping stems, preview/export and cleanup. The 1 kHz estimate was 1000.2 Hz. A 96,000-frame MCP export matched the separate dry and wet references byte for byte. Remaining retirement gates include real microphone and listening checks, review of existing project files, long-session recovery and independent FW acceptance. See the 0.44.2 candidate below for the AUP3 import subset.
 
 ## 0.43-F — recovery, markers and overdub
 
@@ -88,3 +88,25 @@ Design references: [Audacity recovery](https://manual.audacityteam.org/man/recov
 ## 0.44-F · combined acceptance
 
 Audio now permits 256 clips across up to 16 sources and 16 track effect chains. Project manifests are bounded to 256 KiB. check-project.cjs verifies the rendered PCM after 256 splits, including the original fades. See [independent acceptance](../video/FW-044F.md).
+
+## 0.44.2 candidate — Audacity migration
+
+From an empty STUDIO Audio timeline choose **Add audio** and select a closed,
+saved .aup3 project. **Save version** writes an independent TONFELD version.
+Keep the original. There is no AUP3 writer or round trip. The optional reader
+uses packaged Python 3.11+ and SQLite in immutable mode. It is local to the
+desktop picker. No microphone or project-reader permission was added to MCP.
+
+Supported scope: mono and paired stereo wave tracks, 16-bit integer and
+float32 blocks, clip offsets and trims, basic track gain and point labels.
+The editor works in 48 kHz stereo PCM16. Limits include 16 clips per import
+and 512 MiB estimated decoded source data. Effects, envelopes, pitch changes,
+stretch, pan, range labels and unsaved recovery states are outside scope.
+For complex sessions retain Audacity and export rendered stems. AUP3 contains
+multiple schema variants. Verify the result before relying on imported edits.
+
+References: [Audacity project tools](https://github.com/audacity/audacity-project-tools)
+and [py-aup3](https://github.com/mildsunrise/py-aup3). No donor library is bundled.
+Run python3 -I rust/audio/test_aup3.py. For microphone acceptance use a trusted
+click in Audio, Record, speak briefly, Stop and play back the resulting clip.
+Virtual samples do not establish device permission or listening quality.

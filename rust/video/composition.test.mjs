@@ -43,3 +43,19 @@ test('composition geometry, text interval and crop limits',()=>{
         assert.equal(ops[1][3],512);
     }
 });
+
+test('FX is global, survives a split, and off restores the original scene',()=>{
+    for(const preset of ['vhs','crt','both','film8','mono','rgb','tracking']){
+        const fx={preset,strength:84,text:true};
+        const scene=change(blank(),plan,{action:'fx',...fx});
+        assert.deepEqual(scene.fx,fx);
+        assert.deepEqual(afterCut(scene,plan,{op:'split',id:1}).fx,fx);
+        assert.deepEqual(change(scene,plan,{action:'fx',...fx,preset:'off'}),blank());
+    }
+});
+test('Reject unsafe or malformed FX parameters before rendering',()=>{
+    const cmd={action:'fx',preset:'film8',text:false,strength:80};
+    for(const patch of [{preset:'unknown'},{strength:101},{strength:-1},{strength:1.5},{text:'no'}]){
+        assert.throws(()=>change(blank(),plan,{...cmd,...patch}),/Invalid FX/);
+    }
+});

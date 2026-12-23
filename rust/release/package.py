@@ -7,7 +7,7 @@ here = Path(__file__).resolve().parent
 repo = here.parents[1]
 app = repo/'app'
 work, python, yt = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
-version, build = (here/'VERSION').read_text().strip(), '616'
+version, build = (here/'VERSION').read_text().strip(), '620'
 kit = work/'stage/TONFELD R6-D'
 kit.mkdir(parents=True)
 player = kit/'TONFELD PLAYER R6-D.app/Contents'
@@ -92,6 +92,8 @@ for role in ['Browser','Sources','MCP/Browser/app']:
 run(node,here/'bundle.cjs',kit,cwd=repo)
 run('bash',here/'native.sh',native,media/'lib')
 studio=kit/'Sources/src/studio-prototype'
+run('bash',repo/'rust/fx/studio-build.sh',env={**os.environ,'OUT':str(studio)})
+sign(studio/'tonfeld-fx')
 render=repo/'rust/video/render'
 lock=json.loads((render/'package-lock.json').read_text())['packages']
 for name in ['canvas','canvas-darwin-arm64']:
@@ -105,6 +107,7 @@ skia=studio/'render/node_modules/@napi-rs/canvas-darwin-arm64/skia.darwin-arm64.
 run('install_name_tool','-id','@loader_path/skia.darwin-arm64.node',skia)
 sign(skia)
 parts = {
+    'tonfeld-photo': studio/'tonfeld-photo',
     'tonfeld-video': studio/'tonfeld-video',
     'PLAYER': player/'MacOS/PLAYER',
     'review.node': kit/'Sources/src/studio/review.node',
@@ -130,7 +133,9 @@ for contents in [browser,player]:
     sign(contents.parent)
 (kit/'build.json').write_text(json.dumps(dict(version=version,build=build,
     components={str(p.relative_to(kit)):digest(p) for p in parts.values()}),indent=2))
-(kit/'README.txt').write_text('Local candidate. Keep both apps and supporting folders together.\n')
+(kit/'README.txt').write_text('Local candidate. Keep all three apps and supporting folders together.\n')
+run('bash',here/'tv046.sh',kit)
+run(sys.executable,'-B',here/'seal046.py',kit)
 archive=work/f'TONFELD-{version}-{build}-arm64.zip'
 if archive.exists():
     sys.exit('Archive already exists')

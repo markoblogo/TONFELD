@@ -1,5 +1,11 @@
 # STUDIO
 
+## Editing in 0.46.0
+
+Keep an editable Photo composition alongside exported images. Use layers, masks and text to build a cover, then bring the composition into Video. Save a new video version before applying an analog effect. Compare the exported clip with the original and check audio separately.
+
+For agent edits see [Photo operations](../rust/photo/AGENT.md) and [Video FX](../rust/fx/README.md). Reconnect and run diagnostics before reopening saved projects. Keep source media available until you have tested Pack and Restore.
+
 ## Editing in 0.44.0
 
 Open STUDIO from PLAYER. Review sessions retain timecoded notes and comparisons. For a new edit, choose **Audio** or **Video** and import media. Give the project a name and use **Save version** to create a checkpoint.

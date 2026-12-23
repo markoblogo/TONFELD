@@ -2,7 +2,7 @@
 
 const moods = { 'Lo-Fi': 'lofi', Focus: 'chillout', Ambient: 'ambient', Jazz: 'jazz', Nature: 'nature', Sleep: 'sleep' };
 
-function radioMenu({ player, library, settings, save, refresh, active, visible, hide, show, exit }) {
+function radioMenu({ auraDirectory, player, library, settings, save, refresh, active, visible, hide, show, exit }) {
     let queue = [], message = '', generation = 0, deadline = 0, timer;
     let pending = false, lookup;
     const valid = id => library.stations.has(id) && library.usable(library.stations.get(id));
@@ -104,6 +104,16 @@ function radioMenu({ player, library, settings, save, refresh, active, visible, 
                     } catch { message = 'Could not change Favorites'; }
                     refresh();
                 }},
+            { label: 'Recently played', enabled: !!library.recent.length, submenu: library.recent.map(id => ({
+                label: library.stations.get(id).name, click: () => { library.retryStation(id); play(id, [...library.recent]); }
+            })) },
+            { label: 'Import from AuraFi…', visible: !!auraDirectory, click: () => {
+                try {
+                    const r = library.importAuraFi(auraDirectory);
+                    message = 'Added ' + r.favorites + ' favorites · ' + r.recent + ' recent · skipped ' + r.skipped;
+                } catch { message = 'AuraFi import failed · Check files and space'; }
+                refresh();
+            }},
             { label: 'Favorites', enabled: !!ids.length, submenu: ids.map(id => ({
                 label: library.stations.get(id).name, click: () => { library.retryStation(id); play(id, ids); }
             })) },

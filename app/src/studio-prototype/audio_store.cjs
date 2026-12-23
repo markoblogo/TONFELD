@@ -94,6 +94,55 @@ function store(root,bin){
         }
         return frames;
     }
+    async function importAup3(file){
+        const stat=await fs.lstat(file,{bigint:true});
+        check(stat.isFile() && path.extname(file).toLowerCase()==='.aup3','INVALID_SOURCE');
+        async function unchanged(){
+            const now=await fs.lstat(file,{bigint:true});
+            check(now.ino===stat.ino&&now.dev===stat.dev&&now.ctimeNs===stat.ctimeNs,'SOURCE_CHANGED');
+            for(const suffix of ['-wal','-journal']){
+                const side=await fs.lstat(file+suffix).catch(e=>{if(e.code!=='ENOENT')throw e;});
+                check(!side||side.size===0,'Close Audacity and save the project before importing');
+            }
+        }
+        await unchanged();
+        const scratch=await fs.mkdtemp(path.join(root,'.aup3-'));
+        const before=new Set(temporary.keys());
+        try{
+            const python=path.resolve(__dirname,'../../../python/bin/python3');
+            const run=require('node:util').promisify(require('node:child_process').execFile);
+            const {stdout}=await run(python,['-I','-B',path.join(__dirname,'aup3.py'),file,scratch],
+                {signal,timeout:30000,maxBuffer:262144}).catch(e=>{
+                    if(e.code==='ENOENT')throw Error('Missing bundled Python runtime');
+                    throw Error('Cannot import AUP3. Save in Audacity or export WAV stems. '+(e.stderr?.match(/ValueError: ([^\n]+)/)?.[1]||''));
+                });
+            await unchanged();
+            const {clips,markers}=JSON.parse(stdout);
+            const sources=[];
+            for(const clip of clips){
+                const {id,rate,fmt,channels,name,tail}=clip;
+                const raw=path.join(scratch,String(id)),tmp=raw+'.pcm';
+                const frames=(await fs.stat(raw)).size/channels/(fmt==='f32le'?4:2);
+                check(frames*48000/rate<=limit,'AUDIO_LENGTH');
+                await transcode(bin,['-protocol_whitelist','file','-f',fmt,'-ar',String(rate),'-ac',String(channels),
+                    '-i',raw,'-ar','48000','-ac','2','-f','s16le',tmp],signal);
+                const staged=path.join(root,randomUUID()+'.part');
+                await fs.rename(tmp,staged);
+                try{sources.push(await retain(staged,name.slice(0,255)));}
+                finally{await fs.rm(staged,{force:true});}
+                clip.end=sources[id].frames-tail;
+                for(const k of ['rate','fmt','channels','name','tail'])delete clip[k];
+            }
+            const p={schema:'tonfeld-audio/1',name:path.parse(file).name.slice(0,100),sources,clips,markers,fx:{enabled:false}};
+            validate(p);
+            return p;
+        }catch(e){
+            for(const [key,tmp] of temporary)if(!before.has(key)){
+                temporary.delete(key);known.delete(key);await fs.rm(tmp,{force:true});
+            }
+            throw e;
+        }finally{await fs.rm(scratch,{recursive:true,force:true});}
+    }
     async function add(file){
         const ext=path.extname(file).slice(1).toLowerCase();
         check(Object.hasOwn(formats,ext),'UNSUPPORTED_AUDIO');
@@ -330,6 +379,6 @@ function store(root,bin){
         if(take)await capture("mic-discard");
         for(const file of temporary.values())await fs.rm(file,{force:true});
     }
-    return {add,capture,read,open,save,autosave,preview,cancelPreview,render,list,exclusive,close};
+    return {add,importAup3,capture,read,open,save,autosave,preview,cancelPreview,render,list,exclusive,close};
 }
 module.exports={store,validate,extensions:Object.keys(formats)};

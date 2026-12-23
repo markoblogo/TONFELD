@@ -6,7 +6,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const planner=path.join(__dirname,'tonfeld-video');
 const run=(bin,args,input)=>new Promise((resolve,reject)=>{
-    const child=execFile(bin,args,{encoding:'buffer',timeout:8000,maxBuffer:4<<20},(err,out)=>
+    const child=execFile(bin,args,{encoding:'buffer',timeout:8000,maxBuffer:16<<20},(err,out)=>
         err?reject(Error('Could not read media or run planner')):resolve(out));
     child.stdin.on('error',()=>{});
     child.stdin.end(input);
@@ -55,13 +55,13 @@ function session(pick,tool){
                 const c=current.plan.clips.find(v=>v.id===cmd.id&&v.video);
                 if(!c||!Number.isInteger(cmd.at)||cmd.at<c.at||cmd.at>=c.at+c.end-c.start)return null;
                 const {file,meta,proxy}=await media.source(c.asset);
-                const copy=cmd.proxy&&proxy;
+                const copy=!cmd.photo&&cmd.proxy&&proxy;
                 const index=c.start+cmd.at-c.at;
                 const sec=index*meta.den/meta.num;
                 const mapped=meta.vfr&&!copy;
                 const filter=mapped?require('./video_stream.cjs').grid(meta):'';
                 return run(tool('ffmpeg'),[...local,...(mapped?['-noaccurate_seek']:[]),'-ss',sec.toFixed(8),'-i',copy||file,'-map',copy?'0:v:0':'0:'+meta.index,
-                    '-frames:v','1','-vf',filter+require('./video_preview.cjs').fit,'-f','image2pipe','-c:v','mjpeg','pipe:1']);
+                    '-frames:v','1','-vf',filter+(cmd.photo?'scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,format=rgb24':require('./video_preview.cjs').fit),'-f','image2pipe','-c:v',cmd.photo?'png':'mjpeg','pipe:1']);
             }else if(op!=='state'){
                 let source;
                 if(op==='append'){

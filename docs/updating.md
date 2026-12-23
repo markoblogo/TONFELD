@@ -2,6 +2,15 @@
 
 Use [the latest stable release](https://github.com/markoblogo/TONFELD/releases/latest) to check which package is public. The [0.41.7 package](releases/v0.41.7.md) includes two separate applications. Older single-app packages contain only TONFELD.app.
 
+## Native 0.46.0
+
+Build 620 accepts a fresh installation or a complete 616 (0.44.0) or 618 (0.44.3) installation. From 613, first follow the [616 guide](#native-0440). Keep each installer and a separate backup of projects and profiles.
+
+1. Verify the DMG or ZIP against SHA256SUMS. Quit PLAYER, Browser and TV. Stop both MCP clients after active jobs finish.
+2. Mount the DMG or unpack the entire ZIP. Open **Install.command** and type `install`. The app folder remains `/Applications/TONFELD 0.42.0`. Keep its contents together.
+3. Reconnect via stdio using `/Applications/TONFELD 0.42.0/MCP/browser-mcp` (11 tools) and `/Applications/TONFELD 0.42.0/MCP/studio-mcp` (20 tools). The installer leaves client configuration and permissions unchanged. Check your library, sign-ins and copies of existing projects.
+4. To reverse an upgrade, quit all components, open **Rollback.command** from the same package and type `rollback`. Preserve the existing backup in `/Applications/.TONFELD-046-rollback/previous`. Rollback restores application files only. Restore profiles or projects separately if needed.
+
 ## Native 0.44.0
 
 Build 616 supports fresh installs and an in-place update from the complete **0.42.0 build 613** pair. Check the version in the release notes before downloading. Keep the 616 installer for rollback.
