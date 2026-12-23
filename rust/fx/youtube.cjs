@@ -3,15 +3,17 @@ const {app,BaseWindow,WebContentsView,session,Menu}=require('electron');
 const path=require('node:path'),fs=require('node:fs');
 const qa=process.argv.includes('--qa-play');
 const status=process.argv.includes('--qa-status');
-const profile=(qa||process.env.TF_ANONYMOUS)?fs.mkdtempSync(path.join(require('os').tmpdir(),'tonfeld-yt-')):path.join(app.getPath('appData'),'TONFELD TV 046 RC','YouTube');
+const localCheck=process.argv.includes('--local-check');
+const profile=(qa||localCheck||process.env.TF_ANONYMOUS)?fs.mkdtempSync('/private/tmp/tonfeld-yt-'):path.join(app.getPath('appData'),'TONFELD TV 046 RC','YouTube');
 fs.mkdirSync(profile,{recursive:true,mode:0o700});
+if(localCheck)app.once('quit',()=>fs.rmSync(profile,{recursive:true,force:true,maxRetries:1}));
 app.setPath('userData',profile);
 app.setPath('sessionData',profile);
-if(!app.requestSingleInstanceLock()){app.exit(0);}
+if(!localCheck&&!app.requestSingleInstanceLock()){app.exit(0);}
 let win;
 app.on('second-instance',()=>{if(win){win.show();win.focus()}});
 app.whenReady().then(async()=>{
- const ses=session.fromPartition('persist:tv-youtube');
+ const ses=session.fromPartition(localCheck?'tv-local-check':'persist:tv-youtube');
  ses.setPermissionRequestHandler((w,p,done)=>done(false));
  ses.setPermissionCheckHandler(()=>false);
  ses.on('will-download',e=>e.preventDefault());

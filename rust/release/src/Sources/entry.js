@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path');
 const role=require('./package.json').pairRole==='Browser'?'Browser':'Sources';
 const qa=process.env.TF_R3K_QA==='1';
 if(qa && process.env.TF_R6_SOFTWARE==='1')app.disableHardwareAcceleration();
-const dir=path.join(app.getPath('appData'),qa?(process.env.TF_R4_RESTORE?'TONFELD R6-D Restore QA':'TONFELD R6-D QA'):'TONFELD R6-D Preview',role);
+const dir=path.join(qa && process.env.TF_R6_UI==='1' && process.env.TF_R3C_OUT || app.getPath('appData'),qa?(process.env.TF_R4_RESTORE?'TONFELD R6-D Restore QA':'TONFELD R6-D QA'):'TONFELD R6-D Preview',role);
 fs.mkdirSync(dir,{recursive:true,mode:0o700});
 for(const k of ['userData','sessionData'])app.setPath(k,dir);
 app.setName('TONFELD R6-D '+role);

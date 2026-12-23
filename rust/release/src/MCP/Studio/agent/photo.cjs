@@ -114,8 +114,14 @@ async function run(a,{input,output}){
             const out=path.join(tmp,'output');
             if(a.action==='export'){
                 const electron=await fs.realpath(path.resolve(__dirname,process.env.TF_PHOTO_PREVIEW==='1'?'../../../preview-electron':'../../../electron'));
-                await exec(electron,[await fs.realpath(path.join(src,'photo_render.cjs')),'--user-data-dir='+tmp,file,out,a.format],
-                    {timeout:15000,killSignal:'SIGKILL',env:{HOME:tmp,PATH:'/usr/bin:/bin',TMPDIR:tmp}});
+                // Keep Chromium sockets local. The output stays on the project volume for atomic linking.
+                const scratch=await fs.mkdtemp('/private/tmp/tf-photo-');
+                try {
+                await exec(electron,[await fs.realpath(path.join(src,'photo_render.cjs')),'--user-data-dir='+scratch,file,out,a.format],
+                    {timeout:15000,killSignal:'SIGKILL',env:{HOME:scratch,PATH:'/usr/bin:/bin',TMPDIR:scratch}});
+                } catch(error) {
+                    throw Object.assign(new Error('Photo render failed'),{code:error.killed?'PHOTO_RENDER_TIMEOUT':'PHOTO_RENDER_FAILED'});
+                } finally {await fs.rm(scratch,{recursive:true,force:true});}
                 const bytes=await fs.readFile(out),hash=sha(bytes),name=version+'-'+randomUUID()+'.'+a.format;
                 await fs.link(out,path.join(root,name));
                 return {...receipt,output:'Photo/'+name,sha256:hash,bytes:bytes.length};

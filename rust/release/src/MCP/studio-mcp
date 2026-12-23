@@ -6,5 +6,9 @@ export PATH="$pkg/bin:/usr/bin:/bin" PYTHONDONTWRITEBYTECODE=1
 dir="${TF_R6B_DATA:-$HOME/Library/Application Support/TONFELD R6-D Agent}"
 mkdir -p "$dir/Input" "$dir/Output"
 cd "$dir"
+# Keep the validated data root unchanged. Chromium needs local temporary sockets.
+case "${TMPDIR:-}" in
+  /Volumes/*|'') export TMPDIR="$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)" ;;
+esac
 if [ ! -e browser-origins.json ]; then (set -C; printf '[]' > browser-origins.json) || test -f browser-origins.json; fi
 TF_R6B_STUDIO=1 exec "$pkg/bin/node" "$pkg/MCP/Studio/agent/server.js" "$PWD"

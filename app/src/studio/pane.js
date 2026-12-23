@@ -38,7 +38,7 @@ class StudioPane extends EventEmitter {
         if(host.isMaximized())host.unmaximize();
         host.setMinimumSize(0,0);host.setResizable(false);host.setMaximizable(false);host.setAlwaysOnTop(true);
         if(this.playerBounds)host.setBounds(this.playerBounds);
-        this.onPlayer();host.setTitle('TONFELD');host.webContents.focus();this.emit('hide');
+        this.onPlayer();host.setTitle('TONFELD');host.webContents?.focus();this.emit('hide');
     }
     focus(){this.webContents.focus();}
     close(){const event={defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}};this.emit('close',event);if(!event.defaultPrevented)this.destroy();}

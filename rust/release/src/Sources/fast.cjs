@@ -1,6 +1,6 @@
 'use strict';
 // Open STUDIO directly without initializing the second PLAYER, radio or YTM.
-const {app,BrowserWindow,dialog}=require('electron');
+const {app,BaseWindow,dialog}=require('electron');
 const {createStudioWindow}=require('./src/studio/window');
 const qa=process.env.TF_R3K_QA==='1';
 const startupViews=new Set();
@@ -25,6 +25,7 @@ async function finish(mode='local'){
   const c=await opening;
   let pos;
   try {pos=getPosition?.()}catch{}
+  host.hide();
   await c.close();
   if(Number.isFinite(pos))require('node:fs').writeSync(1,'\nTF_SEEK='+pos+'\n');
   host.destroy();
@@ -46,7 +47,7 @@ else {
  app.on('activate',()=>host?.show());
  app.whenReady().then(async()=>{
   trace("app ready");
-  host=new BrowserWindow({frame:false,show:false,width:1040,height:690,backgroundColor:'#171a1b',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
+  host=new BaseWindow({frame:false,show:false,width:1040,height:690,backgroundColor:'#171a1b'});
   host.on('close',e=>{e.preventDefault();finish()});
   opening=createStudioWindow({hostWindow:host,onStudio:()=>{},onPlayer:()=>{},navigate:mode=>setImmediate(()=>finish(mode))});
   const c=await opening;

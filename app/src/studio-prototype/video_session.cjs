@@ -7,7 +7,9 @@ const path=require('node:path');
 const planner=path.join(__dirname,'tonfeld-video');
 const run=(bin,args,input)=>new Promise((resolve,reject)=>{
     const child=execFile(bin,args,{encoding:'buffer',timeout:8000,maxBuffer:16<<20},(err,out)=>
-        err?reject(Error('Could not read media or run planner')):resolve(out));
+        err?reject(Object.assign(Error('Could not read media or run planner'),{
+            code:(bin===planner?'VIDEO_PLANNER':'VIDEO_PROBE')+(err.killed?'_TIMEOUT':'_FAILED')
+        })):resolve(out));
     child.stdin.on('error',()=>{});
     child.stdin.end(input);
 });
