@@ -2,6 +2,7 @@
 import hashlib, json, os, plistlib, shutil, subprocess, sys
 from pathlib import Path
 from nested import nested
+from python_paths import relocate, check
 
 here = Path(__file__).resolve().parent
 repo = here.parents[1]
@@ -52,6 +53,13 @@ copy(yt,kit/'bin/yt-dlp')
 copy(python,kit/'python/bin/python3')
 for name in ['python3.11','libpython3.11.dylib']:
     copy(python.parents[1]/'lib'/name,kit/'python/lib'/name)
+for settings in (kit/'python/lib/python3.11').glob('_sysconfigdata_*.py'):
+    if settings.is_symlink():
+        raise ValueError('Unexpected sysconfig link')
+    clean = relocate(settings.read_text())
+    check(clean)
+    compile(clean, settings.name, 'exec')
+    settings.write_text(clean)
 lib = kit/'python/lib/libpython3.11.dylib'
 run('install_name_tool','-id','@rpath/libpython3.11.dylib',lib)
 sign(lib)

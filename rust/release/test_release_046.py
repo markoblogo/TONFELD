@@ -8,6 +8,16 @@ import release_046 as release
 
 
 class Candidate(unittest.TestCase):
+    def test_build_paths(self):
+        from python_paths import check, relocate
+        settings = "build_time_vars = {'prefix': '/Users/example/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none'}"
+        with self.assertRaises(ValueError):
+            check(settings)
+        clean = relocate(settings)
+        check(clean)
+        self.assertEqual(relocate(clean), clean)
+        self.assertIn('_sys.base_prefix', clean)
+
     def test_inventory(self):
         self.assertEqual(len(release.expected()), 7)
         self.assertEqual('v' + (release.HERE/'VERSION').read_text().strip(), release.TAG)

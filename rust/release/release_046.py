@@ -6,6 +6,7 @@ import subprocess as sp
 import tempfile
 import zipfile
 
+from python_paths import check
 from release_042 import HERE, REPO, gh, require, sha
 
 TAG = 'v0.46.0'
@@ -36,6 +37,10 @@ def verify(root):
         with (root/name).open('rb') as stream:
             require(sha(stream) == digest, name)
     with zipfile.ZipFile(root/ADDENDUM) as src, zipfile.ZipFile(root/'TONFELD-0.46.0-mac.zip') as pkg:
+        settings = [n for n in src.namelist() if n.startswith('runtime/TONFELD R6-D/python/lib/python3.11/_sysconfigdata_') and n.endswith('.py')]
+        require(bool(settings), 'Missing Python metadata')
+        for name in settings:
+            check(src.read(name).decode())
         meta = json.loads(src.read('build.json'))
         require((meta['version'], meta['build']) == ('0.46.0', '620'), 'Wrong build')
         for name in ('notices.zip', 'Install.command', 'Rollback.command', 'links.txt', 'runtime.sha256', 'payload.sha256', 'README.txt'):
