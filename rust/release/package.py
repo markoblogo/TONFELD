@@ -100,6 +100,7 @@ for role in ['Browser','Sources','MCP/Browser/app']:
 run(node,here/'bundle.cjs',kit,cwd=repo)
 run('bash',here/'native.sh',native,media/'lib')
 studio=kit/'Sources/src/studio-prototype'
+run(node,here/'studio_bundle.cjs',studio)
 run('bash',repo/'rust/fx/studio-build.sh',env={**os.environ,'OUT':str(studio)})
 sign(studio/'tonfeld-fx')
 render=repo/'rust/video/render'
