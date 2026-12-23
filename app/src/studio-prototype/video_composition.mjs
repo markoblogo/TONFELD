@@ -1,3 +1,4 @@
+export const fxPresets=Object.freeze(['off','vhs','crt','both','film8','mono','rgb','tracking']);
 export const formats={'16:9':[960,540],'9:16':[540,960],'1:1':[720,720]};
 export const limits={zoom:[10,500,100],angle:[-360,360,0],x:[-100,100,0],y:[-100,100,0],
     left:[0,95,0],right:[0,95,0],top:[0,95,0],bottom:[0,95,0]};
@@ -16,7 +17,13 @@ export function change(scene,plan,cmd){
     const next=structuredClone(scene);
     const total=Math.max(0,...plan.clips.map(c=>c.at+c.end-c.start));
     const {action,id,at}=cmd;
-    if(action==='format'){
+    if(action==='fx'){
+        const {preset,strength,text}=cmd;
+        check(fxPresets.includes(preset)&&Number.isInteger(strength)&&
+            strength>=0&&strength<=100&&typeof text==='boolean','Invalid FX');
+        if(preset==='off')delete next.fx;
+        else next.fx={preset,strength,text};
+    }else if(action==='format'){
         check(Object.hasOwn(formats,cmd.ratio));next.ratio=cmd.ratio;
     }else if(action==='text'||action==='remove'||action==='srt'){
         if(action!=='srt'&&cmd.index!==-1){
@@ -93,7 +100,7 @@ export function opacity(scene,clips,c,t){
         if(distance<span)return {color:fade.color,alpha:1-distance/span};
     }
 }
-export function paint(ctx,state,at,image,resolution=1){
+export function paint(ctx,state,at,image,resolution=1,processFX=monitorFX){
     const scene=state.scene,clips=state.plan.clips;
     const [w,h]=formats[scene.ratio].map(n=>n*resolution);
     if(ctx.canvas.width!==w||ctx.canvas.height!==h){ctx.canvas.width=w;ctx.canvas.height=h;}
@@ -115,6 +122,16 @@ export function paint(ctx,state,at,image,resolution=1){
         const dip=opacity(scene,clips,c,at);
         if(dip){ctx.fillStyle=dip.color;ctx.globalAlpha=dip.alpha;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;}
     }
+    const fx=scene.fx;
+    const titles=()=>drawTitles(ctx,scene,at,w,h);
+    if(!fx?.strength)return titles();
+    if(fx.text)titles();
+    const tick=Math.round(at*30*state.plan.den/state.plan.num);
+    const result=processFX(ctx,w,h,fx,tick);
+    if(fx.text)return result;
+    return result?result.then(titles):titles();
+}
+function drawTitles(ctx,scene,at,w,h){
     for(const cue of scene.cues){
         if(at<cue.start||at>=cue.end)continue;
         const title=cue.kind==='title';
@@ -142,4 +159,49 @@ export function paint(ctx,state,at,image,resolution=1){
             ctx.fillStyle='#fff';ctx.fillText(line,w/2,y,w*.88);y+=height;
         }
     }
+}
+
+// Half-resolution monitor approximation. Export uses TV's original Metal pass.
+function noise(x){
+    x=Math.imul(x^(x>>>16),0x7feb352d);
+    return ((x^(x>>>15))&65535)/65535-.5;
+}
+function monitorFX(ctx,w,h,fx,tick){
+    const image=ctx.getImageData(0,0,w,h),dst=image.data,src=dst.slice();
+    const mode=fxPresets.indexOf(fx.preset);
+    const tape=mode===1||mode===3,crt=mode===2||mode===3||mode===5,mix=fx.strength/100;
+    const shift=Math.round(w/210),tint=[1.09,.96,.81];
+    const delay=Math.round(w/410);
+    for(let y=0;y<h;y++){
+        const v=(y+.5)/h,line=Math.floor(v*540)+tick*811;
+        const band=v-(tick%240)/240+.12;
+        const t=Math.min(1,Math.abs(band-Math.floor(band)-.5)/.023);
+        const tear=1-t*t*(3-2*t);
+        const dx=Math.round((noise(line)*(.65+14*tear)+Math.sin(v*17+tick*.1))*w/1080);
+        const offset=v-(tick%120)/120+.2;
+        const b=Math.min(1,Math.abs(offset-Math.floor(offset)-.5)/.075);
+        const stripe=1-b*b*(3-2*b);
+        const shear=Math.round(w*stripe*(.036+.018*noise(Math.floor(v*540)+tick)));
+        const row=y*w*4;
+        for(let x=0;x<w;x++){
+            const i=row+x*4;
+            const j=tape?row+4*Math.max(0,Math.min(w-1,x+dx)):i;
+            const k=tape?Math.max(row,j-delay*4):j;
+            const luma=tape?.68*(.299*(src[j]-src[k])+.587*(src[j+1]-src[k+1])+.114*(src[j+2]-src[k+2]))+
+                255*noise(line*2111+x)*(.045+.17*tear):0;
+            const gain=crt?(1-.12*(((x+.5)*2/w-1)**2+(2*v-1)**2))*(y%2?1.07:.79):1;
+            const gray=.299*src[i]+.587*src[i+1]+.114*src[i+2];
+            for(let c=0;c<3;c++){
+                const grille=crt?((x+c)%3===1?.935:1.0325):1;
+                let filtered=(.32*src[j+c]+.68*src[k+c]+luma)*gain*grille;
+                if(mode===4)filtered=((src[i+c]*.73+gray*.27)*tint[c]+255*(.046+noise(y*4099+x+tick*69069)*.095))
+                    *(1-.19*(((x+.5)*2/w-1)**2+(2*v-1)**2)+noise(tick)*.06);
+                if(mode===5)filtered=gray*gain*grille;
+                if(mode===6)filtered=src[row+4*Math.max(0,Math.min(w-1,x+(1-c)*shift))+c];
+                if(mode===7)filtered=src[row+4*Math.min(w-1,x+shear)+c]+stripe*81.6*noise(x+y*2053+tick);
+                dst[i+c]+=mix*(Math.max(0,Math.min(255,filtered))-dst[i+c]);
+            }
+        }
+    }
+    ctx.putImageData(image,0,0);
 }

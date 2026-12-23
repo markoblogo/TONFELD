@@ -15,4 +15,6 @@ clang -arch arm64 -Wall -Werror -bundle -Wl,-undefined,dynamic_lookup -I"${NODE_
 codesign -fs - "$out/review.node"
 cargo build --locked --release -j 2 -p tonfeld-jobs --features browser,transfer
 cp "$lib/tonfeld-jobs" "$out/browser-jobs"
-clang -arch arm64 -fobjc-arc -Wall -O2 -Wno-deprecated-declarations -I"${MPV_HEADERS:-/opt/homebrew/include}" -DTF_R3 -DTF_R3{C,D,E,F,G,H,I,J,K} -DTF_R4 -DTF_R4B -DTF_R4C -DTF_R4C1 -DTF_R4D -DTF_R6A1 -DTF_R6A2 -DTF_R6B -DTF_R6D r3c/player.m gpui/video.m "$lib/libtonfeld_r3e.a" "$L/libmpv.2.dylib" -Wl,-rpath,@executable_path/../Resources/media/lib -framework MediaPlayer -framework ImageIO -framework UniformTypeIdentifiers -framework AppKit -framework Metal -framework QuartzCore -framework IOSurface -framework OpenGL -framework Security -o "$out/PLAYER"
+clang -arch arm64 -fobjc-arc -Wall -O2 -Wno-deprecated-declarations -I"${MPV_HEADERS:-/opt/homebrew/include}" -DTF_046_RELEASE -DTF_R3 -DTF_R3{C,D,E,F,G,H,I,J,K} -DTF_R4 -DTF_R4B -DTF_R4C -DTF_R4C1 -DTF_R4D -DTF_R6A1 -DTF_R6A2 -DTF_R6B -DTF_R6D r3c/player.m gpui/video.m "$lib/libtonfeld_r3e.a" "$L/libmpv.2.dylib" -Wl,-rpath,@executable_path/../Resources/media/lib -framework MediaPlayer -framework ImageIO -framework UniformTypeIdentifiers -framework AppKit -framework Metal -framework QuartzCore -framework IOSurface -framework OpenGL -framework Security -o "$out/PLAYER"
+
+bash photo/build.sh "$out"

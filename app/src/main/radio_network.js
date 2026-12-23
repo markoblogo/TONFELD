@@ -28,7 +28,102 @@ function checkedUrl(value) {
     if (net.isIP(ip) && !publicAddress(ip)) throw new Error('Private network addresses are not supported.');
     return url;
 }
-async function openRemote(value, { signal, userAgent = 'TONFELD/0.9.0', redirects = 5 } = {}) {
+// Some SHOUTcast servers ignore Icy-Metadata: 0. Strip interleaved blocks
+// even when their length byte or payload crosses a transport boundary.
+async function* audioOnly(source, interval) {
+    if (!interval) { yield* source; return; }
+    let audio = interval, skip = 0;
+    for await (const chunk of source) {
+        let i = 0;
+        while (i < chunk.length) {
+            if (skip) {
+                const n = Math.min(skip, chunk.length - i);
+                i += n; skip -= n;
+            } else if (!audio) {
+                skip = chunk[i++] * 16;
+                audio = interval;
+            } else {
+                const n = Math.min(audio, chunk.length - i);
+                yield chunk.subarray(i, i + n);
+                i += n; audio -= n;
+            }
+        }
+    }
+}
+// A live AAC+ connection may start in the middle of a compressed frame.
+// Confirm a second consistent ADTS header before dropping the partial frame.
+async function* alignAac(source) {
+    let pending = Buffer.alloc(0);
+    const header = (b, i) => b[i] === 255 && (b[i+1] & 246) === 240 && (b[i+2] & 60) !== 60;
+    for await (const chunk of source) {
+        if (!pending) { yield chunk; continue; }
+        pending = Buffer.concat([pending, chunk]);
+        for (let i=0; i+7 <= Math.min(pending.length, 32768); i++) {
+            if (!header(pending,i)) continue;
+            const size = ((pending[i+3]&3)<<11) | (pending[i+4]<<3) | (pending[i+5]>>5);
+            const next = i+size;
+            if (size>=7 && next+7<=pending.length && header(pending,next) &&
+                pending[i+2] === pending[next+2]) {
+                yield pending.subarray(i);
+                pending = null;
+                break;
+            }
+        }
+        if (pending && pending.length >= 32768) { yield pending; pending = null; }
+    }
+    if (pending?.length) yield pending;
+}
+function stationBody(response) {
+    const interval = response.headers['icy-metaint'];
+    const aac = /^audio\/aacp?(?:;|$)/i.test(response.headers['content-type'] || '');
+    if (!aac && (!interval || interval === '0')) return response;
+    if (interval && interval !== '0' && !/^[1-9]\d{0,8}$/.test(interval)) {
+        response.destroy();
+        throw new Error('Invalid ICY interval');
+    }
+    const audio = audioOnly(response, Number(interval || 0));
+    const body = Readable.from(aac ? alignAac(audio) : audio, {objectMode:false});
+    body.headers = aac ? {...response.headers, 'content-type':'audio/aac'} : response.headers;
+    body.once('close', () => response.destroy());
+    response.on('error', error => body.destroy(error));
+    return body;
+}
+// Retry only a legacy status line, on the same validated public IP.
+// Never downgrade TLS or follow a raw redirect.
+function legacyIcy(url, chosen, signal) {
+    return new Promise((resolve, reject) => {
+        const socket = net.connect({host:chosen.address, port:Number(url.port || 80), signal});
+        socket.setTimeout(8000, () => socket.destroy(new Error('ICY timeout')));
+        socket.once('connect', () => socket.write([
+            'GET ' + url.pathname + url.search + ' HTTP/1.0', 'Host: ' + url.host,
+            'User-Agent: TONFELD', 'Icy-MetaData: 0', 'Connection: close', '', ''
+        ].join('\r\n')));
+        socket.on('error', reject);
+        socket.once('close', () => reject(new Error('ICY closed before headers')));
+        let data = Buffer.alloc(0);
+        socket.on('data', function read(chunk) {
+            data = Buffer.concat([data, chunk]);
+            const end = data.indexOf('\r\n\r\n');
+            if (end < 0 && data.length <= 16384) return;
+            if (end < 0 || end > 16384) return socket.destroy(new Error('Invalid ICY headers'));
+            const [status, ...lines] = data.toString('latin1', 0, end).split('\r\n');
+            const headers = Object.create(null);
+            for (const line of lines) {
+                const pos = line.indexOf(':');
+                if (pos > 0) headers[line.slice(0,pos).trim().toLowerCase()] = line.slice(pos+1).trim();
+            }
+            if (!/^ICY 200(?: |$)/.test(status) || headers['transfer-encoding'] ||
+                !/^audio\/[\w.+-]+(?:;|$)/i.test(headers['content-type'] || 'audio/mpeg'))
+                return socket.destroy(new Error('Unsupported ICY response'));
+            socket.pause();
+            socket.off('data', read);
+            socket.headers = headers;
+            if (data.length > end+4) socket.unshift(data.subarray(end+4));
+            resolve(socket);
+        });
+    });
+}
+async function openRemote(value, { signal, userAgent = 'TONFELD/0.9.0', stationStream = false, redirects = 5 } = {}) {
     const url = checkedUrl(value);
     signal?.throwIfAborted();
     const host = url.hostname.replace(/^\[|\]$/g, '');
@@ -47,12 +142,17 @@ async function openRemote(value, { signal, userAgent = 'TONFELD/0.9.0', redirect
             if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
                 response.destroy();
                 if (!redirects || !response.headers.location) return reject(new Error('Too many station redirects.'));
-                openRemote(new URL(response.headers.location, url).href, { signal, userAgent, redirects: redirects - 1 }).then(resolve, reject);
+                openRemote(new URL(response.headers.location, url).href, { signal, userAgent, stationStream, redirects: redirects - 1 }).then(resolve, reject);
             } else if (response.statusCode !== 200) { response.destroy(); reject(new Error('Station returned HTTP ' + response.statusCode)); }
             else resolve(response);
         });
         request.setTimeout(15000, () => request.destroy(new Error('Station timed out.')));
-        request.on('error', reject);
+        request.on('error', error => {
+            if (stationStream && url.protocol === 'http:' && error.code === 'HPE_INVALID_CONSTANT' &&
+                error.rawPacket?.toString('ascii', 0, 4) === 'ICY ') {
+                legacyIcy(url, chosen, signal).then(resolve, reject);
+            } else reject(error);
+        });
     });
 }
 async function getBytes(url, { maxBytes = 8 * 1024 * 1024, signal, ...options } = {}) {
@@ -113,7 +213,7 @@ function createRadioMediaHandler(resolveStation) {
                 while (logoBytes > 16 * 1024 * 1024) { const oldest = logos.keys().next().value; logoBytes -= logos.get(oldest).bytes.length; logos.delete(oldest); }
                 return new Response(data.bytes, { headers: { ...headers, 'content-type': data.type } });
             }
-            const response = await openRemote(station.url, { signal: request.signal });
+            const response = stationBody(await openRemote(station.url, { signal: request.signal, stationStream:true }));
             const type = String(response.headers['content-type'] || 'audio/mpeg').split(';')[0].toLowerCase();
             if (station.hls || /mpegurl|scpls|text\/|html|json|xml/.test(type)) { response.destroy(); return new Response(null, { status: 415 }); }
             const abort = () => response.destroy();
@@ -134,4 +234,4 @@ function boundedPreview(response) {
         }
     })());
 }
-module.exports = { getBytes, publicAddress, checkedUrl, openRemote, getJson, RadioBrowser, createRadioMediaHandler, boundedPreview };
+module.exports = { stationBody, getBytes, publicAddress, checkedUrl, openRemote, getJson, RadioBrowser, createRadioMediaHandler, boundedPreview };

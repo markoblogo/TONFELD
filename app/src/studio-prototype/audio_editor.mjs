@@ -360,10 +360,14 @@ async function source(meta){
 $('project').hidden=!native;
 if(native){
     $('open').textContent='＋ Add audio';
-    message('WAV · FLAC · MP3 · M4A · AAC · OGG · Opus · AIFF');
+    message('WAV · FLAC · MP3 · M4A · AAC · OGG · Opus · AIFF · AUP3');
     $('open').onclick=()=>job('Importing…',async()=>{
-        const meta=await request('add');
+        const meta=await request('add',{empty:clips.length===0});
         if(!meta)return message('Cancelled');
+        if(meta.schema==='tonfeld-audio/1'){
+            if(clips.length)throw Error('Open AUP3 in an empty timeline to protect your current edit');
+            return loadAudioProject(meta,'aup3');
+        }
         const src=await source(meta);
         stop();checkpoint();
         const lane=Math.max(-1,...clips.map(c=>c.lane))+1;
@@ -377,13 +381,16 @@ if(native){
     });
     $('load').onclick=()=>job('Opening…',async()=>{
         const id=$('list').value;
-        const p=await request('open',{id}),loaded=[];
+        await loadAudioProject(await request('open',{id}),id);
+    });
+    async function loadAudioProject(p,id){
+        const loaded=[];
         for(const meta of p.sources)loaded.push(await source(meta));
         stop();checkpoint(snapshot(),false);
         draft=crypto.randomUUID();
         revision++;
         markers=p.markers||[];bpm=p.bpm||120;refreshMarkers();
-        $('draft').textContent=id.startsWith('draft-')?'Recovered · Save version':'Saved version';
+        $('draft').textContent=id==='aup3'?'Imported · Save version':id.startsWith('draft-')?'Recovered · Save version':'Saved version';
         const offset=sources.length;
         sources.push(...loaded);
         clips=p.clips.map(c=>({...c,id:c.id+offset}));
@@ -391,7 +398,7 @@ if(native){
         $('scope').value='';fx=p.fx??{enabled:false};syncFX();
         $('name').value=p.name;range=p.range||null;head=Math.min(p.cursor??range?.[0]??0,duration());
         selected=0;scroll.scrollTop=0;resize(1);message('Opened '+p.name);
-    });
+    }
     $('export').onclick=()=>job('Exporting mix…',async()=>{
         const r=await request('export',{project:project(),format:$('format').value});
         if(r&&r.peak!==undefined)showMeter(r);

@@ -51,7 +51,7 @@ class RadioPlayer extends EventEmitter {
     receive(report) {
         if (!report || report.id !== this.id || report.revision !== this.revision || !this.wanted || typeof report.playing !== 'boolean') return false;
         this.state = { positionSec: 0, durationSec: 0, playing: report.playing, connecting: report.connecting === true };
-        if (report.playing) { clearTimeout(this.timer); this.timer = null; this.scan=null; this.library.markSuccessful(this.id); }
+        if (report.playing) { clearTimeout(this.timer); this.timer = null; this.scan=null; this.library.markSuccessful(this.id); this.library.heard?.(this.id); }
         if (report.error) {
             if (this.timer) return false;
             if (!report.offline) this.library.markFailed(this.id);

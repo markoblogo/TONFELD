@@ -74,7 +74,8 @@ function store({root,pick,tool,input,output}){
         await core.close();core=other;project=randomUUID();name=body.name;log=body.log;future=[];revision=id;
     }
     async function run(cmd){
-        const {op}=cmd;
+        const photo=cmd.op==='photo-append'&&!input;
+        const op=photo?'append':cmd.op;
         if(['frame','play','stop','read-preview','overview','proxy'].includes(op))return core(cmd);
         check(!lock,'BUSY');lock=true;
         try{
@@ -130,13 +131,18 @@ function store({root,pick,tool,input,output}){
                 }else{
                     const item={op,id:cmd.id,at:cmd.at,details:cmd.details};
                     if(op==='append'){
-                        item.file=input?cmd.file:await pick();
+                        item.file=photo?await require('./photo_video.cjs').still(root,tool,cmd,(await core({op:'state'})).plan):input?cmd.file:await pick();
                         if(!item.file)return null;
                         const file=await resolve(item.file);
                         item.stamp=await stamp(file);
                         item.digest=await digest(file);
                     }
-                    await apply(core,item);log.push(item);future=[];
+                    try{await apply(core,item);}
+                    catch(e){
+                        if(photo)await fs.rm(path.dirname(item.file),{recursive:true,force:true});
+                        throw e;
+                    }
+                    log.push(item);future=[];
                 }
                 try{await write('draft');}
                 catch(e){if(input)throw e;revision=null;}

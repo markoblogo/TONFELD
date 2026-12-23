@@ -679,6 +679,11 @@ extern NSDictionary *tfCaption(NSInteger);
 #endif
     buttons[@(Queue)].toolTip=@"Library and queue (L)";
 #endif
+#ifdef TF_046F
+    dir=[NSBundle.mainBundle.bundlePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"PlayerProfile"];
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    window.title=@"TONFELD 0.46-F";
+#endif
     profileOK=places_init(dir.fileSystemRepresentation);
     KeyButton *places=[KeyButton new];places.bordered=NO;places.tag=Places;places.title=@"B";places.glyph=@"bookmark";
     places.toolTip=@"Chapters and bookmarks (P)";[places setAccessibilityLabel:places.toolTip];
@@ -750,6 +755,12 @@ extern NSDictionary *tfCaption(NSInteger);
         [self refresh];if(self->testing)[self probe];
     }];
     [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+#ifdef TF_046F
+    if(getenv("TF046_CHECK")){
+        [self online:[sourceMenu itemWithTag:4]];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,13*NSEC_PER_SEC),dispatch_get_main_queue(),^{exit(9);});
+    }
+#endif
 }
 -(void)capture:(NSString*)name{
     NSBitmapImageRep *rep=[deck bitmapImageRepForCachingDisplayInRect:deck.bounds];

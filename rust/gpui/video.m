@@ -27,7 +27,15 @@ typedef struct {
     id<MTLTexture> metal;
     id<MTLCommandBuffer> read;
 } Slot;
+#ifdef TF_FX_PREVIEW
+#import "../fx/FX.h"
+static FXSettings fx={3,0,.8f};
+static BOOL fxDirty;
+#endif
 @interface Video : NSObject {
+#ifdef TF_FX_PREVIEW
+    id<MTLRenderPipelineState> fxPipe;
+#endif
     NSView *host;
     NSView *pane;
     CAMetalLayer *layer;
@@ -131,6 +139,10 @@ static double num(mpv_handle *h,const char *key){
     NSSize sz=[pane convertRectToBacking:pane.bounds].size;
     int w=round(sz.width),h=round(sz.height);
     if(w<1||h<1||((long long)w*h)>32000000)return;
+#ifdef TF_FX_PREVIEW
+    if(fxDirty){fxDirty=NO;}
+    else
+#endif
     if(!fresh&&width==w&&height==h)return;
 #ifdef TF_R3
     if(cpu){[self cpuWidth:w height:h];return;}
@@ -146,13 +158,24 @@ static double num(mpv_handle *h,const char *key){
         {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME,&block},{0}};
     if(mpv_render_context_render(render,args)<0){[self recover];return;}
     glFinish();
+#ifdef TF_FX_PREVIEW
+    if(fresh && loaded){
+        double pts=num(mp,"time-pos");
+        if(isfinite(pts)&&pts>=0)fx.tick=(uint32_t)fmod(round(pts*30),4294967296.);
+    }
+#endif
     id<CAMetalDrawable> drawable=[layer nextDrawable];
     if(!drawable){skipped++;return;}
     if(drawable.texture.width!=w||drawable.texture.height!=h){skipped++;return;}
     id<MTLCommandBuffer> cmd=[queue commandBuffer];
+#ifdef TF_FX_PREVIEW
+    if(!fxEncode(cmd,fxPipe,s->metal,drawable.texture,fx))
+#endif
+    {
     id<MTLBlitCommandEncoder> blit=[cmd blitCommandEncoder];
     [blit copyFromTexture:s->metal toTexture:drawable.texture];
     [blit endEncoding];
+    }
     [cmd addCompletedHandler:^(id<MTLCommandBuffer> c){
         if(c.status==MTLCommandBufferStatusCompleted)atomic_fetch_add(&completed,1);
         else atomic_fetch_add(&errors,1);
@@ -184,7 +207,11 @@ static double num(mpv_handle *h,const char *key){
     }
 }
 -(void)open:(NSString *)path {
+#ifdef TF_TV_PREVIEW
+    if(!mp || (!path.isAbsolutePath && !tvStream(path)))return;
+#else
     if(!path.isAbsolutePath||!mp)return;
+#endif
 #ifdef TF_R3
 #ifdef TF_R3D
     captions=[NSMutableArray array];restoreChoices=nil;
@@ -387,6 +414,10 @@ BOOL pictureSet(NSString *key,double x){return [active pictureSet:key value:x];}
     layer.pixelFormat=MTLPixelFormatBGRA8Unorm;layer.framebufferOnly=NO;layer.opaque=YES;
     queue=[layer.device newCommandQueue];
     if(!queue)return NO;
+#ifdef TF_FX_PREVIEW
+    fxPipe=fxBuild(layer.device,@(getenv("TF_FX_SHADER")));
+    if(!fxPipe)return NO;
+#endif
     pane.layer=layer;pane.wantsLayer=YES;
 
     NSOpenGLPixelFormatAttribute attrs[]={NSOpenGLPFAOpenGLProfile,NSOpenGLProfileVersion3_2Core,
@@ -414,7 +445,7 @@ BOOL pictureSet(NSString *key,double x){return [active pictureSet:key value:x];}
 #endif
     compareRun=qa&&getenv("TF_R2D")!=NULL;
     if(compareRun)fprintf(stderr,"R2D pid=%d\n",getpid());
-#ifdef TF_R3C
+#if defined(TF_R3C) || defined(TF_TV_PREVIEW)
     pane=[[NSView alloc] initWithFrame:host.bounds];
 #else
     pane=[[NSView alloc] initWithFrame:NSMakeRect(0,host.isFlipped?0:36,host.bounds.size.width,MAX(1,host.bounds.size.height-36))];

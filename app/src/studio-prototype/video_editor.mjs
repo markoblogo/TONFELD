@@ -75,6 +75,7 @@ async function edit(op,at=head,details,extra={}){
     let failed=false;
     try{
         const next=await request({op,id:selected,at,details,...extra});
+        if(op==='photo-append')op='append';
         if(!next)return;
         state=next;
         if(['restore','relink','open','new','state','save'].includes(op))el('vname').value=state.name;
@@ -100,6 +101,7 @@ async function edit(op,at=head,details,extra={}){
         }
         head=Math.min(length()-1,head);
         status(clips().length+' clips · '+state.audio.length+' audio regions');
+        return true;
     }catch(e){failed=true;status(e.message.split('Error: ').pop());}
     finally{busy=false;if(state&&(!failed||op!=='compose'))refresh();}
 }
@@ -275,7 +277,7 @@ el('vcopy').onclick=()=>{
     const c=clips().find(c=>c.id===selected);
     if(c){stopPlayback();return makeProxy(c.asset);}
 };
-desk.onclose=()=>{stopPlayback();clearTimeout(timer);sequence++;};
+desk.onclose=()=>{if(desk.open)return;delete desk.dataset.fromPhoto;el('vx').textContent='Back to review';stopPlayback();clearTimeout(timer);sequence++;};
 
 let cueIndex=-1;
 const fields={};
@@ -300,6 +302,10 @@ function syncPanel(){
     const scene=state.scene,c=clips().find(c=>c.video&&c.id===selected);
     const look=scene.looks[selected],frame=c?head-c.at+c.start:0;
     el('vratio').value=scene.ratio;
+    el('vfx').value=scene.fx?.preset??'off';
+    el('vstrength').value=scene.fx?.strength??80;
+    el('vfxtext').checked=!!scene.fx?.text;
+    el('vstrength').disabled=el('vfxtext').disabled=!scene.fx;
     const value=pose(look,frame);
     for(const k in fields)fields[k].value=+value[k].toFixed(3);
     const keys=(look?.keys||[]).filter(k=>c&&k.frame>=c.start&&k.frame<c.end);
@@ -320,6 +326,10 @@ function syncPanel(){
     el('vstart').value=cue?.start??head;
     el('vend').value=cue?.end??Math.min(length(),head+Math.round(state.plan.num/state.plan.den*2));
 }
+for(const id of ['vfx','vstrength','vfxtext'])el(id).onchange=()=>{
+    if(!el('vstrength').value||!el('vstrength').validity.valid)return syncPanel();
+    return compose('fx',{preset:el('vfx').value,strength:el('vstrength').valueAsNumber,text:el('vfxtext').checked});
+};
 el('vratio').onchange=e=>compose('format',{ratio:e.target.value});
 el('vkeys').onchange=e=>{if(e.target.value!==''){stopPlayback();head=+e.target.value;refresh();}};
 for(const [id,action] of Object.entries({vapply:'base',vkey:'key',vdrop:'drop',vreset:'reset'})){
@@ -385,5 +395,32 @@ el('vtransfer').onchange=async e=>{
         const result=await request({op});
         status(result?'Packaged · '+result.sources+' sources':'Cancelled');
     }catch(error){status(error.message);}
+    finally{busy=false;}
+};
+
+
+export async function appendStill(bytes,seconds){
+    if(busy)throw Error('Video is busy');
+    if(desk.open)desk.close();
+    desk.dataset.fromPhoto='yes';el('vx').textContent='Back to Photo';desk.showModal();
+    if(!state)await edit('state');
+    if(!await edit('photo-append',head,null,{bytes,seconds}))throw Error('Could not append still');
+}
+el('vphoto').onclick=async()=>{
+    if(!state||busy)return;
+    stopPlayback();
+    const at=head,c=clips().find(v=>v.video&&v.at<=at&&at<end(v));
+    if(!c)return status('Select a video frame');
+    busy=true;clearTimeout(timer);sequence++;
+    try{
+        const data=await request({op:'frame',id:c.id,at,photo:true});
+        const bmp=await createImageBitmap(new Blob([data],{type:'image/png'}));
+        const frame=document.createElement('canvas');
+        try{paint(frame.getContext('2d'),state,at,bmp,2);}finally{bmp.close();}
+        const file={name:'Frame '+at,png:frame.toDataURL('image/png').split(',')[1]};
+        const {receiveFrame}=await import('./composition.mjs');
+        await receiveFrame(file);
+        if(desk.dataset.fromPhoto==='yes')desk.close();
+    }catch(e){status(e.message);}
     finally{busy=false;}
 };

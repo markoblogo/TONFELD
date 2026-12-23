@@ -1,5 +1,13 @@
 # TONFELD changelog
 
+## [0.46.0](docs/releases/v0.46.0.md) · build 620
+
+- Launch TV from PLAYER or on its own. Switch between local files, online streams and web channels.
+- Edit layered covers in Photo and transfer a composition to Video. Apply analog FX to the video export.
+- Add Photo to STUDIO MCP, bringing the tool count to 20. Browser MCP retains 11.
+- Include ICY radio metadata and limited AUP3 import from the 0.44.x development cycle.
+- Restore the TF icon on PLAYER, Browser and TV.
+
 ## [0.44.0](docs/releases/v0.44.0.md) · build 616
 
 - Edit audio tracks and linked video in STUDIO. Save revisions, recover drafts and export finished media.

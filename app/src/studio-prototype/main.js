@@ -17,7 +17,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     await fs.mkdir(profile, { recursive: true, mode: 0o700 });
     await fs.chmod(profile, 0o700);
     output ||= path.join(profile, 'exports');
-    let audio,video;
+    let audio,video,photo;
     let session, ready, closed = false, closePromise;
     const rendererReady = new Promise((resolve) => { ready = resolve; });
     const pending = new Map();
@@ -78,6 +78,11 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
     ipcMain.on('studio:frame-result', onResult);
     ipcMain.handle('studio:command', async (event, action, data = {}) => {
         if (!trusted(event)) throw failure('UNTRUSTED_SENDER');
+        if(action==='photo-ready')return !!sessionFactory&&require('node:fs').existsSync(path.join(__dirname,'tonfeld-photo'));
+        if(action==='photo-edit'&&sessionFactory&&session?.state()?.studio){
+            photo??=require('./photo_session.cjs').createPhoto({dialog,shell,root:path.join(profile,'PhotoBatch')});
+            return photo.command(data);
+        }
         if(action==='video-ready')return !!sessionFactory&&require('node:fs').existsSync(path.join(__dirname,'tonfeld-video'));
         if(action==='video-edit'&&sessionFactory&&session?.state()?.studio){
             video??=require('./video_projects.cjs').store({root:path.join(profile,'VideoProjects'),pick:async missing=>{
@@ -107,8 +112,10 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
             return audio.exclusive(async()=>{
                 switch(data.action){
                 case 'add': {
-                    const choice=await dialog.showOpenDialog({properties:['openFile'],filters:[{name:'Audio',extensions:api.extensions}]});
-                    return choice.canceled?null:audio.add(choice.filePaths[0]);
+                    const choice=await dialog.showOpenDialog({properties:['openFile'],filters:[{name:'Audio',extensions:data.empty?[...api.extensions,'aup3']:api.extensions}]});
+                    if(choice.canceled)return null;
+                    const file=choice.filePaths[0];
+                    return /[.]aup3$/i.test(file)?audio.importAup3(file):audio.add(file);
                 }
                 case 'mic-start': {
                     const ok=await audio.capture(data.action);
@@ -168,6 +175,9 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         '/player-controls.css': [path.join(__dirname, '../renderer/components/player-controls.css'), 'text/css'],
         '/wordmark.svg': [path.join(__dirname, '../renderer/assets/tonfeld-wordmark.svg'), 'image/svg+xml'],
         '/index.html': [path.join(__dirname, 'index.html'), 'text/html'],
+        '/composition.mjs': [path.join(__dirname,'composition.mjs'),'text/javascript'],
+        '/photo_editor.mjs': [path.join(__dirname,'photo_editor.mjs'),'text/javascript'],
+        '/photo.css': [path.join(__dirname,'photo.css'),'text/css'],
         '/audio_editor.mjs': [path.join(__dirname, 'audio_editor.mjs'), 'text/javascript'],
         '/audio_capture.mjs': [path.join(__dirname, 'audio_capture.mjs'), 'text/javascript'],
         '/audio_spectrum.mjs': [path.join(__dirname, 'audio_spectrum.mjs'), 'text/javascript'],
@@ -244,6 +254,7 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
         pending.clear();
         await api.close();
         await fs.unlink(connectionFile).catch(() => {});
+        await photo?.close();
         await audio?.close();
         await video?.close();
         ipcMain.removeHandler('studio:command'); ipcMain.removeListener('studio:frame-result', onResult);

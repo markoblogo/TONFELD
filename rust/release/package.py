@@ -2,12 +2,13 @@
 import hashlib, json, os, plistlib, shutil, subprocess, sys
 from pathlib import Path
 from nested import nested
+from python_paths import relocate, check
 
 here = Path(__file__).resolve().parent
 repo = here.parents[1]
 app = repo/'app'
 work, python, yt = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
-version, build = (here/'VERSION').read_text().strip(), '616'
+version, build = (here/'VERSION').read_text().strip(), '620'
 kit = work/'stage/TONFELD R6-D'
 kit.mkdir(parents=True)
 player = kit/'TONFELD PLAYER R6-D.app/Contents'
@@ -52,6 +53,13 @@ copy(yt,kit/'bin/yt-dlp')
 copy(python,kit/'python/bin/python3')
 for name in ['python3.11','libpython3.11.dylib']:
     copy(python.parents[1]/'lib'/name,kit/'python/lib'/name)
+for settings in (kit/'python/lib/python3.11').glob('_sysconfigdata_*.py'):
+    if settings.is_symlink():
+        raise ValueError('Unexpected sysconfig link')
+    clean = relocate(settings.read_text())
+    check(clean)
+    compile(clean, settings.name, 'exec')
+    settings.write_text(clean)
 lib = kit/'python/lib/libpython3.11.dylib'
 run('install_name_tool','-id','@rpath/libpython3.11.dylib',lib)
 sign(lib)
@@ -92,6 +100,9 @@ for role in ['Browser','Sources','MCP/Browser/app']:
 run(node,here/'bundle.cjs',kit,cwd=repo)
 run('bash',here/'native.sh',native,media/'lib')
 studio=kit/'Sources/src/studio-prototype'
+run(node,here/'studio_bundle.cjs',studio)
+run('bash',repo/'rust/fx/studio-build.sh',env={**os.environ,'OUT':str(studio)})
+sign(studio/'tonfeld-fx')
 render=repo/'rust/video/render'
 lock=json.loads((render/'package-lock.json').read_text())['packages']
 for name in ['canvas','canvas-darwin-arm64']:
@@ -105,6 +116,7 @@ skia=studio/'render/node_modules/@napi-rs/canvas-darwin-arm64/skia.darwin-arm64.
 run('install_name_tool','-id','@loader_path/skia.darwin-arm64.node',skia)
 sign(skia)
 parts = {
+    'tonfeld-photo': studio/'tonfeld-photo',
     'tonfeld-video': studio/'tonfeld-video',
     'PLAYER': player/'MacOS/PLAYER',
     'review.node': kit/'Sources/src/studio/review.node',
@@ -114,6 +126,11 @@ parts = {
 }
 for name,path in parts.items():
     copy(native/name,path)
+for binary in (parts['tonfeld-photo'], parts['review.node'],
+               kit/'Browser/src/main/native/mpv_addon.node',
+               kit/'Sources/src/main/native/mpv_addon.node'):
+    run('strip','-S',binary)
+    sign(binary)
 copy(native/'browser-jobs',kit/'MCP/Browser/app/tonfeld-jobs')
 for contents in [browser,player]:
     path=contents/'Info.plist'
@@ -130,7 +147,9 @@ for contents in [browser,player]:
     sign(contents.parent)
 (kit/'build.json').write_text(json.dumps(dict(version=version,build=build,
     components={str(p.relative_to(kit)):digest(p) for p in parts.values()}),indent=2))
-(kit/'README.txt').write_text('Local candidate. Keep both apps and supporting folders together.\n')
+(kit/'README.txt').write_text('Local candidate. Keep all three apps and supporting folders together.\n')
+run('bash',here/'tv046.sh',kit)
+run(sys.executable,'-B',here/'seal046.py',kit)
 archive=work/f'TONFELD-{version}-{build}-arm64.zip'
 if archive.exists():
     sys.exit('Archive already exists')
