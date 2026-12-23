@@ -1,5 +1,6 @@
 """Verify the reviewed 620 set locally or on GitHub. Only stage creates a draft."""
 import argparse
+import re
 import json
 from pathlib import Path
 import subprocess as sp
@@ -13,7 +14,7 @@ TAG = 'v0.46.0'
 LOCK = HERE / '620.sha256'
 NOTES = HERE.parents[1] / 'docs/releases/v0.46.0.md'
 ADDENDUM = 'TONFELD-046-620-sources.zip'
-PAYLOAD = '69ae04790a4201d2d3e625520d2acd90cddaa64d0b1cf26ed5bde9d58119fb79'
+PAYLOAD = '63635f6fa2d1066f8b42a5c83ff8a60868957098e03b0ecaf24396dffda91aec'
 
 
 def expected():
@@ -26,6 +27,19 @@ def expected():
             require(line in entries, 'Changed inherited archive')
     require(len(entries) == len(names) == 7 and set(files) == names, 'Invalid 620 inventory')
     return files
+
+
+def check_runtime(payload):
+    with zipfile.ZipFile(payload) as runtime:
+        for item in runtime.infolist():
+            require(not item.filename.endswith('.pyc'), 'Python cache in runtime')
+            data = runtime.read(item)
+            # Upstream documentation example and upstream CI build prefix.
+            if item.filename.endswith('/platformdirs-4.4.0.dist-info/METADATA'):
+                data = data.replace(b'/Users/trentm/Library/', b'')
+            if item.filename.endswith('/skia.darwin-arm64.node'):
+                data = data.replace(b'/Users/runner/.cargo/', b'')
+            require(not re.search(rb'/Users/[^/\s\x00]+/(?:Documents|Desktop|Downloads|Library|\.local|\.cargo|\.rustup)/', data), 'Home path in '+item.filename)
 
 
 def verify(root):
@@ -47,6 +61,8 @@ def verify(root):
             require(src.read('installer/'+name) == pkg.read('package/'+name), name)
         with pkg.open('package/payload.zip') as stream:
             require(sha(stream) == PAYLOAD, 'Wrong payload')
+            stream.seek(0)
+            check_runtime(stream)
         require(pkg.read('package/Install.command') == pkg.read('package/Rollback.command'), 'Swap mismatch')
     print('PASS 620 installers, notices, source archives and SHA256SUMS')
 

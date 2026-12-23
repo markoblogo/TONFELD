@@ -125,6 +125,11 @@ parts = {
 }
 for name,path in parts.items():
     copy(native/name,path)
+for binary in (parts['tonfeld-photo'], parts['review.node'],
+               kit/'Browser/src/main/native/mpv_addon.node',
+               kit/'Sources/src/main/native/mpv_addon.node'):
+    run('strip','-S',binary)
+    sign(binary)
 copy(native/'browser-jobs',kit/'MCP/Browser/app/tonfeld-jobs')
 for contents in [browser,player]:
     path=contents/'Info.plist'

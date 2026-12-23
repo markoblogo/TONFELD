@@ -1,6 +1,6 @@
 # TONFELD 0.46.0 release checklist
 
-**Publication hold.** Build 620 contains a local build path in Python settings. Keep the 620 manifest as a review baseline. Rebuild with relocated settings, repeat acceptance and replace the candidate hashes before staging.
+RC-G replaces the RC-F packages. It relocates Python configuration, excludes Python bytecode and removes local debug paths from four native modules. Use the RC-G checksums even though the app version stays at 620. Repeat acceptance on these exact files before staging.
 
 Framewright checked the RC-D runtime with 3,991 files, three app signatures and icons, both MCP inventories, Photo PNG export, Film8 export and identical MP4 after restore. Local TV decoded 42 of 42 frames with a permission warning. The silent fixture cannot establish audible output. RC-F changes the installer around the same payload. Local copy tests upgraded builds 616 and 618 to 620 and restored each baseline.
 
