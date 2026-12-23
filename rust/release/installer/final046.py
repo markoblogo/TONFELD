@@ -6,7 +6,7 @@ p=d/'package'
 p.mkdir(parents=True,exist_ok=True)
 subprocess.run(['shasum','-a','256','-c','payload.sha256'],cwd=base,check=True)
 assert hashlib.sha256((base/'payload.zip').read_bytes()).hexdigest()=='ac5982e87fa3be7281daa242cba3d9b134e6b0a588cf79c2b87a46a52d2fa072'
-assert hashlib.sha256((p/'payload.zip').read_bytes()).hexdigest()=='829074c1c52b4e7db13bd47a313b8abc5aa0d80565256fe498cac7c5d6a51c7c'
+assert hashlib.sha256((p/'payload.zip').read_bytes()).hexdigest()=='2cd2ffa3160f350c259c19ff4c61f034220a58b2be3572273e2f013c3f05b058'
 with zipfile.ZipFile(p/'payload.zip') as z,(p/'runtime.sha256').open('w') as f:
  for i in z.infolist():
   if i.is_dir() or stat.S_ISLNK(i.external_attr>>16): continue

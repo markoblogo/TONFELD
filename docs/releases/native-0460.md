@@ -1,8 +1,8 @@
 # TONFELD 0.46.0 release checklist
 
-RC-G.1 supersedes RC-G. It relocates Python configuration, excludes Python bytecode and removes local debug paths from four native modules. Use the RC-G.1 checksums even though the app version stays at 620. Repeat acceptance on these exact files before staging.
+RC-H (620) packages the STUDIO startup optimization from commit 712879b. Use the RC-H checksums. The only runtime changes since RC-G.1 are the STUDIO HTML entry and bundled renderer. The original 10-second PLAYER return limit remains in place.
 
-Framewright checked the RC-D runtime with 3,991 files, three app signatures and icons, both MCP inventories, Photo PNG export, Film8 export and identical MP4 after restore. Local TV decoded 42 of 42 frames with a permission warning. The silent fixture cannot establish audible output. RC-F changes the installer around the same payload. Local copy tests upgraded builds 616 and 618 to 620 and restored each baseline.
+Framewright independently checked RC-G.1 on a local copy with data on an external volume. All 3,913 files, signatures, icons, both MCP inventories, PNG export, Film8 export and restoration passed. TV decoded 44 of 44 frames with a permission warning. The silent fixture cannot establish audible output. This acceptance applies to RC-G.1. Earlier copy tests verified upgrade and rollback from builds 616 and 618.
 
 ## Distribution
 

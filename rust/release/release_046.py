@@ -14,7 +14,7 @@ TAG = 'v0.46.0'
 LOCK = HERE / '620.sha256'
 NOTES = HERE.parents[1] / 'docs/releases/v0.46.0.md'
 ADDENDUM = 'TONFELD-046-620-sources.zip'
-PAYLOAD = '829074c1c52b4e7db13bd47a313b8abc5aa0d80565256fe498cac7c5d6a51c7c'
+PAYLOAD = '2cd2ffa3160f350c259c19ff4c61f034220a58b2be3572273e2f013c3f05b058'
 
 
 def expected():
