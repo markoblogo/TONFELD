@@ -49,7 +49,9 @@ jobs:
           node scripts/build-mac-location.js
       - name: Package from source and test fresh extraction
         run: |
-          work=$(mktemp -d)
+          # Keep the cold UI checks out of the indexer’s build/extraction backlog.
+          work="$(mktemp -d /private/tmp/tf.XXXXXXXX)/build.noindex"
+          mkdir "$work"
           # Only this disposable extraction runs on the hosted runner.
           export TF_CI_HOST_BUILD=1
           echo "Native smoke host $(sw_vers -productVersion), public minimum 27.2"

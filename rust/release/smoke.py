@@ -116,8 +116,13 @@ def ui(mode):
  if os.getenv('GITHUB_ACTIONS')=='true':opts['TF_R6_SOFTWARE']='1'
  if mode=='reader':opts['TF_R3K_TEST']=str(q/'books')
  else:opts['TF_R6_UI']='1'
+ start=time.monotonic()
  log=run(root/'TONFELD PLAYER R6-D.app/Contents/MacOS/PLAYER',extra=opts,limit=15)
+ print(mode, 'wall',round(time.monotonic()-start,3),'s',flush=True)
  print(log[-1800:],flush=True)
+ if mode=='video':
+  for marker in ('PASS EXTERNAL','PASS STUDIO SEEK','STUDIO READY','Source exited 0','PASS STUDIO RETURN'):
+   assert marker in log,marker
  assert ('PASS Browser independence' if mode=='reader' else 'PASS STUDIO RETURN') in log
 for mode in sys.argv[2:]:
  if mode in ('studio','browser'):client(mode)

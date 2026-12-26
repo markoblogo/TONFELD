@@ -36,6 +36,7 @@ print('PASS versions and native components')
 PY
 python3 audit.py "$kit"
 python3 preflight_046.py "$kit"
-python3 -Bu smoke.py "$kit" bins studio browser renderer reader video
+# Measure linked STUDIO cold, before standalone Electron and Browser activation.
+python3 -Bu smoke.py "$kit" bins video studio browser renderer reader
 bash export.sh "$kit"
 python3 audit.py "$kit"
