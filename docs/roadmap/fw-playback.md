@@ -1,0 +1,70 @@
+# Framewright playback baseline
+
+Intake from FW audit-019, [viewer study](https://tproger.ru/specials/issledovaniyevideo) and [QuadLab pilot](https://youtu.be/5t_wIcpYdA0). The pilot's 655 ms median belongs to Chrome on Moto G15. It is neither a TONFELD measurement nor a pass threshold. FW proposed the targets below. No new release or engine migration is implied.
+
+## Scope and evidence
+
+Local intake machine — Apple M4, macOS 27.2.1, PLAYER and Browser 0.46.0 (621). Source review on 7f11261 with local changes. Installed PLAYER strings corroborate resume, restart, five-second back and exact seek. The installed Browser engine.js matches the reviewed Browser file. MCP and Sources have different copies with the same seek tolerance. Check the actual execution path for each run. These checks do not qualify playback. All numerical outcomes remain unmeasured.
+
+| Priority and scenario | PLAYER | Browser | Status and next measurement |
+|---|---|---|---|
+| P1 Resume | [Places](../../rust/r3e/places.inc) automatically seeks and shows a notice. Start from Beginning is a separate menu action. Flush on changed progress during pause, EOF or every 2 s, plus [switch and close](../../rust/r3c/player.m). [Identity](../../rust/r3e/lib.rs) uses canonical path, device, inode, size and mtime. [Policy](../../rust/core/src/lib.rs) skips GIFs, positions below 3 s and the final 2 s. | Session restoration alone does not demonstrate media resume. Test a neutral HTML5 player separately from a site with its own progress. | PARTIAL by inspection. Verify restart at 01:23 within ±1 s, reset to start, completion, pause, source switch, crash interval, profile split and same-name replacement. Test preserved timestamps separately. No persistent private history, no overwrite of site resume. Exclude live without DVR. |
+| P1 Seek | [libmpv](../../rust/player/engine.rs) supports exact seek. Slider, ±5 s and signed time entry exist. No dedicated ±10 s step seen in the reviewed transport. | [Engine](../../rust/release/src/Browser/src/browser/engine.js) sets currentTime and polls every 50 ms up to 80 times with 0.5 s tolerance. This tests the media clock. | PARTIAL by inspection. Use 20 bidirectional seeks on local 1080p30 with burnt-in frame numbers, including non-keyframes. Check paused state, ±5/10 s, rapid bursts and stale frames. Target PLAYER error ≤1 frame and p95 ≤300 ms. Report actual Browser and network results separately. |
+| P1 Startup | Correlate Play with presentation of the first frame from the new playback generation. | Record presentation callback timing, clock and precision where exposed. Mark unavailable otherwise. | UNMEASURED. Three raw runs per cold/warm × poster/no poster per source, report medians. Separate first new frame, advancing media time, first stall onset and duration. HTTP 404 yields error and null timing. Verify QuadLab game link. Include 1 Mbit/s and 150 ms added response delay. |
+| P2 A/V | Check playback output as well as decoder timestamps. | State which metrics are observable. | UNMEASURED. Flash/click at start, middle and end. Reference and ±150 ms audio shifts, positive means audio late. Error ≤1 frame at 30 fps. Test start, pause, seek, speed and quality. Separate 10-minute drift pass. Physical output stays unverified without an independent observation. |
+| P2 Text | Identify controllable adaptive renditions before proposing a new setting. | Document site-controlled quality and inaccessible metrics. | UNMEASURED. Compare Auto and Text Priority on three renditions at 8 → 1 → 8 Mbit/s in the same window. Require ≥9/10 predefined strings at normal zoom. Render separate subtitles at window resolution. Record actual resolution, stall count and duration, and recovery time. Offer wait or downgrade when detail cannot be preserved. |
+
+## Execution order
+
+1. Freeze a fixture ID, source type, codec, frame rate, keyframe spacing, player version, display, device and network conditions. Use isolated profiles. Capture the unmodified baseline first. For startup define cold and warm cache conditions explicitly. For seek use command-to-first-correct-presented-frame time and nearest-rank p95 (19th sorted value of 20). Count failures separately and never discard slow samples.
+2. Reuse the Rust profile and mpv transport. The first UI differences to validate are the explicit Continue or Start choice and dedicated ten-second steps. Open implementation tasks only after reproducing gaps. Keep site-owned progress and live exclusions intact.
+3. Return a single PLAYER/Browser matrix with build, device, format, network, scenario, raw results, status, short clips and reproduction steps. Use fixture IDs instead of private URLs. Separate unavailable, site-controlled, failed and untested cases. Keep long drift and independent FW acceptance separate from short checks.
+
+## 0.47-A · Shared diagnostics with TONFELD OS
+
+Start with a local, versioned JSON result (`tonfeld.playback/1`). The first sample covers 0.46.0 (621) on M4. Match the fixture hash, platform, source type, cache condition and observation method before comparing builds. Separate PLAYER window capture from Browser presentation callbacks. An incomplete series carries a null percentile and an explicit status. Keep profiles, private locations, page addresses and tokens outside shared measurements.
+
+Use Storage Guard and Resource Guard for admission before heavy benchmarks when present. Record capability and outcome separately from playback results. A denied job must not be reported as a playback failure. Keep the apps and their interactive playback independent of the OS tools. This baseline used explicit preflight calls and a local report. Automatic import and update coordination remain proposed.
+
+For follow-up, publish component versions and supported report revisions in each build manifest. Validate old and new combinations on separate profiles. Stage one component at a time, repeat the same fixtures, keep the previous package and migrate data only with a tested reverse path. Optional integrations should degrade independently. Avoid a shared writable profile or simultaneous mandatory upgrades.
+
+## 0.47-B · Local preview
+
+- PLAYER uses exact absolute mpv seeks. Arrows step 5 seconds, Shift + arrows step 10. Relative inputs accumulate against the pending target. G accepts a timecode, Return submits, Escape cancels. Click the clock for standard editing. Resume is automatic with a five-second Home shortcut hint. Home clears progress and restarts. A paused seek leaves the main queue available for rendering by deferring synchronous property reads for 60 ms.
+- Desktop Browser uses Option + arrows for 5 seconds, Option + Shift + arrows for 10. Pause or Option + M records a position. Option + R explicitly restores it, leaving site resume in control otherwise. Requires a single visible, seekable, finite video in the main document. Eligible HTTPS history stores only a hashed source identity and seconds alongside its existing entry. Other eligible tabs use tab memory. Agent sessions have no desktop binding. Clearing history removes its positions.
+- Browser, Sources and Browser MCP seek commands wait for [seeked](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/seeked_event), with stale request cancellation and the original four-second bound. Keep presentation and clock completion distinct. PLAYER retains [mpv exact seeks](https://mpv.io/manual/stable/#options-hr-seek) and [asynchronous dispatch](https://github.com/mpv-player/mpv/blob/master/include/mpv/client.h).
+- Run `node rust/release/test_playback047.cjs <preview/Browser>` against assembled JS. Run `python3 rust/release/playback047.py <probe directory>` on clock.mp4, frames.log, browser.json and resume.log. Import the JSON on demand with TONFELD OS `python3 Service/playback047.py <report.json>`. The importer reports each component separately, uses nearest rank and rejects incomplete percentiles. No service or shared profile required.
+
+Local 1080p30 paused PLAYER keyboard probe, 20 commands per development build. Direct entry matched 20, an intermediate run matched 19 (frame 210 first seen after the next request), final deferred snapshot matched 20 with p95 115.08 ms. Browser presented 20 correct frames at p95 20.1 ms. The isolated Browser test executed the interaction function in the isolated world without an MCP transport. The local fixture and simulated HTTPS history checks do not qualify real sites. PLAYER seeded at 83 s paused at 83.5 s, then reopened and paused at 84.1 s. These are post-play pause positions, not first-frame timestamps. No release or independent acceptance.
+
+## 0.47-C isolated candidate
+
+Three launches per PLAYER path with a numbered fixture. Median from video_open to first presentation (ms) went from 403.61 to 256.39 cold and 91.36 to 100.94 warm. First motion went from 436.95 to 324.23 cold and 124.69 to 117.61 warm. These are short local probes, not whole-machine boot times or end-to-end click measurements. Browser resume at 4s passed on W3C media events and W3Schools with explicit selection in the latter. YouTube returned an ad. Content resume remains open. Use rust/release/startup047.py and the matching TF OS playback047.py for aggregate-only reporting.
+
+Browser supports 20 distinct recent queries, up to 20 local suggestions, and two independent eight-site groups on blank tabs. Shift+Enter skips the highlighted suggestion. The secondary group only hides shortcuts, it is not private browsing. Use Media for detected videos, or Link on a single supported social post. Guest access depends on the individual post.
+
+### FW delivery QA adapter (pilot only)
+
+Run `python3 -B rust/release/fw_identity.py "/path/to/trusted/pair"` without launching TF. A missing runtime returns exit 2 and required. Keep test builds separate. The digest covers the app, Electron, Browser resources, native media, dependencies and binaries. This identifies bytes, not a signing authority.
+
+Use fw_delivery.baseline with that identity, a trusted FW scripts directory, delivery state, measured players in display order and two tested viewport widths. Each player describes kind, fields in display order, attachment roles and a measured profile (codec, dimensions, frame rate, audio). Exclude movie IDs, copy, ports and file digests. See test_fw_delivery.py for fixtures. Validate the package independently using trusted FW generation, decode, page and Range checks. Never pass package-supplied verdicts. In check(), pass full=True before a forced run, issue=True on incidents and observed only from trusted native QA. Reuse never proves playback of new media. Store the journal outside deliveries and coordinate writers on the same lock before sharing.
+
+Tests take the trusted pair and FW scripts directory for test_fw_delivery.py, only the scripts directory for test_fw_packages.py. Synthetic journal and real FW package tests are distinct from native acceptance. No shared journal or FW policy change. Pending native narrow/wide and clipboard/download checks in an isolated session, server integration and joint acceptance before enabling reuse.
+
+## 0.47-D · Preview only · PARTIAL
+
+Donors: [Video.js ad state](https://videojs.github.io/videojs-contrib-ads/integrator/api.html) and [YouTube playback API](https://developers.google.com/youtube/iframe_api_reference). The watch page is not an API embed. Verify its actual main player, watch ID and duration in an isolated world. A pending explicit Option+R may wait up to 30 seconds in 400 ms steps for content. Navigation, blur or another keyboard command cancels the wait. Reject stale or ambiguous targets. Media pause during an ad cannot replace the saved content mark. The initial themeRefresh handoff is bounded by the existing navigation deadline.
+
+Run `node rust/release/test_youtube047.cjs /path/to/preview/pair/Browser`. Eleven regression cases passed. Guest QuadLab restored a prior 7 s mark after restart. A separate URL variant confirmed seeked at 7 s following an ad. Initial probes included a lost early command, an ad-only timeout and a theme-refresh abort. No guarantee for every player or preroll duration.
+
+FW pilot dfba0148788825dbae5fc929896e0d8b41279b83fe51025008fdb4979ba6ce2e (621 with Preview overlay). Independent transport and layout checks passed for three players. Repeat packages took 69 and 77 ms. Keep tf_check=required. Local supplement verified three completed downloads with explicit test destinations, eight copy bindings with a clipboard test double and separate named macOS pasteboards. Native Save As and unmodified navigator.clipboard remain outside accepted coverage. Do not write a passed baseline or change FW policy.
+
+## 0.47-D.1 · Browser-only overlay
+
+A 10-file local update targets the unchanged signed 0.46.0 (621) Browser host. Verify both base and target IDs from manifest.json. The archive is an overlay for staging, not a standalone application or an updater. The normal packaging layout now includes panel/start.css.
+
+Run `python3 -B rust/release/stage_browser047.py <base-pair> <tested-preview-pair> <fresh-staging-root>` on APFS. The script compares source against the tested files, rehearses the update and rollback on clones and verifies the archive. Keep the Browser directory beside its original runtimes. No live installation or profile migration is performed.
+
+See [QA supplement](../../rust/release/qa047/README.md). Local evidence covers three native saves and eight FW Copy buttons via the page fallback. No permission change to the Browser. This does not authorize promotion of Preview results to a different build ID.
+
+A separate combined pilot on one QA identity (938e16c43da462f540513db85d1a72c2003efe08a1d0d66fae84b09a9026f442) exercised all stages for a single YouTube video and a Shorts + TikTok pair. Each second edition returned reused on a disposable journal. Coverage is limited to final synthetic 24 fps silent H.264 fixtures at 320×180 or 180×320 with video-only attachments and 390/1440 CSS widths. Other profiles and the clean overlay require their own checks.

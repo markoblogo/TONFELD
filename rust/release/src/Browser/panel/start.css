@@ -1,0 +1,27 @@
+#web-empty{min-height:0;position:relative;background:repeating-linear-gradient(0deg,#ffffff03 0 1px,transparent 1px 3px),radial-gradient(ellipse at top,#26282a,#111316)}
+#web-panel [hidden]{display:none!important}
+#web-home{position:absolute;inset:5% 6%;display:flex;flex-direction:column;gap:12px;letter-spacing:1px}
+#web-sitehead{display:flex;align-items:center;gap:6px;color:#c4c6c7}
+#web-sitehead strong{font:600 11px monospace;letter-spacing:2px;color:#c5c6c9;margin-right:auto}
+#web-bank{font:bold 12px monospace;color:#affabc;background:#101411;box-shadow:0 1px #555,inset 0 1px 3px black;padding:5px 8px}
+#web-grid{min-height:0;flex:1;display:flex;flex-direction:column;gap:8px}
+#web-grid>div{display:flex;gap:8px;flex:1;min-height:0}
+#web-grid article{flex:1;position:relative;min-width:0}
+#web-home button,#web-panel #web-suggest button{background:linear-gradient(#53565a,#333538 49%,#2f3133 51%,#3c3e40);color:#eee;border:1px solid #18191c;box-shadow:inset 0 1px #ffffff42,inset 1px 0 #ffffff17,0 2px 3px #0006;border-radius:4px;padding:0 10px;height:27px}
+#web-home #web-more,#web-home #web-addsite{font-size:17px;width:36px}
+#web-grid .site{height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;overflow:hidden;text-transform:none;background:linear-gradient(120deg,#ffffff08,transparent 40%,#0002),linear-gradient(#474a4e,#323539 54%,#292c2f);border-radius:8px}
+#web-grid .site b,#web-grid .site small{max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#web-grid .site b{font:bold clamp(14px,2vw,26px) system-ui;letter-spacing:-.4px}
+#web-grid .site small{font:11px monospace;color:#bcc2c4}
+#web-grid .site span{color:#bdffca;font:bold clamp(15px,3vw,34px) monospace;letter-spacing:0;text-shadow:0 0 12px #9affb437}
+#web-grid .remove{position:absolute;right:5px;top:5px;background:none;border:none;box-shadow:none;font-size:16px;color:#aaa;height:22px}
+#web-home button:hover,#web-home button:focus-visible,#web-home [aria-expanded=true]{outline:1px solid #9dedaa;color:#b9f6b9}
+#web-addform{position:absolute;top:38px;right:0;width:min(315px,90%);display:grid;gap:10px;padding:14px;background:#232527;box-shadow:0 8px 26px #0009;border:1px solid #636669;text-align:left;color:#ddd;font:12px monospace;letter-spacing:0}
+#web-addform input{box-sizing:border-box;width:100%;display:block;background:#101411;color:#dbf8da;border:1px solid #525754;padding:4px;margin-top:5px;height:28px}
+#web-addform div{text-align:right}#web-addform output{color:#ffb88c}
+#web-suggest{position:absolute;top:74px;left:4px;right:4px;z-index:4;background:#141617;max-height:192px;overflow:auto}
+#web-panel #web-suggest button{width:100%;display:flex;align-items:center;gap:14px;text-transform:none;text-align:left;background:#1f2224;box-shadow:none;border:0;border-radius:0;height:32px}
+#web-suggest b,#web-suggest span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#web-suggest b{max-width:45%;color:#beeac3}#web-suggest span{color:#bbc3c9;flex:1}
+#web-panel #web-suggest button:is(:hover,[aria-selected=true]){background:#324839}
+@media(max-height:500px){#web-grid .site small{display:none}#web-home{inset:2% 4%}#web-grid .site{gap:2px}}

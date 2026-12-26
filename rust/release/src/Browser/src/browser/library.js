@@ -40,11 +40,62 @@ function stored(raw){
 function label(raw,url,title){
     return raw!==url || !title || title===raw ? url : String(title).slice(0,150);
 }
-function entries(items){
+function validPosition(p){
+    return /^[a-f0-9]{64}$/.test(p?.key)&&Number.isFinite(p.seconds)&&p.seconds>=3
+        ?{key:p.key,seconds:p.seconds}:undefined;
+}
+function entries(items,positions=false){
     return (Array.isArray(items)?items:[]).flatMap(item=>{
         const url=stored(item?.url);
-        return url?[{url,title:label(item.url,url,item.title)}]:[];
+        const position=positions&&validPosition(item?.position);
+        return url?[{url,title:label(item.url,url,item.title),...(position?{position}:{})}]:[];
     });
+}
+function site(raw,title=''){
+    const text=String(raw||'').trim();
+    if(!text||text.length>2048||/\s/.test(text))return;
+    try{
+        const u=new URL(/^https:\/\//i.test(text)?text:'https://'+text);
+        if(!u.hostname.includes('.')||u.username||u.password||stored(u.href)!==u.href)return;
+        return {url:u.href,title:String(title||'').trim().slice(0,60)||u.hostname.replace(/^www\./,'')};
+    }catch{}
+}
+function deck(items){
+    const list=[];
+    for(const entry of Array.isArray(items)?items:[]){
+        const value=site(entry?.url,entry?.title);
+        if(value&&!list.some(x=>x.url===value.url))list.push(value);
+        if(list.length===8)break;
+    }
+    return list;
+}
+const providers=Object.values(engines).map(([,base])=>new URL(base));
+function searchTerm(url){
+    const u=new URL(url);
+    for(const target of providers){
+        if(u.origin===target.origin&&u.pathname===target.pathname)return u.searchParams.get('q')?.trim();
+    }
+}
+function limitSearches(history){
+    const queries=new Set();
+    return history.filter(row=>{
+        const q=searchTerm(row.url)?.toLowerCase();
+        if(!q)return true;
+        if(queries.has(q)||queries.size>=20)return false;
+        queries.add(q);return true;
+    });
+}
+function recent(history,hidden){
+    const seen=new Set(),out=[];
+    for(const {url,title} of history){
+        if(hidden.some(item=>item.url===url))continue;
+        const query=searchTerm(url);
+        const key=query?'q:'+query.toLowerCase():url;
+        if(seen.has(key))continue;
+        seen.add(key);out.push({url,title:query||title,search:!!query});
+        if(out.length===20)break;
+    }
+    return out;
 }
 class Library{
     constructor(file){
@@ -52,12 +103,27 @@ class Library{
         const data=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
         this.engine=Object.hasOwn(engines,data.engine)?data.engine:'duckduckgo';
         this.language=typeof data.language==='string'?data.language:'en';
-        this.history=entries(data.history).slice(0,250);
+        this.history=limitSearches(entries(data.history,true).slice(0,250));
         this.favorites=entries(data.favorites);
         this.restore=[...new Set([...(data.tabs||[]),...(data.pending||[])].map(stored).filter(Boolean))].slice(0,40);
         this.selected=stored(data.selected);
+        this.sites=[deck(data.sites?.[0]),deck(data.sites?.[1])];
         this.closed=[];
         this.excluded=new Set();
+    }
+    recent(){return recent(this.history,this.sites[1]);}
+    editSite({bank,remove,url,title}){
+        check(bank===0||bank===1,'INVALID_GROUP');
+        const list=this.sites[bank];
+        if(remove===true){
+            const i=list.findIndex(x=>x.url===url);
+            check(i>=0,'INVALID_URL');list.splice(i,1);return;
+        }
+        const item=site(url,title);
+        check(item,'CANNOT_SAVE_ADDRESS');
+        check(!list.some(x=>x.url===item.url),'SITE_EXISTS');
+        check(list.length<8,'SITE_LIMIT');
+        list.push(item);
     }
     remember(raw){
         const url=stored(raw);
@@ -80,7 +146,8 @@ class Library{
         const url=stored(raw);
         title=label(raw,url,title);
         if(url)this.excluded.delete(url);
-        if(url)this.history=[{url,title:title||url},...this.history.filter(i=>i.url!==url)].slice(0,250);
+        const position=this.history.find(i=>i.url===url)?.position;
+        if(url)this.history=limitSearches([{url,title:title||url,...(position?{position}:{})},...this.history.filter(i=>i.url!==url)].slice(0,250));
     }
     star(raw,title){
         const url=stored(raw);
@@ -95,7 +162,7 @@ class Library{
         const pending=this.restore.filter(url=>!tabs.includes(url)).slice(0,32);
         const current=stored(live.find(t=>t.id===state.selected)?.url);
         const selected=current||(pending.includes(this.selected)?this.selected:tabs[0]);
-        saveSettingsFile(this.file,{engine:this.engine,language:this.language,tabs,pending,selected,history:this.history,favorites:this.favorites});
+        saveSettingsFile(this.file,{sites:this.sites,engine:this.engine,language:this.language,tabs,pending,selected,history:this.history,favorites:this.favorites});
     }
 }
 module.exports={engines,Library,destination,stored};

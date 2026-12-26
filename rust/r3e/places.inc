@@ -9,7 +9,9 @@ static NSString *stamp(int64_t ms){
     lastFlush=NSProcessInfo.processInfo.systemUptime;
 }
 -(void)go:(double)t{
-    seekTarget=t;seekUntil=NSProcessInfo.processInfo.systemUptime+3;
+    double now=NSProcessInfo.processInfo.systemUptime;
+    seekTarget=t;seekUntil=now+3;
+    if(state.paused&&now>=deferSnapshotUntil)deferSnapshotUntil=now+.06;
     setValue(Seek,t);
 }
 -(void)follow{
@@ -22,12 +24,14 @@ static NSString *stamp(int64_t ms){
         available=saved>=0;
         if(saved>0){
             [self go:saved/1000.];
-            [self notice:[@"Resumed at " stringByAppendingString:stamp(saved)]];
+            [self notice:[NSString stringWithFormat:@"Resumed %@   ·   Home to restart",stamp(saved)]];
+            messageUntil=now+5;
             return;
         }
     }
     if(!available||gif)return;
-    if(now<seekUntil&&fabs(state.time-seekTarget)>.5)return;
+    // A previous frame can survive the first refresh after an asynchronous seek.
+    if(now<seekUntil&&fabs(state.time-seekTarget)>(state.paused?.04:.5))return;
     seekUntil=0;
     int64_t ms=(!state.eof&&state.time>=3&&state.time<state.duration-2)?llround(state.time*1000):0;
     NSInteger result=places_op(Progress,ms);
@@ -59,12 +63,17 @@ static NSString *stamp(int64_t ms){
     NSInteger i=[self currentChapter:rows]+step;
     if(i>=0&&i<(NSInteger)rows.count)[self go:[rows[i][@"ms"] doubleValue]/1000.];
 }
+-(void)restartFromBeginning{
+    if(!state.ready||state.duration<=0)return;
+    if(available){places_op(Progress,0);[self savePlaces];}
+    [self go:0];[self notice:@"From beginning"];
+}
 -(void)placeAction:(NSMenuItem*)item{
     if([item.representedObject unsignedIntegerValue]!=revision||!state.ready)return;
     switch(item.tag){
         case -1:[self mark:llround(state.time*1000) remove:NO];break;
         case -2:places_op(Toggle,0);[self savePlaces];break;
-        case -3:if(available)places_op(Progress,0);[self savePlaces];[self go:0];break;
+        case -3:[self restartFromBeginning];break;
         case -4:[self chapterStep:-1];break;
         case -5:[self chapterStep:1];break;
         default:if(item.tag>=0)[self go:item.tag/1000.];else [self mark:-item.tag-10 remove:YES];

@@ -128,19 +128,26 @@ function guarded(Desktop,limits=LIMIT) {
         async loadPage(tab,url){
             const token=Symbol();
             tab.navigation=token;
-            // YouTube replaces the first home document while loadURL is pending.
+            // YouTube replaces the initial home or watch document while loadURL is pending.
             // Keep the original deadline and wait for the real successor, never retry.
             const wc=tab.wc;
             let detach;
             const navigation=wc.loadURL(url).catch(error=>{
-                const refresh='https://www.youtube.com/?themeRefresh=1';
-                if(error.code!=='ERR_ABORTED'||error.url!==refresh||
-                    !['https://youtube.com/','https://www.youtube.com/'].includes(url)||
+                const home='https://www.youtube.com/';
+                const base=url==='https://youtube.com/'?home:url;
+                const watch=base.startsWith(home+'watch?')&&/^[\w-]{11}$/.test(new URL(base).searchParams.get('v')||'');
+                const refresh=base+(watch?'&':'?')+'themeRefresh=1';
+                if(error.code!=='ERR_ABORTED'||(!watch&&base!==home)||
+                    !(error.url===refresh||watch&&error.url===base)||
                     tab.navigation!==token||wc.isDestroyed()||!wc.isLoadingMainFrame())throw error;
                 return new Promise((resolve,reject)=>{
-                    const finish=()=>[refresh,'https://www.youtube.com/'].includes(wc.getURL())?resolve():reject(error);
+                    const finish=()=>[refresh,base].includes(wc.getURL())?resolve():reject(error);
                     const fail=()=>reject(error);
-                    const failed=(_event,_code,_message,_url,main)=>{if(main)fail()};
+                    const failed=(_event,code,_message,failedUrl,main)=>{
+                        if(!main)return;
+                        if(watch&&code===-3&&[refresh,base].includes(failedUrl)&&tab.navigation===token)return;
+                        fail();
+                    };
                     wc.once('did-finish-load',finish);
                     wc.once('destroyed',fail);
                     wc.on('did-fail-load',failed);

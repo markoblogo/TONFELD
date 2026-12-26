@@ -142,6 +142,18 @@
     queueKeys=[keys copy];files=paths;[self load:i];
 }
 -(void)openPaths:(NSArray*)paths folder:(BOOL)folder{
+#ifdef TF_R3K
+    if(!folder && paths.count==1){
+        NSString *path=paths.firstObject;
+        NSString *ext=path.pathExtension.lowercaseString;
+        // Transport streams stay in PLAYER. TypeScript can be opened explicitly in Reader.
+        if([@[@"md",@"markdown",@"jsx",@"sh",@"toml",@"sql",@"swift",@"rb",@"ini",@"yml",@"c",@"yaml",@"go",@"tsx",@"json",@"py",@"rs",@"js",@"css",@"txt"] containsObject:ext]){
+            if(reading.hidden)[self showBook:path];
+            [reading openDocumentPath:path];
+            return;
+        }
+    }
+#endif
     [self importPaths:paths folder:folder append:NO];
 }
 -(void)importPaths:(NSArray*)paths folder:(BOOL)folder append:(BOOL)append{

@@ -3,6 +3,8 @@ import tempfile, os, plistlib, subprocess, sys
 from pathlib import Path
 
 root = Path(sys.argv[1]).resolve(strict=True)
+from icon046 import verify
+verify(lambda name: (root / name).read_bytes())
 errors = []
 apps = {}
 for p in root.rglob('*'):
@@ -16,7 +18,7 @@ for p in root.rglob('*'):
     if p.is_dir() and p.suffix == '.app' and len(rel.parts)==1:
         info = plistlib.loads((p/'Contents/Info.plist').read_bytes())
         apps[p.name] = info.get('CFBundleShortVersionString')
-        if apps[p.name] != '0.46.0':
+        if apps[p.name] != Path(__file__).with_name('VERSION').read_text().strip():
             errors.append(f'version {rel}: {apps[p.name]}')
         if subprocess.run(['codesign','--verify','--strict',p]).returncode:
             errors.append(f'signature {rel}')

@@ -4,6 +4,107 @@ const {Library,destination,stored}=require('./library');
 const {check,address}=require('./policy');
 const {dashboard}=require('./spaces');
 
+// Runs in the desktop tab's isolated world. Never choose between multiple videos.
+function videoCommand(page,op,mark){
+    if(location.href!==page||document.visibilityState!=='visible')return;
+    if(op!=='pause'&&document.activeElement?.closest('input,textarea,select,[contenteditable]'))return;
+    const youtube=location.hostname==='www.youtube.com'&&location.pathname==='/watch';
+    const videos=[...document.querySelectorAll('video')].filter(v=>v.checkVisibility()&&v.clientWidth&&v.clientHeight&&
+        (!youtube||v.closest('#movie_player')));
+    // Multiple players require explicit focus. Never let a background pause
+    // write the position of another element on the page.
+    if(videos.length>1&&op==='pause')return;
+    const v=videos.length===1?videos[0]:videos.find(node=>node===document.activeElement);
+    if(!v||!v.currentSrc||v.srcObject||!Number.isFinite(v.duration)||!v.seekable.length)return;
+    let source=v.currentSrc;
+    // A watch page gets a new MediaSource blob on reload. Bind only the main
+    // feature to its verified watch ID, never a preroll or a stale SPA player.
+    if(youtube){
+        const watch=new URL(page).searchParams.get('v');
+        const player=v.closest('#movie_player');
+        if(!player||player.matches('.ad-showing,.ad-interrupting')||
+           !watch||!/^[a-zA-Z0-9_-]{11}$/.test(watch)||
+           player.closest('ytd-watch-flexy')?.getAttribute('video-id')!==watch)return;
+        source='youtube:'+watch;
+    }
+    const id=JSON.stringify([source,v.duration]);
+    if(op==='pause'||op==='save'||op==='probe'){
+        if(op==='probe'&&mark?.waiting&&v.currentTime>2)return {cancelled:true};
+        if(v.seeking||op==='pause'&&(!v.paused||!v.ended&&v.currentTime<3))return;
+        return {id,seconds:v.ended||v.currentTime<3||v.currentTime>=v.duration-2?0:v.currentTime};
+    }
+    const target=op==='resume'?mark?.seconds:Math.max(0,Math.min(v.duration,v.currentTime+op));
+    if(op==='resume'&&(id!==mark?.id||target>=v.duration-2))return;
+    for(let i=0;i<v.seekable.length;i++)if(target>=v.seekable.start(i)&&target<=v.seekable.end(i)){
+        v.currentTime=target;return;
+    }
+}
+function bindVideo(desktop,t){
+    const {wc,id}=t;
+    let local,request=0,timer,pending=false;
+    function cancel(){
+        request++;
+        if(timer)clearTimeout(timer);
+        timer=undefined;pending=false;
+    }
+    wc.on('did-start-navigation',(_e,_url,_inPlace,main)=>{if(main)cancel();});
+    wc.once('destroyed',cancel);
+    wc.on('blur',cancel);
+    async function run(op,seq=request,until=0){
+        if(seq!==request||pending&&op==='pause')return;
+        if(wc.isDestroyed()||desktop.selected!==id||t.blocked||t.loginBlocked||desktop.covered)return;
+        const page=wc.getURL();
+        if(t.private)return;
+        const persistent=t.partition==='persist:tonfeld-browser'&&stored(page)===page;
+        const row=persistent?desktop.library.history.find(x=>x.url===page):undefined;
+        const watch=page.startsWith('https://www.youtube.com/watch?')&&new URL(page).searchParams.get('v');
+        const yt=watch&&/^[a-zA-Z0-9_-]{11}$/.test(watch);
+        const sameVideo=x=>x.url.startsWith('https://www.youtube.com/watch?')&&new URL(x.url).searchParams.get('v')===watch;
+        const hash=value=>require('node:crypto').createHash('sha256').update(value).digest('hex');
+        const call=(cmd,mark)=>wc.executeJavaScriptInIsolatedWorld(1010,[{
+            code:'('+videoCommand.toString()+')(...'+JSON.stringify([page,cmd,mark])+')'
+        }]);
+        if(typeof op==='number')return call(op);
+        const snapshot=op==='resume'&&yt?await call('probe',{waiting:pending}):await call(op==='resume'?'save':op);
+        if(snapshot?.cancelled)return;
+        if(seq!==request||t.blocked||t.loginBlocked||t.private||desktop.covered||wc.isDestroyed()||wc.getURL()!==page||desktop.selected!==id)return;
+        // A preroll can replace the content element. Only retry an explicit
+        // resume, never play, skip an ad, or move an unrelated video.
+        if(!snapshot){
+            if(yt&&op==='resume'&&Date.now()<until&&(row?desktop.library.history.some(x=>x.position&&sameVideo(x)):local)){
+                pending=true;
+                timer=setTimeout(()=>{
+                    timer=undefined;
+                    run(op,seq,until).catch(()=>{}).finally(()=>{if(seq===request&&!timer)pending=false;});
+                },400);
+            }
+            return;
+        }
+        const key=hash(JSON.stringify([page,snapshot.id]));
+        if(op==='resume'){
+            const previous=yt&&row?desktop.library.history.find(x=>x.position&&sameVideo(x)):row;
+            const saved=row?previous?.position:local;
+            const expected=previous&&previous!==row?hash(JSON.stringify([previous.url,snapshot.id])):key;
+            if(saved?.key===expected)await call('resume',{id:snapshot.id,seconds:saved.seconds});
+            return;
+        }
+        const position=snapshot.seconds?{key,seconds:snapshot.seconds}:undefined;
+        if(row&&desktop.library.history.includes(row)){
+            if(yt)for(const other of desktop.library.history)if(other!==row&&sameVideo(other))delete other.position;
+            row.position=position;desktop.persist();
+        }else local=position;
+    }
+    wc.on('media-paused',()=>run('pause').catch(()=>{}));
+    wc.on('before-input-event',(_event,input)=>{
+        if(input.type==='keyDown'&&pending)cancel();
+        if(input.type!=='keyDown'||!input.alt||input.meta||input.control||input.isComposing)return;
+        const step=input.shift?10:5;
+        const op={ArrowLeft:-step,ArrowRight:step,KeyM:'save',KeyR:'resume'}[input.code];
+        if(op||input.code==='Escape')cancel();
+        if(op)run(op,request,op==='resume'?Date.now()+30000:0).catch(()=>{});
+    });
+}
+
 class Desktop extends Browser {
     constructor(options){
         super(options);
@@ -22,6 +123,7 @@ class Desktop extends Browser {
     }
     prepare(t){
         const {wc,id}=t;
+        bindVideo(this,t);
         if(!t.origins)this.logins.observe(t);
         require('./discovery').observe(this,t);
         const visit=()=>{
@@ -62,7 +164,10 @@ class Desktop extends Browser {
         const state=super.status();
         for(const row of state.tabs){
             const tab=this.tabs.get(row.id);
+            if(tab.localUrl)row.url=tab.localUrl;
             row.muted=!!tab.muted;
+            row.mediaReady=!!tab.embeds?.length||!!require('./posts').singleVideo(row.url)||
+                [...tab.responses?.values()||[]].some(x=>x.manifest||/^(Video · |video\/)/.test(x.label));
             row.documentId=tab.documentId;row.private=!!tab.blocked;
             row.loginBlocked=!!tab.loginBlocked;
             row.exportReady=tab.exportReady;
@@ -112,7 +217,8 @@ class Desktop extends Browser {
             const {post}=require('./posts');
             const {assetPage}=require('./post-assets');
             const pub=post(p.url),asset=assetPage(p.url);
-            const video=['YouTube','TikTok'].includes(pub?.site);
+            const video=['YouTube','TikTok','Facebook','LinkedIn','9GAG'].includes(pub?.site)||
+                (pub?.site==='X'&&!p.full&&!!require('./posts').singleVideo(p.url));
             check(video||asset,'USE_MEDIA_FOR_THIS_ITEM');
             if(!this.publicSession){
                 this.publicSession=require('electron').session.fromPartition('public-link-'+require('node:crypto').randomUUID());
@@ -129,6 +235,21 @@ class Desktop extends Browser {
         if(['record','screenshot'].includes(a))check(!this.tab(p.tab).blocked,'PRIVATE_PAGE');
         if(a==='restore')return this.restore();
         if(a==='spaces'||a==='control')return dashboard(p);
+        if(a==='recent')return this.library.recent();
+        if(a==='suggestHeight'){
+            this.suggestHeight=Math.max(0,Math.min(192,Number(p.height)|0));
+            this.layout();return true;
+        }
+        if(a==='sites'){
+            check(p.bank===0||p.bank===1,'INVALID_GROUP');
+            if(p.url!==undefined){
+                const previous=this.library.sites[p.bank].slice();
+                this.library.editSite(p);
+                try{this.library.save(this.status());}
+                catch{this.library.sites[p.bank]=previous;throw Error('SAVE_FAILED');}
+            }
+            return this.library.sites[p.bank];
+        }
         if(a==='library')return {history:this.library.history,favorites:this.library.favorites};
         if(a==='clearHistory'){this.library.history=[];this.persist();return true;}
         if(a==='cover'){this.covered=!!p.value;this.layout();return true;}

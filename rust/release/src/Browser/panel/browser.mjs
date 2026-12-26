@@ -23,6 +23,7 @@ async function update(){ if (leaving) return;
         const s=await call('status');if(s.notice)message(s.notice);
         if(tab!==s.selected&&['keys','media','capture'].includes(drawer))await dismiss();
         tab=s.selected;
+        $('home').hidden=!!tab&&!draft;
         $('url').placeholder='Search '+(s.searchProvider||'DuckDuckGo')+' or enter an address';
         const t=s.tabs.find(x=>x.id===tab);
         $('resume').hidden=!s.previous;
@@ -74,19 +75,20 @@ async function update(){ if (leaving) return;
         $('record').textContent=running&&job.kind==='record'?'■ Stop':'● Rec';
         $('record').classList.toggle('live',!!running&&job.kind==='record');
         $('cancel').disabled=!running||!!recording;$('show').disabled=!saved;
-        $('save').disabled=!!draft||t?.loading||job?.kind==='record'&&running||!$('media').value;
+        const waitForPage=t?.loading&&!t.mediaReady;
+        $('save').disabled=!!draft||waitForPage||job?.kind==='record'&&running||!$('media').value;
         const failure={NO_WINDOW_FRAME:'No video. Show window and retry.',VIDEO_INPUT_STALLED:'Video stopped. Check window.',VIDEO_OUTPUT_STALLED:'Video encoding failed. Retry.'}[job?.error];
         if(saved)$('status').textContent=locationLabel;
         else if(native)$('status').textContent=native.phase+' · '+native.name;
         else if(failure)$('status').textContent=failure;
         else if(Date.now()>until)$('status').textContent=s.saveError?'Could not save tabs':job?job.error||[job.kind,job.phase,job.total?Math.floor(100*job.bytes/job.total)+'%':job.result?.duplicate?'Already saved':job.elapsed?job.elapsed+'s':'',(job.bytes/1048576).toFixed(1)+' MB'].join(' '):locationLabel;
-        const k=tab+' '+t?.url+' '+t?.loading+' '+t?.documentId;
+        const k=tab+' '+t?.url+' '+t?.documentId;
         if(!t)$('search').hidden=true;
-        if(t?.loading){page='';$('save').disabled=true;}
+        if(waitForPage){page='';$('save').disabled=true;}
         if(drawer==='media'&&k!==page)await dismiss();
         // Never hold the panel polling lock while waiting for a page renderer.
         const exportChanged=!drawer&&t?.exportReady&&t.exportReady!==ready;
-        if(!draft&&t&&!t.loading&&(exportChanged||k!==page)){
+        if(!draft&&t&&!waitForPage&&(exportChanged||k!==page)){
             page=k;
             if(exportChanged)ready=t.exportReady;
             scan().then(applied=>{
@@ -98,7 +100,7 @@ async function update(){ if (leaving) return;
                         scan().catch(()=>{});
                 },2200);
             }).catch(()=>{}); // Manual Media scan still reports failures.
-        }else if(!t||t.loading||draft){
+        }else if(!t||waitForPage||draft){
             ++scanId;page='';
         }
     }finally{busy=false;}
@@ -257,6 +259,7 @@ function focusUrl(){
     $('url').focus();$('url').select();
 }
 async function dismiss(){
+    hideMatches();closeSecondary();
     $('rows').replaceChildren();drawer='';lastTasks='';$('drawer').hidden=true;$('search').hidden=true;
     $('spaces').setAttribute('aria-pressed','false');
     await call('cover',{value:draft});
@@ -270,6 +273,7 @@ async function enter(show){
     document.body.classList.toggle('web-mode',show);$('panel').hidden=!show;
     if(show){
         focusUrl();
+        await sites(0);
         const failed=await call('restore');
         recoveryCount().catch(()=>{});
         const state=await call('status');
@@ -289,12 +293,131 @@ $('go').onclick=guard(async()=>{
     tab=result.tab;await call('select',{tab});
     await dismiss();
 });
-$('url').onkeydown=e=>{
-    if(e.key==='Enter')$('go').click();
-    if(e.key==='Escape'){if(draft)$('close').click();else{$('url').blur();key='';}}
+// Home data is local to the desktop profile. No remote thumbnails or lookups.
+let bank=0,gridRequest=0,recentRequest=0,matches=[],cursor=-1,typed='';
+const addressBox=$('url'),suggest=$('suggest');
+function element(tag,text){
+    const node=document.createElement(tag);node.textContent=text;return node;
+}
+function resetAdd(){
+    $('addform').hidden=true;$('addform').reset();$('siteerror').textContent='';
+}
+async function sites(next=0,edit={}){
+    const seq=++gridRequest;
+    bank=next;resetAdd();$('grid').replaceChildren();
+    $('bank').textContent=bank?'02':'01';
+    $('more').setAttribute('aria-expanded',String(!!bank));
+    const list=await call('sites',{bank,...edit});
+    if(seq!==gridRequest)return;
+    $('addsite').hidden=list.length>=8;
+    const rows=list.length<=2?1:list.length<=6?2:3;
+    let i=0;
+    for(let n=0;n<rows&&i<list.length;n++){
+        const row=element('div','');$('grid').append(row);
+        const count=Math.ceil((list.length-i)/(rows-n));
+        for(let j=0;j<count;j++){
+            const item=list[i++],box=element('article',''),open=element('button',''),remove=element('button','×');
+            const host=new URL(item.url).hostname.replace(/^www\./,'');
+            open.className='site';open.title=item.url;
+            open.append(element('span',Array.from(host)[0].toUpperCase()),element('b',item.title),element('small',host));
+            open.onclick=()=>{addressBox.value=item.url;$('go').click();};
+            remove.className='remove';remove.title='Remove '+item.title;remove.setAttribute('aria-label',remove.title);
+            remove.onclick=guard(async()=>{const group=bank;await call('sites',{bank:group,remove:true,url:item.url});if(group===bank)await sites(group);});
+            box.append(open,remove);row.append(box);
+        }
+    }
+}
+$('more').onclick=guard(()=>sites(1-bank));
+$('addsite').onclick=()=>{
+    if(!$('addform').hidden)return resetAdd();
+    $('addform').hidden=false;$('siteurl').focus();
+};
+$('canceladd').onclick=resetAdd;
+$('addform').onsubmit=async e=>{
+    e.preventDefault();
+    const group=bank;
+    try{
+        await call('sites',{bank:group,url:$('siteurl').value,title:$('sitename').value});
+        if(group===bank)await sites(group);
+    }catch(error){$('siteerror').textContent=/SITE_EXISTS/.test(error.message)?'Already added':'Check the HTTPS address or try again';}
+};
+function closeSecondary(){
+    resetAdd();
+    if(bank)sites(0).catch(()=>{});
+}
+document.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('#web-addform,#web-addsite,#web-more,#web-grid article'))closeSecondary();
+},true);
+window.addEventListener('blur',closeSecondary);
+document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&(bank||!$('addform').hidden)){
+        e.preventDefault();e.stopImmediatePropagation();
+        if(!$('addform').hidden)resetAdd();else closeSecondary();
+    }
+},true);
+function hideMatches(){
+    recentRequest++;matches=[];cursor=-1;
+    addressBox.setAttribute('aria-expanded','false');addressBox.removeAttribute('aria-activedescendant');
+    if(!suggest.hidden){suggest.hidden=true;suggest.replaceChildren();call('suggestHeight',{height:0}).catch(()=>{});}
+}
+function pick(index){
+    cursor=index;
+    [...suggest.children].forEach((el,i)=>el.setAttribute('aria-selected',String(index===i)));
+    if(index>=0){
+        addressBox.setAttribute('aria-activedescendant','web-match-'+index);
+        const row=suggest.children[index];
+        if(row.offsetTop<suggest.scrollTop)suggest.scrollTop=row.offsetTop;
+        if(row.offsetTop+32>suggest.scrollTop+192)suggest.scrollTop=row.offsetTop+32-192;
+    }else addressBox.removeAttribute('aria-activedescendant');
+}
+addressBox.setAttribute('role','combobox');addressBox.setAttribute('aria-controls','web-suggest');
+addressBox.setAttribute('aria-autocomplete','list');addressBox.setAttribute('autocomplete','off');
+function rank(item,q){
+    const u=new URL(item.url),host=u.hostname.toLowerCase().replace(/^www\./,'');
+    const title=item.title.toLowerCase();
+    if(host===q||title===q)return 0;
+    if(host.startsWith(q))return 1;
+    if(title.startsWith(q))return 2;
+    if(title.includes(q)||item.url.toLowerCase().includes(q))return 3;
+    return 4;
+}
+let lookup=Promise.resolve();
+addressBox.oninput=()=>{
+    hideMatches();typed=addressBox.value.trim();
+    const q=typed.toLowerCase(),seq=recentRequest;
+    if(!q||/^(?:[a-z]+:(?!\/\/)|\/|!)/.test(q))return;
+    lookup=call('recent').then(list=>{
+        if(seq!==recentRequest||document.activeElement!==addressBox)return;
+        matches=list.filter(x=>rank(x,q)<4).sort((a,b)=>rank(a,q)-rank(b,q));
+        if(!matches.length)return;
+        matches.forEach((item,i)=>{
+            const b=element('button','');b.id='web-match-'+i;b.setAttribute('role','option');b.tabIndex=-1;
+            b.append(element('b',item.title),element('span',item.url));
+            b.onmousedown=e=>e.preventDefault();
+            b.onclick=()=>{addressBox.value=item.url;hideMatches();$('go').click();};suggest.append(b);
+        });
+        suggest.hidden=false;suggest.scrollTop=0;addressBox.setAttribute('aria-expanded','true');
+        pick(rank(matches[0],q)<=2&&!q.includes('.')&&!q.includes('://')?0:-1);
+        return call('suggestHeight',{height:Math.min(192,matches.length*32)});
+    }).catch(()=>{if(seq===recentRequest)hideMatches();});
+};
+addressBox.onblur=hideMatches;
+addressBox.onkeydown=async e=>{
+    if(e.isComposing)return;
+    if(e.key==='Escape'){
+        if(!suggest.hidden){hideMatches();return;}
+        if(draft)$('close').click();else{addressBox.blur();key='';}return;
+    }
+    if(!['ArrowDown','ArrowUp','Enter'].includes(e.key))return;
+    e.preventDefault();const seq=recentRequest;await lookup;
+    if(seq!==recentRequest||document.activeElement!==addressBox)return;
+    if(e.key==='Enter'){
+        if(!e.shiftKey&&cursor>=0&&addressBox.value.trim()===typed)addressBox.value=matches[cursor].url;
+        hideMatches();$('go').click();
+    }else if(matches.length)pick(e.key==='ArrowDown'?Math.min(cursor+1,matches.length-1):Math.max(-1,cursor-1));
 };
 $('new').onclick=guard(async()=>{
-    draft=true;
+    draft=true;await sites(0);
     $('media').replaceChildren();$('url').value='';
     await dismiss();focusUrl();
 });

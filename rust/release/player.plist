@@ -50,6 +50,37 @@
 				<string>org.matroska.mkv</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Reader documents</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>md</string>
+				<string>markdown</string>
+				<string>jsx</string>
+				<string>sh</string>
+				<string>toml</string>
+				<string>sql</string>
+				<string>swift</string>
+				<string>rb</string>
+				<string>ini</string>
+				<string>yml</string>
+				<string>c</string>
+				<string>yaml</string>
+				<string>go</string>
+				<string>tsx</string>
+				<string>json</string>
+				<string>py</string>
+				<string>rs</string>
+				<string>js</string>
+				<string>css</string>
+				<string>txt</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
 	<string>PLAYER</string>

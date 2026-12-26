@@ -11,9 +11,13 @@ function webLink(raw, address) {
 function externalLinks(app,address,reveal){
     const waiting=[];
     let send;
-    app.on('open-url',(event,raw)=>{
+    const receive=(event,raw)=>{
         event.preventDefault();
-        const url=webLink(raw,address);
+        let url;
+        try{
+            const local=require('./local-html');
+            url=local.candidate(raw)?local.parse(raw):webLink(raw,address);
+        }catch{}
         const item=url?{externalUrl:url}:{notice:'Unsupported or restricted address'};
         if(!send){
             if(waiting.length<8)waiting.push(item);
@@ -21,7 +25,9 @@ function externalLinks(app,address,reveal){
         }
         reveal();
         send(item);
-    });
+    };
+    app.on('open-url',receive);
+    app.on('open-file',receive);
     return deliver=>{
         send=deliver;
         for(const item of waiting.splice(0))send(item);

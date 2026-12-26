@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'nonce-__TOKEN__'; connect-src https: http://127.0.0.1:* http://localhost:* blob:; media-src https: http://127.0.0.1:* http://localhost:* blob:; worker-src blob:; base-uri 'none'; form-action 'none'">
+<style nonce="__TOKEN__">__STYLE__</style>
+<header hidden id="brand">TONFELD &nbsp; <b>PLAYER</b> &nbsp; / &nbsp; NETWORK</header>
+<form id="source"><button hidden id="back" type="button" title="Return to PLAYER (Esc)">‹ LOCAL</button><select hidden id="saved" aria-label="Saved streams"></select><button hidden id="save" type="button" title="Save or remove stream">☆</button><input id="url" aria-label="Stream URL" placeholder="HTTPS stream · HLS / DASH / MP4" maxlength="8192" autocomplete="off" spellcheck="false"><button>▶ OPEN</button><button type="button" id="stop" aria-label="Stop">■</button></form>
+<video id="v" controls playsinline></video>
+<footer><span id="status" role="status">READY</span><select id="quality" aria-label="Video quality"></select><select id="audio" aria-label="Audio track"></select><select id="subs" aria-label="Subtitles"></select><button id="add" title="Add WebVTT subtitles">+ VTT</button></footer>
+<form hidden id="caption"><input aria-label="Subtitle URL" placeholder="WebVTT URL" maxlength="8192"><button>ADD</button></form>
+</html>

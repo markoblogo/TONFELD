@@ -10,3 +10,14 @@ extern void video_control(int);
 Playback snapshot(void);
 void setValue(int,double);
 enum {Seek=1,Volume,Pause,Mute,Speed,Stop,StepBack,StepForward};
+
+// Engine clocks only. Missing clocks are not evidence of zero drift.
+BOOL playerClockDeltaMs(double *value);
+#ifdef TF047_PROBE
+void probeQuality(NSString *capture);
+#endif
+
+#ifdef TF047_ADAPTIVE
+void tfQualityMode(unsigned mode);
+unsigned tfGetQualityMode(void);
+#endif

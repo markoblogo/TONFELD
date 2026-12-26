@@ -7,6 +7,9 @@
 #include <mpv/render_gl.h>
 #include <dlfcn.h>
 #include <stdatomic.h>
+#ifdef TF047_ADAPTIVE
+#include "../r3c/adaptive.inc"
+#endif
 #include <libproc.h>
 #include <sys/resource.h>
 #include "../r2d/measure.h"
@@ -50,12 +53,20 @@ static BOOL fxDirty;
 #ifdef TF_R3
     NSImageView *cpu;
     double deadline,period;
+#if defined(TF_R3C) && !defined(TF_TV_PREVIEW)
+    uint64_t loadSerial;
+    BOOL audioOnly;
+#endif
     int swContent;
 #ifdef TF_R3D
     NSMutableArray *captions;
     NSDictionary *restoreChoices;
 #endif
     BOOL injected,driveLost;
+#endif
+#ifdef TF047_PROBE
+    int probeGeneration;
+    double probeStart;
 #endif
     BOOL compareRun;
 #ifdef TF_R3G
@@ -182,6 +193,24 @@ static double num(mpv_handle *h,const char *key){
     }];
     const int sampleStage=compareRun&&fresh&&loaded?stage:0;
     const int ticket=submitted;
+#ifdef TF047_PROBE
+    // QA only. Read the burned frame number BEFORE this IOSurface can be reused.
+    if(probeGeneration&&fresh&&CACurrentMediaTime()-probeStart<.65){
+        unsigned char *line=malloc(w*4);
+        if(line){
+            int frame=0,light=0;
+            [s->metal getBytes:line bytesPerRow:w*4 fromRegion:MTLRegionMake2D(0,h*190/270,w,1) mipmapLevel:0];
+            for(int j=0;j<9;j++)if(line[4*((55+40*j)*w/480)+1]>127)frame|=1<<j;
+            for(int x=0;x<w;x++)if(line[4*x+1]>15)light++;
+            free(line);
+            int gen=probeGeneration;
+            double origin=probeStart;
+            [drawable addPresentedHandler:^(id<MTLDrawable> d){
+                if(d.presentedTime>origin)fprintf(stderr,"FRAME %d %d %.3f %d\n",gen,frame,1000*(d.presentedTime-origin),light);
+            }];
+        }
+    }
+#endif
     if(qa)[drawable addPresentedHandler:^(id<MTLDrawable> d){
         if(sampleStage>=2 && sampleStage<=3)r2dPresent(sampleStage,ticket,d.presentedTime);
         if(d.presentedTime>0)atomic_fetch_add(&presented,1);
@@ -220,6 +249,14 @@ static double num(mpv_handle *h,const char *key){
 #endif
     driveLost=NO;
     deadline=period=0;
+#if defined(TF_R3C) && !defined(TF_TV_PREVIEW)
+    loadSerial+=2;audioOnly=NO;
+#endif
+#ifdef TF047_PROBE
+    if(getenv("TF_R3C_TEST")&&getenv("TF047_START")){
+        probeStart=CACurrentMediaTime();probeGeneration++;
+    }
+#endif
     pane.hidden=NO;
     if(cpu)for(NSString *key in @[@"vid",@"aid",@"sid",@"start"])
         mpv_set_property_string(mp,key.UTF8String,[key isEqual:@"start"]?"none":"auto");
@@ -231,6 +268,31 @@ static double num(mpv_handle *h,const char *key){
     preroll=YES;seen=loaded=NO;frames=ticks=0;last=gap=ready=0;start=now();
     mpv_set_property_string(mp,"pause","yes");
     host.window.title=[NSString stringWithFormat:@"%@   /   %@", NSProcessInfo.processInfo.processName, path.lastPathComponent];
+#ifdef TF047_PROBE
+    if(getenv("TF_R3C_TEST")&&getenv("TF047_STREAM")){
+        int port=atoi(getenv("TF047_STREAM"));
+        if(port<1024||port>65535){[self fail];return;}
+#ifdef TF047_ADAPTIVE
+        mpv_set_property_string(mp,"demuxer-readahead-secs","3");
+        NSString *endpoint=@"tfabr://screen.ts";
+#else
+        extern int tf_screen_height(unsigned,unsigned,unsigned,unsigned,unsigned,unsigned);
+        unsigned mode=getenv("TF047_TEXT")?1:0;
+        NSMutableString *endpoint=[NSMutableString stringWithFormat:@"http://127.0.0.1:%d/screen.ts",port];
+        for(unsigned i=0;i<3;i++){
+            unsigned a,b,c,budget;
+            const char *row=getenv((const char*[]){"TF047_A","TF047_B","TF047_C"}[i]);
+            if(!row||sscanf(row,"%u,%u,%u,%u",&a,&b,&c,&budget)!=4){[self fail];return;}
+            int selectedHeight=tf_screen_height(a,b,c,budget,720,mode);
+            if(selectedHeight<=0){[self fail];return;}
+            [endpoint appendFormat:@"/%d",selectedHeight];
+        }
+#endif
+        const char *args[]={"loadfile",endpoint.UTF8String,"replace",NULL};
+        if(mpv_command_async(mp,0,args)<0)[self fail];
+        return;
+    }
+#endif
     if(tf_open(mp,path.fileSystemRepresentation)<0)[self fail];
 }
 -(void)control:(int)op {
@@ -249,6 +311,19 @@ static double num(mpv_handle *h,const char *key){
     for(;;){
         mpv_event *e=mpv_wait_event(mp,0);
         if(e->event_id==MPV_EVENT_NONE)break;
+#if defined(TF_R3C) && !defined(TF_TV_PREVIEW)
+        if(e->event_id==MPV_EVENT_GET_PROPERTY_REPLY&&e->error>=0){
+            mpv_event_property *p=e->data;
+            if(e->reply_userdata==loadSerial&&p->format==MPV_FORMAT_DOUBLE&&p->data){
+                double fps=*(double*)p->data;
+                period=fps>=29.9&&fps<=30.1?1/fps:0;
+            }
+            if(e->reply_userdata==loadSerial+1&&p->format==MPV_FORMAT_STRING&&p->data){
+                char *vid=*(char**)p->data;
+                audioOnly=vid&&!strcmp(vid,"no");
+            }
+        }
+#endif
         if(e->event_id==MPV_EVENT_FILE_LOADED){
             loaded=YES;
 #ifdef TF_R3G
@@ -258,8 +333,14 @@ static double num(mpv_handle *h,const char *key){
             if(restoreChoices)[self restoreTracks];
 #endif
 #ifdef TF_R3
+#if defined(TF_R3C) && !defined(TF_TV_PREVIEW)
+            // Do not block the render callback on synchronous player-core queries.
+            mpv_get_property_async(mp,loadSerial,"container-fps",MPV_FORMAT_DOUBLE);
+            mpv_get_property_async(mp,loadSerial+1,"vid",MPV_FORMAT_STRING);
+#else
             double fps=num(mp,"container-fps");
             if(fps>=29.9&&fps<=30.1)period=1/fps;
+#endif
 #endif
         }
         if(e->event_id==MPV_EVENT_END_FILE&&((mpv_event_end_file*)e->data)->error<0){
@@ -269,9 +350,16 @@ static double num(mpv_handle *h,const char *key){
             host.window.title=@"TONFELD   /   Could not play file";
         }
     }
+#if defined(TF_R3C) && !defined(TF_TV_PREVIEW)
+    if(preroll&&loaded&&(seen||audioOnly||now()-start>1)){
+        int play=0;
+        if(mpv_set_property_async(mp,0,"pause",MPV_FORMAT_FLAG,&play)>=0)preroll=NO;
+    }
+#else
     if(preroll&&loaded&&(seen||num(mp,"width")<1||now()-start>1)){
         preroll=NO;mpv_set_property_string(mp,"pause","no");
     }
+#endif
     if(width&&(!NSEqualSizes([pane convertRectToBacking:pane.bounds].size,CGSizeMake(width,height))))[self draw];
 #ifdef TF_R3
     if(!qa && loaded && frames>=10 && getenv("TF_R3_DOCUMENT")){
@@ -458,6 +546,9 @@ BOOL pictureSet(NSString *key,double x){return [active pictureSet:key value:x];}
     mp=tf_create(qa);
 #endif
     if(!mp)return NO;
+#ifdef TF047_ADAPTIVE
+    if(getenv("TF047_STREAM")&&mpv_stream_cb_add_ro(mp,"tfabr",NULL,feedOpen)<0)return NO;
+#endif
 #ifdef TF_R3
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(unmounted:) name:NSWorkspaceDidUnmountNotification object:nil];
     if(getenv("TF_R3_DOCUMENT")){

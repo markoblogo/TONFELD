@@ -11,6 +11,7 @@ fn book(dir: &Path, name: &str, expected: &str) -> Option<serde_json::Value> {
     }
     let valid = |n: &str| {
         !n.starts_with('.')
+            && n.contains('.')
             && !n.contains('/')
             && matches!(
                 n.rsplit('.')
@@ -18,7 +19,7 @@ fn book(dir: &Path, name: &str, expected: &str) -> Option<serde_json::Value> {
                     .unwrap_or("")
                     .to_ascii_lowercase()
                     .as_str(),
-                "txt" | "md" | "markdown"
+                "md" | "markdown" | "jsx" | "sh" | "toml" | "sql" | "swift" | "rb" | "ini" | "yml" | "c" | "yaml" | "go" | "tsx" | "json" | "py" | "rs" | "js" | "css" | "txt" | "ts"
             )
     };
     if name.is_empty() {
@@ -73,7 +74,7 @@ fn book(dir: &Path, name: &str, expected: &str) -> Option<serde_json::Value> {
     if text.trim().is_empty() || text.contains('\0') {
         return None;
     }
-    Some(json!({"key":key,"text":text,"legacy":legacy,"version":version}))
+    Some(json!({"id":root,"key":key,"text":text,"legacy":legacy,"version":version}))
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn tf_book(

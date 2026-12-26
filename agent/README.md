@@ -1,6 +1,8 @@
 # TONFELD Browser MCP
 
-For 0.44.0, use the [bundled executable](../docs/updating.md#native-0440) and keep the enclosing application folder intact.
+For 0.47.0, use the [bundled executable and diagnostic handshake](../docs/updating.md#native-0470) and keep the enclosing application folder intact.
+
+The packaged Rust bridge verifies the eleven worker tools before adding browser_diagnostics. The standalone worker does not advertise this extra tool.
 
 ## Standalone development setup
 

@@ -95,3 +95,26 @@ if(process.isMainFrame&&process.argv.includes('--tonfeld-desktop-media')){
     addEventListener('scroll',hide,true);addEventListener('resize',hide);
     addEventListener('blur',hide);
 }
+
+// Capture public embed IDs at DOM readiness even while third-party frames load.
+if(process.isMainFrame&&/^(www\.)?yaplakal\.(com|ru)$/.test(location.hostname)){
+    addEventListener('DOMContentLoaded',()=>{
+        const ids=Array.from(document.querySelectorAll('div[rel="yapfiles"]')).slice(0,12)
+            .map(el=>el.id.match(/^yfp-\d+-([\w-]{6,80})$/)?.[1]).filter(Boolean);
+        if(ids.length)ipcRenderer.send('tf:yap-embeds',location.href,ids);
+    },{once:true});
+}
+
+// Do not wait for third-party subframes or lazy player initialization.
+if(process.isMainFrame&&process.argv.includes('--tonfeld-desktop-media')&&
+   /(^|\.)(pikabu\.ru|fishki\.net|9gag\.com|linkedin\.com|facebook\.com|twitter\.com|x\.com)$/.test(location.hostname)){
+    addEventListener('DOMContentLoaded',()=>{
+        const list=new Set();
+        for(const n of document.querySelectorAll('video,video source,link[itemprop="contentUrl"],meta[property^="og:video"]')){
+            const src=n.currentSrc||n.src||n.href||n.content;
+            if(src?.startsWith('https://')&&src.length<8192&&/\.(mp4|webm|m3u8|mpd)(?:[?#]|$)/i.test(src))list.add(src);
+            if(list.size===20)break;
+        }
+        if(list.size)ipcRenderer.send('tf:video-sources',location.href,[...list]);
+    },{once:true});
+}

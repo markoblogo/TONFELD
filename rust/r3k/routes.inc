@@ -5,15 +5,21 @@
     if(readerMini&&!self.full&&!compact)[self mini];
 }
 -(void)showBook:(id)sender {
+#ifdef TF047_NETWORK
+    [self closeNetwork];
+#endif
     if(floatingVideo)[self leavePip];
     if(!board.hidden)[self hideShelf];
     if(!reading.hidden){[self closeBook:nil];return;}
     readerMini=compact;if(compact)[self mini];
     [self showDeck:YES];reading.frame=window.contentView.bounds;reading.hidden=NO;
-    if(reading.prefs[@"root"]&&reading.prefs[@"id"])[reading fetch:reading.prefs[@"root"] file:@"" identity:reading.prefs[@"id"]];
+    if(![sender isKindOfClass:NSString.class]&&reading.prefs[@"root"]&&reading.prefs[@"id"])[reading fetch:reading.prefs[@"root"] file:@"" identity:reading.prefs[@"id"]];
 }
 #include "../r6a1/link.inc"
 -(void)online:(NSMenuItem*)item{
+#ifdef TF047_NETWORK
+    [self closeNetwork];
+#endif
     BOOL browser=item.tag==3;
     if(!browser&&service.running)return;
     [self closeBook:nil];

@@ -45,6 +45,7 @@ app.whenReady().then(async()=>{
  const home='https://www.youtube.com/';
  Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'TONFELD TV',submenu:[
     {label:'На главную YouTube',accelerator:'CmdOrCtrl+Shift+H',click:()=>{if(active)wc.loadURL(home).catch(()=>{})}},
+    {label:'Open Network Stream in PLAYER…',accelerator:'CmdOrCtrl+Shift+U',visible:fs.existsSync(path.join(__dirname,'../Browser/network.cjs'))&&require('../Browser/network.cjs').available(),click:()=>require('../Browser/network.cjs').menu(active?wc:null)},
     {role:'reload'},{role:'close'}]},{role:'editMenu'},{role:'viewMenu'}]));
  const url=qa?'https://www.youtube.com/watch?v=aqz-KE-bpKQ':home;
  async function load(){

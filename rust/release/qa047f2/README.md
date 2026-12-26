@@ -1,0 +1,5 @@
+# F.2 managed VOD probe
+
+Build the isolated F.1 Preview with TF047_PROBE and TF047_ADAPTIVE. Run from a fresh private staging directory with pair/, home/tmp and a short local flash.mkv. Only run run.py after operator confirmation as it enables audio inside the test player. Use the F.1 clips.py fixtures for switch.py auto. Run web.py hls dash, then check.py on the resulting case logs. No installation or profile migration.
+
+The adapter accepts only the pinned Shaka Angel One samples. HLS uses a clear fMP4 media playlist with EXT-X-MAP. Static DASH uses SegmentBase, sidx and verified HTTP 206 ranges. Two video fragments are remuxed to TS without transcoding on loopback. Auto starts at 360p. The probe selects Keep Text Sharp from the native menu while playing, then the second segment is requested at 480p. The first request has a bounded prefetch barrier. The separate F.1 ladder checks all three modes. No generic URL handler, live window, DRM, external audio rendition or claim of internet throughput calibration.

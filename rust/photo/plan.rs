@@ -21,6 +21,7 @@ pub struct Document {
 pub enum Target {
     Preview,
     Png,
+    #[cfg_attr(not(test), allow(dead_code, reason = "The geometry bridge only requests preview and PNG plans"))]
     Jpeg { matte: Option<[u8; 3]> },
 }
 #[derive(Debug, PartialEq, Eq)]

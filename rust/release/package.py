@@ -8,7 +8,7 @@ here = Path(__file__).resolve().parent
 repo = here.parents[1]
 app = repo/'app'
 work, python, yt = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
-version, build = (here/'VERSION').read_text().strip(), '620'
+version, build = (here/'VERSION').read_text().strip(), (here/'BUILD').read_text().strip()
 kit = work/'stage/TONFELD R6-D'
 kit.mkdir(parents=True)
 player = kit/'TONFELD PLAYER R6-D.app/Contents'
@@ -97,7 +97,7 @@ link(kit/'MCP/Studio/app',kit/'Sources')
 for role in ['Browser','Sources','MCP/Browser/app']:
     link(kit/role/'native/runtime/darwin-arm64',media)
     link(kit/role/'native/bin',browser/'Resources/native')
-run(node,here/'bundle.cjs',kit,cwd=repo)
+run(node,here/'bundle.cjs',kit,work/'inputs-sealed.jsonl',cwd=repo)
 run('bash',here/'native.sh',native,media/'lib')
 studio=kit/'Sources/src/studio-prototype'
 run(node,here/'studio_bundle.cjs',studio)
@@ -126,9 +126,10 @@ parts = {
 }
 for name,path in parts.items():
     copy(native/name,path)
-for binary in (parts['tonfeld-photo'], parts['review.node'],
+for binary in (player/'MacOS/PLAYER', parts['tonfeld-photo'], parts['review.node'],
                kit/'Browser/src/main/native/mpv_addon.node',
                kit/'Sources/src/main/native/mpv_addon.node'):
+    run('codesign','--remove-signature',binary)
     run('strip','-S',binary)
     sign(binary)
 copy(native/'browser-jobs',kit/'MCP/Browser/app/tonfeld-jobs')
@@ -136,7 +137,7 @@ for contents in [browser,player]:
     path=contents/'Info.plist'
     info=plistlib.loads(path.read_bytes())
     if contents==browser:
-        info.pop('CFBundleDocumentTypes',None)
+        info['CFBundleDocumentTypes']=[dict(CFBundleTypeName='HTML Document',CFBundleTypeRole='Viewer',LSHandlerRank='Alternate',LSItemContentTypes=['public.html'],CFBundleTypeExtensions=['html','htm'])]
         info.update(CFBundleIdentifier='local.tonfeld.r6d.browser',CFBundleName='TONFELD Browser',
                     CFBundleDisplayName='TONFELD Browser',CFBundleExecutable='Electron',
                     CFBundleURLTypes=[dict(CFBundleURLName='TONFELD Browser',CFBundleURLSchemes=['http','https'])])
@@ -148,10 +149,14 @@ for contents in [browser,player]:
 (kit/'build.json').write_text(json.dumps(dict(version=version,build=build,
     components={str(p.relative_to(kit)):digest(p) for p in parts.values()}),indent=2))
 (kit/'README.txt').write_text('Local candidate. Keep all three apps and supporting folders together.\n')
+run('bash',here.parent/'network/stage.sh',kit)
+(player/'Resources/network-embedded').touch()
 run('bash',here/'tv046.sh',kit)
 run(sys.executable,'-B',here/'seal046.py',kit)
 archive=work/f'TONFELD-{version}-{build}-arm64.zip'
 if archive.exists():
     sys.exit('Archive already exists')
 run('zip','-1qry',archive,kit.name,cwd=kit.parent)
+from icon046 import verify_zip
+verify_zip(archive)
 (work/(archive.name+'.sha256')).write_text(digest(archive)+'  '+archive.name+'\n')

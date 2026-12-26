@@ -51,6 +51,7 @@ rust/r4c/src/main.rs
 rust/r4c/src/transfer.rs
 rust/r5a/Cargo.toml
 rust/r5a/schema.json
+rust/r5a/src/diagnostics.rs
 rust/r5a/src/main.rs
 rust/r5d2/schema.json
 rust/r6a1/legacy.h
@@ -77,10 +78,12 @@ rust/release/src/Browser/browser-host.js
 rust/release/src/Browser/browser-preload.js
 rust/release/src/Browser/entry.js
 rust/release/src/Browser/external-links.js
+rust/release/src/Browser/local-html.js
 rust/release/src/Browser/launch.js
 rust/release/src/Browser/package.json
 rust/release/src/Browser/panel/browser.mjs
 rust/release/src/Browser/panel/index.html
+rust/release/src/Browser/panel/start.css
 rust/release/src/Browser/player.cjs
 rust/release/src/Browser/src/browser/context-actions.js
 rust/release/src/Browser/src/browser/desktop.js

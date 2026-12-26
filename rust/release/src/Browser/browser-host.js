@@ -24,6 +24,8 @@ if(qa&&process.argv.includes('--diagnose-login')){
         wc.on('console-message',event=>{if(event.level==='error')log('console-error')});
     });
 }
+const localHTML=require('./local-html');
+localHTML.register(require('electron').protocol);
 let arm;
 const hostPath = path.join(__dirname,'panel','index.html');
 let win, desktop, closing;
@@ -45,6 +47,9 @@ async function command(event,data) {
     switch (data.action) {
         case 'spaces': case 'control': return desktop.command(data);
         case 'visible': desktop.visible = !!data.show; desktop.layout(); return true;
+        case 'navigate':
+            if(localHTML.candidate(data.url))return {tab:await localHTML.openLocal(desktop,data.url)};
+            return desktop.command(data);
         case 'restore':
             desktop.opened=true;
             acceptLinks(desktop.shortcut);
@@ -86,8 +91,16 @@ const Desktop=guarded(downloadable(personal(require('./src/browser/desktop').Des
     win.on('resize',()=>desktop.layout());
     win.once('ready-to-show',reveal);
     win.on('close',e=>{if(closing!=='done'){e.preventDefault();if(!closing)app.quit();}});
+    const network=require('./network.cjs');
+    if(network.available())desktop.openNetwork=raw=>network.start(raw);
     Menu.setApplicationMenu(Menu.buildFromTemplate([
         {label:'Browser',submenu:[{label:'PLAYER',accelerator:'Cmd+Shift+P',click:()=>activatePeer().catch(()=>desktop.notice="PLAYER unavailable")},{role:'hide'},{role:'quit'}]},
+        {label:'File',submenu:[{label:'Open Network Stream in PLAYER…',accelerator:'CmdOrCtrl+Shift+U',
+            visible:network.available(),click:()=>network.menu(desktop.tabs.get(desktop.selected)?.wc)},
+            {label:'Open HTML…',accelerator:'CmdOrCtrl+O',click:async()=>{
+            const result=await require('electron').dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'HTML',extensions:['html','htm']}]});
+            if(!result.canceled&&result.filePaths.length)desktop.shortcut({externalUrl:result.filePaths[0]});
+        }}]},
         {role:'editMenu'},{role:'windowMenu'}
     ]));
 

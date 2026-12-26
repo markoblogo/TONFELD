@@ -42,6 +42,10 @@ enum {Browse=10,Prev,Back,Play,Forward,Next,Halt,Rate,Sound,Mini,Full,Queue,Go,P
 #import "../r6a2/vinyl.h"
 extern NSDictionary *tfCaption(NSInteger);
 #endif
+#ifdef TF047_NETWORK
+#import "../network/Pane.h"
+#import "../network/Relay.h"
+#endif
 @interface Shell:NSObject<NSApplicationDelegate,NSWindowDelegate,NSTextFieldDelegate,NSTableViewDelegate,NSTableViewDataSource> {
 #ifdef TF_R3F
 #ifdef TF_R3G
@@ -115,13 +119,19 @@ extern NSDictionary *tfCaption(NSInteger);
     NSTimer *sleepAlarm;
     NSArray<NSString*> *files;
     NSInteger index;
+#ifdef TF047_NETWORK
+    TFNetworkPane *networkPane;
+    NSString *networkDir;
+    BOOL networkMini;
+#endif
     BOOL attached,compact,transition,advanced,testing,fitNext;
     NSRect normal;
     NSTimer *timer;
     Playback state;
+    NSString *quickTimeInput;
 #ifdef TF_R3E
     BOOL profileOK,bound,available,gif;
-    double seekUntil,seekTarget,lastFlush,messageUntil;
+    double deferSnapshotUntil,seekUntil,seekTarget,lastFlush,messageUntil;
     NSString *message;
 #endif
     NSUInteger revision;
@@ -269,6 +279,10 @@ extern NSDictionary *tfCaption(NSInteger);
 #include "../r3k/routes.inc"
 #endif
 -(void)load:(NSInteger)i {
+#ifdef TF047_NETWORK
+    [self closeNetwork];
+#endif
+
 #ifdef TF_R3K
     if(service.running){[self notice:@"Return from online playback first"];return;}
     [self closeBook:nil];
@@ -285,7 +299,7 @@ extern NSDictionary *tfCaption(NSInteger);
 #endif
     [self pictureAction:@"Reset Picture"];
 #endif
-    [self savePlaces];bound=available=NO;seekUntil=messageUntil=0;
+    quickTimeInput=nil;[self savePlaces];bound=available=NO;deferSnapshotUntil=seekUntil=messageUntil=0;
 #endif
 #ifdef TF_R3F
     currentKey=queueKeys[i];recorded=NO;
@@ -338,7 +352,7 @@ extern NSDictionary *tfCaption(NSInteger);
             }];break;}
         case Prev:[self load:index-1];break;
         case Next:[self load:repeatQueue&&index+1==files.count?0:index+1];break;
-        case Back:case Forward:[self go:MIN(state.duration,MAX(0,state.time+(sender.tag==Back?-5:5)))];break;
+        case Back:case Forward:[self stepSeconds:sender.tag==Back?-5:5];break;
         case Play:
 #ifdef TF_R3F
             if(!files.count){[self installQueue:shelf.data[@"queue"] start:0];break;}
@@ -360,7 +374,7 @@ extern NSDictionary *tfCaption(NSInteger);
             if(!seek.dragging)[self go:seek.doubleValue];
             break;
         case Go:
-            entry.stringValue=clockText(state.time);entry.hidden=NO;buttons[@(Go)].hidden=YES;
+            quickTimeInput=nil;entry.stringValue=clockText(state.time);entry.hidden=NO;buttons[@(Go)].hidden=YES;
             [window makeFirstResponder:entry];[entry selectText:nil];break;
         case Mini:[self mini];break;
         case Full:
@@ -383,10 +397,21 @@ extern NSDictionary *tfCaption(NSInteger);
             [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0,0) inView:sender];break;}
     }
 }
+-(double)transportTime{
+#ifdef TF_R3E
+    if(seekUntil>NSProcessInfo.processInfo.systemUptime)return seekTarget;
+#endif
+    return state.time;
+}
+-(void)stepSeconds:(NSInteger)delta{
+    if(state.ready&&state.duration>0)[self go:MIN(state.duration,MAX(0,self.transportTime+delta))];
+}
 -(void)controlTextDidEndEditing:(NSNotification*)n{
     entry.hidden=YES;buttons[@(Go)].hidden=NO;
     if([n.userInfo[@"NSTextMovement"] integerValue]!=NSReturnTextMovement)return;
-    NSString *s=entry.stringValue;
+    [self submitTime:entry.stringValue];
+}
+-(void)submitTime:(NSString*)s{
     BOOL relative=[s hasPrefix:@"+"]||[s hasPrefix:@"-"];
     NSArray *parts=[(relative?[s substringFromIndex:1]:s) componentsSeparatedByString:@":"];
     if(parts.count>3)return;
@@ -395,13 +420,22 @@ extern NSDictionary *tfCaption(NSInteger);
         if(!part.length||[part rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet.invertedSet].location!=NSNotFound||(i++&&part.integerValue>=60)){NSBeep();return;}
         t=t*60+part.doubleValue;
     }
-    if(relative)t=state.time+([s hasPrefix:@"-"]?-t:t);
+    if(relative)t=self.transportTime+([s hasPrefix:@"-"]?-t:t);
     [self go:MIN(state.duration,MAX(0,t))];
 }
 #ifdef TF_R3J
 #include "../r3j/system.inc"
 #endif
 -(void)refresh {
+#ifdef TF047_NETWORK
+    if(networkPane)return;
+#endif
+
+#ifdef TF_R3E
+    // Keep the main queue available for the render callback during a paused seek.
+    // snapshot() issues synchronous libmpv property reads.
+    if(state.paused&&NSProcessInfo.processInfo.systemUptime<deferSnapshotUntil)return;
+#endif
     state=snapshot();
 #ifdef TF_R3J
 #ifdef TF_R3K
@@ -448,7 +482,7 @@ extern NSDictionary *tfCaption(NSInteger);
     if(self.full&&!transition){
 #endif
         BOOL idle=NSProcessInfo.processInfo.systemUptime-lastMotion>2;
-        BOOL activeControls=seek.dragging||gain.dragging||!entry.hidden||window.attachedSheet;
+        BOOL activeControls=quickTimeInput||seek.dragging||gain.dragging||!entry.hidden||window.attachedSheet;
         [self showDeck:!idle||activeControls||!state.video||state.paused||!state.ready];
     }
     if(state.eof&&!advanced&&files.count&&(index+1<files.count||repeatQueue)){advanced=YES;[self load:index+1<files.count?index+1:0];return;}
@@ -479,8 +513,8 @@ extern NSDictionary *tfCaption(NSInteger);
     if(messageUntil>NSProcessInfo.processInfo.systemUptime)info.stringValue=message;
 #endif
     if(!seek.dragging){
-        seek.maxValue=MAX(.01,state.duration);seek.doubleValue=state.time;
-        buttons[@(Go)].title=clockText(state.time);
+        seek.maxValue=MAX(.01,state.duration);seek.doubleValue=self.transportTime;
+        buttons[@(Go)].title=quickTimeInput?[quickTimeInput stringByAppendingString:@"_"]:clockText(self.transportTime);
     }
     end.stringValue=clockText(state.duration);
     seek.enabled=on&&state.duration>0;
@@ -508,7 +542,14 @@ extern NSDictionary *tfCaption(NSInteger);
         KeyButton *b=buttons[k];b.lit=b.tag==Play?on&&!state.paused:b.tag==Mini?compact:b.tag==Full?self.full:state.muted;b.needsDisplay=YES;
     }
 }
+-(void)windowDidResignKey:(NSNotification*)note{
+    if(note.object==window)quickTimeInput=nil;
+}
 -(NSEvent*)key:(NSEvent*)e {
+#ifdef TF047_NETWORK
+    if(networkPane){if(e.keyCode==53&&e.window==window){[self closeNetwork];return nil;}return e;}
+#endif
+
 #ifdef TF_R3K
     if(!reading.hidden&&!window.attachedSheet){
         if(e.keyCode==53){[self closeBook:nil];return nil;}
@@ -516,7 +557,31 @@ extern NSDictionary *tfCaption(NSInteger);
         return e;
     }
 #endif
-    if(window.attachedSheet||!entry.hidden||!window.keyWindow)return e;
+    if(window.attachedSheet||!entry.hidden||!window.keyWindow){quickTimeInput=nil;return e;}
+    // G accepts timecodes directly. Clicking the clock still uses the full field editor.
+    if(quickTimeInput){
+        if((e.modifierFlags&NSEventModifierFlagCommand)&&e.keyCode==9){
+            quickTimeInput=nil;
+            [self action:buttons[@(Go)]];
+            [entry.currentEditor paste:nil];return nil;
+        }
+        NSString *c=e.charactersIgnoringModifiers;
+        if(e.keyCode==36||e.keyCode==76){
+            NSString *value=quickTimeInput;quickTimeInput=nil;
+            if(value.length)[self submitTime:value];
+            return nil;
+        }
+        if(e.keyCode==53){quickTimeInput=nil;return nil;}
+        if(e.keyCode==51){
+            if(quickTimeInput.length)quickTimeInput=[quickTimeInput substringToIndex:quickTimeInput.length-1];
+            return nil;
+        }
+        if(c.length==1&&[@"0123456789:+-" containsString:c]){
+            if(quickTimeInput.length<12)quickTimeInput=[quickTimeInput stringByAppendingString:c];
+            return nil;
+        }
+        quickTimeInput=nil;
+    }
 #ifdef TF_R3F
     if(!board.hidden && e.keyCode==53){[self hideShelf];return nil;}
     if(!board.hidden && window.firstResponder==search.currentEditor && search.currentEditor){
@@ -559,11 +624,18 @@ extern NSDictionary *tfCaption(NSInteger);
         else return e;
         return nil;
     }
+    if((e.keyCode==123||e.keyCode==124)&&(e.modifierFlags&NSEventModifierFlagShift)){
+        [self stepSeconds:e.keyCode==123?-10:10];return nil;
+    }
+    if(e.keyCode==5&&buttons[@(Go)].enabled){
+        quickTimeInput=@"";buttons[@(Go)].title=@"_";return nil;
+    }
     int op=0;
     switch(e.keyCode){
         case 49:op=Play;break;case 123:op=Back;break;case 124:op=Forward;break;
 #ifdef TF_R3D
 #ifdef TF_R3E
+        case 115:[self restartFromBeginning];return nil;
         case 11:[self mark:llround(state.time*1000) remove:NO];return nil;
         case 38:case 40:if(state.ready)[self chapterStep:e.keyCode==38?-1:1];return nil;
         case 35:op=Places;break;
@@ -684,6 +756,9 @@ extern NSDictionary *tfCaption(NSInteger);
     [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
     window.title=@"TONFELD 0.46-F";
 #endif
+#ifdef TF047_NETWORK
+    networkDir=dir;
+#endif
     profileOK=places_init(dir.fileSystemRepresentation);
     KeyButton *places=[KeyButton new];places.bordered=NO;places.tag=Places;places.title=@"B";places.glyph=@"bookmark";
     places.toolTip=@"Chapters and bookmarks (P)";[places setAccessibilityLabel:places.toolTip];
@@ -716,6 +791,9 @@ extern NSDictionary *tfCaption(NSInteger);
     [self setupLibraryTools];
 #ifdef TF_R3K
     [self setupModes:dir];
+#ifdef TF047_NETWORK
+    [sourceMenu addItemWithTitle:@"Network Stream…" action:@selector(networkStream:) keyEquivalent:@""].target=self;
+#endif
 #endif
     if(testing&&getenv("TF_R3J_BATCH")){
         formatBatch=[@(getenv("TF_R3J_BATCH")) componentsSeparatedByString:@"\n"];
@@ -741,6 +819,12 @@ extern NSDictionary *tfCaption(NSInteger);
     else
 #endif
     if(files.count)[self load:0];else [self mini];
+#ifdef TF047_PROBE
+    if(testing&&getenv("TF047_START")){
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,800*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self load:0];});
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,1600*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[NSApp terminate:nil];});
+    }
+#endif
     window.acceptsMouseMovedEvents=YES;
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskMouseMoved|NSEventMaskLeftMouseDown|NSEventMaskKeyDown handler:^NSEvent*(NSEvent *e){
         if(e.window==self->window&&self.full){
@@ -755,6 +839,19 @@ extern NSDictionary *tfCaption(NSInteger);
         [self refresh];if(self->testing)[self probe];
     }];
     [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+#ifdef TF047_NETWORK
+    tfListen(^(NSString *url){
+        if(!self->networkPane)[self networkStream:nil];
+        [self->networkPane receive:url];
+        [self->window makeKeyAndOrderFront:nil];
+        [NSApp activateIgnoringOtherApps:YES];
+        if(getenv("TF047I_CHECK"))fprintf(stderr,"HANDOFF %d %ld\n",getpid(),(long)self->window.windowNumber);
+    });
+    if([NSProcessInfo.processInfo.arguments containsObject:@"--network-stdin"] || getenv("TF047H_CHECK")){
+        NSMenu *file=[NSApp.mainMenu itemWithTitle:@"File"].submenu;
+        [file performActionForItemAtIndex:[file indexOfItemWithTitle:@"Open Network Stream…"]];
+    }
+#endif
 #ifdef TF_046F
     if(getenv("TF046_CHECK")){
         [self online:[sourceMenu itemWithTag:4]];
@@ -771,6 +868,9 @@ extern NSDictionary *tfCaption(NSInteger);
 #include "../r3d/probe.inc"
 #endif
 -(void)probe{
+#if defined(TF047_ADAPTIVE) && defined(TF047_PROBE)
+    if(getenv("TF047_STREAM")&&getenv("TF047_INTERACTIVE"))return;
+#endif
     if(NSProcessInfo.processInfo.systemUptime-start>10){
         fprintf(stderr,"FAILED %d ready=%d paused=%d position=%.3f visible=%d\n",
             phase,!!state.ready,!!state.paused,state.time,!!window.visible);
@@ -779,6 +879,10 @@ extern NSDictionary *tfCaption(NSInteger);
 #endif
         [NSApp terminate:nil];return;
     }
+#ifdef TF047_PROBE
+#include "../release/qa047f2/probe.inc"
+#include "../release/qa047f/probe.inc"
+#endif
     if(transition)return;
 #ifdef TF_R6B
     if(getenv("TF_R6C_VOLUME")){
@@ -870,7 +974,12 @@ extern NSDictionary *tfCaption(NSInteger);
 #endif
     return YES;
 }
--(void)applicationWillTerminate:(NSNotification*)note{attached=NO;[timer invalidate];
+-(void)applicationWillTerminate:(NSNotification*)note{
+#ifdef TF047_NETWORK
+    if(tfEndpoint)unlink(tfAddress.sun_path);
+    [networkPane detach];networkPane=nil;
+#endif
+attached=NO;[timer invalidate];
 #ifdef TF_R6A2
     [self stopIntegrations];
 #endif
@@ -893,6 +1002,9 @@ extern NSDictionary *tfCaption(NSInteger);
     video_stop();}
 @end
 int main(void){@autoreleasepool{
+#ifdef TF047_NETWORK
+    int claim=tfClaim();if(claim>=0)return claim;
+#endif
     setlocale(LC_NUMERIC,"C");
     NSApplication *app=NSApplication.sharedApplication;
     [app setActivationPolicy:NSApplicationActivationPolicyRegular];
