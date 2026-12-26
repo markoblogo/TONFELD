@@ -50,7 +50,11 @@ jobs:
       - name: Package from source and test fresh extraction
         run: |
           work=$(mktemp -d)
+          # Only this disposable extraction runs on the hosted runner.
+          export TF_CI_HOST_BUILD=1
+          echo "Native smoke host $(sw_vers -productVersion), public minimum 27.2"
           export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/src"
           "$(uv python find 3.11.15)" -B rust/release/package.py "$work" "$(uv python find 3.11.15)" "$RUNNER_TEMP/yt-dlp_macos"
+          xcrun vtool -show-build "$work/stage/TONFELD R6-D/TONFELD PLAYER R6-D.app/Contents/MacOS/PLAYER"
           bash rust/release/verify.sh "$work"
           cat "$work"/*.zip.sha256 >> "$GITHUB_STEP_SUMMARY"
