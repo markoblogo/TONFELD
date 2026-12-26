@@ -1,3 +1,5 @@
+#[cfg(feature = "bundle")]
+mod diagnostics;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -229,6 +231,11 @@ impl Bridge {
             "ping" if self.worker.is_some() => {}
             "tools/call" if self.ready => {
                 let p = &v["params"];
+                #[cfg(feature = "bundle")]
+                if p["name"] == "browser_diagnostics" {
+                    let result = diagnostics::result(p.get("arguments"), self.expected.len());
+                    return emit(&json!({"jsonrpc":"2.0","id":id,"result":result}));
+                }
                 if !self.expected.iter().any(|t| t["name"] == p["name"]) {
                     return reject(&id, "UNKNOWN_TOOL");
                 }
@@ -298,6 +305,11 @@ impl Bridge {
                 && v["result"]["nextCursor"].is_null();
             if !self.ready {
                 return reject(&task.id, "SCHEMA_MISMATCH");
+            }
+            // Append the local probe only after the pinned worker schema matches.
+            #[cfg(feature = "bundle")]
+            if let Some(tools) = v["result"]["tools"].as_array_mut() {
+                tools.push(diagnostics::tool());
             }
         }
         v["id"] = task.id;

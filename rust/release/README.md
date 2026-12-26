@@ -1,8 +1,8 @@
-# Native Mac development build 0.46.0 (620)
+# Native Mac development build 0.47.0 (626)
 
 Build 613 is the published 0.42.0 package. Use its tagged checkout to reproduce the historical procedure.
 
-This checkout builds PLAYER, Browser, TV, standalone Browser and Studio MCP entry points and local test ZIP. The previous installed applications, private archives and test profiles are not inputs. Existing R6-D application identifiers, folder names and storage keys are retained for compatibility. The legacy release workflow excludes v0.42.0, v0.44.0 and v0.46.0. Use the [native checklist](../../docs/releases/native-0420.md) to verify build 613. A fresh build has different hashes and requires a separate review.
+This checkout builds PLAYER, Browser, TV, standalone Browser and Studio MCP entry points and local test ZIP. The previous installed applications, private archives and test profiles are not inputs. Existing R6-D application identifiers, folder names and storage keys are retained for compatibility. The legacy release workflow excludes v0.42.0, v0.44.0, v0.46.0 and v0.47.0. Use the [native checklist](../../docs/releases/native-0420.md) to verify build 613. A fresh build has different hashes and requires a separate review.
 
 Use an Apple Silicon Mac with a desktop session, Xcode tools, Homebrew, Node with headers and license, rustup and uv. The workflow in .github/workflows/native-mac.yml is the reference clean build. Run from the repository root.
 
@@ -43,10 +43,22 @@ Use a dedicated absolute path on Work for the parent. Smoke diagnostics measure 
 
 For focus sampling compile focus.swift with swiftc. Pass an absent stop-file path, wait for ready, then create the stop file after shutdown. The three counters measure samples, foreground PID changes and samples with a TONFELD R6-D application active. Ensure the monitor covers the whole run. No window names or typed input are collected.
 
-## Build 620 distribution
+## Build 626 distribution
+
+Use the [0.47.0 checklist](../../docs/releases/native-0470.md) for the installer, source kit and release checks.
+
+## Historical build 620 distribution
 
 Use the [0.46.0 checklist](../../docs/releases/native-0460.md). A clean CI build tests the current source. Only the pinned installer assets carry the accepted hashes.
 
 ## Build 616 distribution
 
 The development ZIP contains the paired runtime. The [release checklist](../../docs/releases/native-0440.md) covers the separate reviewed installer, license notices, source archives and GitHub verification. The local rehearsal generator only supports private test roots. The final packaging script adds the interactive installer path.
+
+### Local icon builds
+
+Build 622 was an icon preview. Historical release locks and the published 620 installer remain immutable. Keep the approved Player.icns, Browser.icns and TV.icns in icons/. seal046.py uses icon046.py before signing. Both the raw runtime ZIP and the extracted kit must match these resources. To rehearse the installer, run from rust/release:
+
+    python3 installer/preview_icons.py /path/to/TONFELD-0.46.0-mac.zip /path/to/TONFELD-0.46.0-622-arm64.zip /new/output/directory
+
+The generated preview ZIP and DMG accept only --test-root under /private/tmp/tf-r6f4-*/Applications. Do not distribute as the public release.

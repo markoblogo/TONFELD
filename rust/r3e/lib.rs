@@ -157,3 +157,5 @@ mod extract;
 #[cfg(feature = "collection")]
 #[path = "../r3k/books.rs"]
 mod books;
+
+pub mod quality;

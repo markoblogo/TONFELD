@@ -32,6 +32,10 @@ function snapshot(prefix,desktop) {
     for(const n of document.querySelectorAll('meta[property="og:audio"],meta[property="og:audio:url"],meta[property="og:video:secure_url"],meta[property="og:video"]')){
         if(n.getAttribute('property').startsWith('og:audio')||/\.(mp3|wav|m4a|mp4|webm|mov)([?#]|$)/i.test(n.content))asset(n,n.content,'Post · '+n.getAttribute('property').slice(3));
     }
+    if(desktop)for(const n of document.querySelectorAll('video source[src],link[itemprop="contentUrl"]')){
+        const src=n.src||n.href;
+        if(/\.(mp4|webm|mpd|m3u8)([?#]|$)/i.test(src))asset(n,src,'Video · '+new URL(src).hostname);
+    }
     const images=[...document.images].filter(n=>n.naturalWidth>=120&&n.naturalHeight>=80).sort((a,b)=>{
         const score=n=>n.naturalWidth*n.naturalHeight*(n.closest('article,main')?10:1)*(n.getBoundingClientRect().bottom>0&&n.getBoundingClientRect().top<innerHeight?4:1);
         return score(b)-score(a);
@@ -51,7 +55,18 @@ function snapshot(prefix,desktop) {
         if(n.getClientRects().length && !n.disabled)add(n,null,n.tagName.toLowerCase(),n.getAttribute('aria-label')||n.innerText);
     }
     globalThis.tfRefs=nodes;
-    return {title:document.title.slice(0,150),items};
+    const info={title:document.title.slice(0,150),items};
+    if(desktop&&/^(www\.)?yaplakal\.(com|ru)$/.test(location.hostname)){
+        const ids=new Set();
+        for(const node of document.querySelectorAll('div[rel="yapfiles"],iframe[src]')){
+            let code=node.id.match(/^yfp-\d+-([a-zA-Z0-9_-]+)$/)?.[1];
+            if(!code&&node.src?.startsWith('https://api.yapfiles.ru/get_player/'))code=new URL(node.src).searchParams.get('v');
+            if(code&&/^[a-zA-Z0-9_-]{6,80}$/.test(code))ids.add(code);
+            if(ids.size>=12)break;
+        }
+        info.yap=[...ids];
+    }
+    return info;
 }
 async function interact(id,action,time){
     const row=globalThis.tfRefs?.get(id);
@@ -67,9 +82,28 @@ async function interact(id,action,time){
     if(!(n instanceof HTMLMediaElement))throw Error('NOT_MEDIA');
     if(action==='play')await n.play();
     if(action==='pause')n.pause();
-    if(action==='seek'){if(!Number.isFinite(time)||time<0)throw Error('INVALID_TIME');n.currentTime=time;
-        for(let i=0;i<80&&n.seeking;i++)await new Promise(r=>setTimeout(r,50));
-        if(n.seeking||Math.abs(n.currentTime-time)>0.5)throw Error('SEEK_UNAVAILABLE');
+    if(action==='seek'){if(!Number.isFinite(time)||time<0)throw Error('INVALID_TIME');
+        const src=n.currentSrc;
+        if(row.url&&src&&row.url!==src)throw Error('STALE_REFERENCE');
+        const pending=globalThis.tfPendingSeeks??=new WeakMap();
+        pending.get(n)?.('STALE_REFERENCE');
+        await new Promise((resolve,reject)=>{
+            const finish=reason=>{
+                clearTimeout(timer);
+                for(const name of ['seeked','error','emptied'])n.removeEventListener(name,done);
+                pending.delete(n);
+                if(reason)reject(Error(reason));else resolve();
+            };
+            const done=e=>{
+                if(!n.isConnected||n.currentSrc!==src)return finish('STALE_REFERENCE');
+                if(e?.type==='seeked'&&n.seeking)return;
+                finish(e?.type==='error'||e?.type==='emptied'||n.seeking||Math.abs(n.currentTime-time)>.5?'SEEK_UNAVAILABLE':null);
+            };
+            const timer=setTimeout(()=>finish('SEEK_UNAVAILABLE'),4000);
+            pending.set(n,finish);
+            for(const name of ['seeked','error','emptied'])n.addEventListener(name,done);
+            try{n.currentTime=time;if(!n.seeking)done();}catch{finish('SEEK_UNAVAILABLE');}
+        });
     }
     return {time:n.currentTime,paused:n.paused};
 }
@@ -109,7 +143,8 @@ class Browser {
         const [width,height]=this.host.getContentSize();
         for(const t of this.tabs.values()){
             const show=this.visible && !this.covered && this.selected===t.id;
-            t.view.setBounds({x:4,y:94,width:Math.max(1,width-8),height:Math.max(1,height-122)});
+            const inset=this.suggestHeight||0;
+            t.view.setBounds({x:4,y:94+inset,width:Math.max(1,width-8),height:Math.max(1,height-122-inset)});
             t.view.setVisible(show);
             t.wc.setAudioMuted((!show&&!t.background)||!!t.muted);
         }
@@ -226,6 +261,7 @@ class Browser {
         const signal=job.abort.signal;
         let preserve=false;
         try{
+            if(job.yap)url=await require('./discovery').yapFile(tab,job.yap,AbortSignal.any([signal,AbortSignal.timeout(10000)]));
             if(assetJob)url=await require('./post-assets').publicAsset(tab,publication,job);
             const file=job.variant?await require('./streams').assemble(tab,url,job.variant,dir,job):job.kind==='record'?await capture(tab.wc,job,dir):['post','subtitles'].includes(job.kind)?await fetchPost(url,dir,job):await download(tab,url,job,dir);
             const checks=await Promise.allSettled([
@@ -306,7 +342,12 @@ class Browser {
         if(a==='reload'){wc.reload();return true;}
         if(a==='snapshot'){
             const current=wc.getURL(),doc=t.documentId;
-            const info=await isolated(wc,snapshot,randomUUID(),!!t.responses);
+            // Electron waits for subresources before running the isolated DOM scan.
+            // A desktop Media click can already use validated, document-bound embeds.
+            const early=t.embeds?.length||singleVideo(current)||[...t.responses?.values()||[]].some(x=>x.manifest||/^(Video · |video\/)/.test(x.label));
+            const info=this.host&&early&&wc.isLoading()
+                ?{items:[],yap:t.embeds?.slice(),title:wc.getTitle().slice(0,150)}
+                :await isolated(wc,snapshot,randomUUID(),!!t.responses);
             check(current===wc.getURL()&&doc===t.documentId,'PAGE_CHANGED');
             if(t.responses){check(!t.blocked||t.mediaAccess,'TAB_NOT_READY');require('./discovery').options(t,info);}
             t.scanned=current;

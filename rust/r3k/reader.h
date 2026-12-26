@@ -28,7 +28,7 @@ extern char *tf_book(const char*,const char*,const char*);
     self.wantsLayer=YES;self.layer.backgroundColor=gray(20).CGColor;
     _profile=[path stringByAppendingPathComponent:@"reading.plist"];
     _prefs=[NSMutableDictionary dictionaryWithContentsOfFile:_profile]?:[NSMutableDictionary dictionary];
-    [self button:@"Folder…" at:5 width:80 action:@selector(folder:)];
+    [self button:@"Open…" at:5 width:80 action:@selector(folder:)];
     _books=[NSPopUpButton new];_fonts=[NSPopUpButton new];
     _books.frame=NSMakeRect(85,NSHeight(frame)-34,NSWidth(frame)-165,26);
     _books.autoresizingMask=NSViewMinYMargin|NSViewWidthSizable;
@@ -56,7 +56,7 @@ extern char *tf_book(const char*,const char*,const char*);
     _word=[NSTextField labelWithString:@""];_word.alignment=NSTextAlignmentCenter;_word.textColor=lime();
     _word.frame=NSMakeRect(10,NSMidY(frame)-28,NSWidth(frame)-20,56);
     _word.autoresizingMask=NSViewWidthSizable|NSViewMinYMargin|NSViewMaxYMargin;_word.hidden=YES;[self addSubview:_word];
-    _page.string=@"Choose a folder of TXT or Markdown files.";[self style:nil];
+    _page.string=@"Open a text file or folder.";[self style:nil];
     return self;
 }
 -(void)style:(id)sender {
@@ -96,10 +96,15 @@ extern char *tf_book(const char*,const char*,const char*);
     [self play];
 }
 -(void)folder:(id)sender {
-    NSOpenPanel *p=NSOpenPanel.openPanel;p.canChooseDirectories=YES;p.canChooseFiles=NO;
+    NSOpenPanel *p=NSOpenPanel.openPanel;p.canChooseDirectories=YES;p.canChooseFiles=YES;
     [p beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result){
-        if(result==NSModalResponseOK)[self fetch:p.URL.path file:@"" identity:@""];
+        if(result!=NSModalResponseOK)return;
+        if(p.URL.hasDirectoryPath)[self fetch:p.URL.path file:@"" identity:@""];
+        else [self openDocumentPath:p.URL.path];
     }];
+}
+-(void)openDocumentPath:(NSString*)path {
+    [self fetch:path.stringByDeletingLastPathComponent file:path.lastPathComponent identity:@""];
 }
 -(void)openBook:(id)sender{
     if(_books.titleOfSelectedItem)[self fetch:_prefs[@"root"] file:_books.titleOfSelectedItem identity:_prefs[@"id"]];
@@ -108,7 +113,13 @@ extern char *tf_book(const char*,const char*,const char*);
     [self saveBook];NSUInteger token=++_generation;_busy=YES;_run.enabled=NO;_bookKey=nil;_ranges=nil;
     _page.string=@"Loading…";
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
-        char *data=tf_book(root.fileSystemRepresentation,name.UTF8String,identity.UTF8String);
+        // Normalize macOS directory aliases (/var, /tmp) off the main thread.
+        // Leave the final filename untouched for Rust's O_NOFOLLOW check.
+        char resolved[PATH_MAX];
+        NSString *directory=root;
+        if(!identity.length && realpath(root.fileSystemRepresentation,resolved))
+            directory=[NSFileManager.defaultManager stringWithFileSystemRepresentation:resolved length:strlen(resolved)];
+        char *data=tf_book(directory.fileSystemRepresentation,name.UTF8String,identity.UTF8String);
         NSDictionary *v=data?decodeData([NSData dataWithBytes:data length:strlen(data)]):nil;
         if(data)tf_free(data);
         NSString *text=v[@"text"];
@@ -124,13 +135,17 @@ extern char *tf_book(const char*,const char*,const char*);
         dispatch_async(dispatch_get_main_queue(),^{
             if(token!=self.generation)return;
             self.busy=NO;
-            if(!v){self.page.string=@"Unavailable or changed. Choose a folder with UTF-8 or Windows-1251 text.";return;}
+            if(!v){self.page.string=@"Cannot read file. Choose supported text up to 8 MiB (UTF-8 or Windows-1251).";return;}
             if(!name.length){
-                self.prefs[@"root"]=root;self.prefs[@"id"]=v[@"id"];
+                self.prefs[@"root"]=directory;self.prefs[@"id"]=v[@"id"];
                 [self.books removeAllItems];[self.books addItemsWithTitles:[v[@"files"] sortedArrayUsingSelector:@selector(localizedStandardCompare:)]];
-                if(!self.books.numberOfItems){self.page.string=@"No TXT or Markdown files.";return;}
+                if(!self.books.numberOfItems){self.page.string=@"No supported text files.";return;}
                 if(self.prefs[@"last"]&&[self.books.itemTitles containsObject:self.prefs[@"last"]])[self.books selectItemWithTitle:self.prefs[@"last"]];
                 [self openBook:nil];return;
+            }
+            if(!identity.length){
+                self.prefs[@"root"]=directory;self.prefs[@"id"]=v[@"id"];
+                [self.books removeAllItems];[self.books addItemWithTitle:name];
             }
             self.bookKey=v[@"key"];self.prefs[@"last"]=name;self.page.string=text;self.ranges=words;
             if(old&&!self.prefs[self.bookKey]){

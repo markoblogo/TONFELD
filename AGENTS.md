@@ -1,6 +1,6 @@
 # TONFELD agent guide
 
-Release 0.27.0 integrates the player through 0.26.1 and FW-LOCAL-4. The owner selected local verification, publication, Mac installation and then independent Framewright testing. Preserve public profile identity and isolated previews. See docs/releases/v0.27.0.md. Earlier milestones below are historical.
+Native candidate 0.47.0 (626) uses rust/release/VERSION and BUILD. See docs/releases/native-0470.md and docs/updating.md. Preserve historical app and extension metadata. Local build, independent acceptance, installation and publication are separate gates. Earlier milestones below are historical.
 
 ## Start here
 

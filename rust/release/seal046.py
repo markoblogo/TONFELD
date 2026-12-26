@@ -3,7 +3,7 @@ import sys,json,plistlib,hashlib,subprocess
 from pathlib import Path
 k=Path(sys.argv[1]).resolve(strict=True)
 assert k.name=='TONFELD R6-D' and (k/'TV/tv.node').is_file() and not k.is_relative_to('/Applications')
-version,build='0.46.0','620'
+version,build=Path(__file__).with_name('VERSION').read_text().strip(),Path(__file__).with_name('BUILD').read_text().strip()
 for role in ('Sources','Browser','TONFELD Browser R6-D.app/Contents/Resources/app'):
  p=k/role/'package.json'
  data=json.loads(p.read_bytes())
@@ -21,4 +21,6 @@ for role in ('PLAYER R6-D','Browser R6-D','TV'):
 p=k/'build.json'
 items=set(json.loads(p.read_bytes())['components'])
 items.update(['Sources/src/studio-prototype/tonfeld-photo','Sources/src/studio-prototype/tonfeld-fx','Sources/src/studio-prototype/effects.metal','TV/tv.node','TV/youtube.cjs','TV/effects.metal','TV/demo.mp4','TONFELD TV.app/Contents/MacOS/TV','MCP/Studio/agent/server.js','MCP/Browser/agent/browser.cjs'])
+items.update(str(f.relative_to(k)) for f in (k/'TONFELD PLAYER R6-D.app/Contents/Helpers').rglob('*') if f.is_file())
+items.update(['Browser/network.cjs','Browser/stability.js','Browser/src/browser/desktop.js','TONFELD PLAYER R6-D.app/Contents/Resources/network-embedded'])
 p.write_text(json.dumps(dict(version=version,build=build,components={f:hashlib.sha256((k/f).read_bytes()).hexdigest() for f in sorted(items)}),indent=2))

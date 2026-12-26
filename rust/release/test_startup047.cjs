@@ -1,0 +1,23 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync(__dirname+'/src/Browser/src/browser/desktop.js','utf8');
+const location=new URL('https://www.youtube.com/watch?v=abcdefghijk');
+let ad=true,watch='abcdefghijk';
+const player={matches:()=>ad,closest:()=>({getAttribute:()=>watch})};
+const v={duration:90,currentSrc:'blob:old',currentTime:12,clientWidth:320,clientHeight:180,
+    seekable:{length:1,start:()=>0,end:()=>90},checkVisibility:()=>true,closest:q=>q==='#movie_player'?player:null};
+let videos=[v];
+const document={visibilityState:'visible',querySelectorAll:()=>videos};
+const command=vm.runInNewContext(src.slice(src.indexOf('function videoCommand'),src.indexOf('function bindVideo'))+'\nvideoCommand',{URL,location,document});
+const run=(op,m)=>command(location.href,op,m);
+assert.equal(run('save'),undefined);
+ad=false;
+const mark=run('save');
+v.currentTime=0;v.currentSrc='blob:new';watch='other';
+run('resume',mark);assert.equal(v.currentTime,0);
+watch='abcdefghijk';videos=[v,{...v}];
+run('resume',mark);assert.equal(v.currentTime,0);
+document.activeElement=v;ad=true;
+run('resume',mark);assert.equal(v.currentTime,0);
+ad=false;run('resume',mark);assert.equal(v.currentTime,12);
+console.log('PASS simulated blob reload, ad, stale watch ID, ambiguous and focused videos');

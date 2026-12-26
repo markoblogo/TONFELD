@@ -2,9 +2,15 @@
 
 [Published builds](https://github.com/markoblogo/TONFELD/releases) · [0.46.0 release record](../releases/native-0460.md)
 
-## 0.46.0 · local acceptance complete
+## 0.47.0 · release candidate
 
-Build 620 brings together the 0.44.3 radio and audio changes, [Photo](../../rust/photo/README.md), [Video FX](../../rust/fx/README.md) and [TV](../../rust/fx/TV.md). Framewright verified the installers, icons, Photo export, Film8 round trip and local TV playback. The Mac upgrade from 618 preserved the existing Browser sign-ins. Public availability is tracked on GitHub.
+[Build 626](../releases/native-0470.md) brings network playback, Browser shortcuts, Reader formats and MCP diagnostics together. Complete independent verification on the exact installer, check the GitHub workflows and verify public downloads after publication.
+
+## 0.48 · playback and reliability
+
+1. Extend the [Framewright baseline](fw-playback.md) with real HLS and DASH interruptions, live streams and resumed YouTube sessions. Record time to first presented frame and seek latency separately.
+2. Measure audible sync and text readability across quality changes. Include external audio and longer variable-frame-rate material.
+3. Compare resource use during concurrent personal browsing and agent recording. Keep permissions separate. Surface diagnostic results in TONFELD OS without coupling application startup to it.
 
 ## Before expanding the editors
 
@@ -12,10 +18,6 @@ Build 620 brings together the 0.44.3 radio and audio changes, [Photo](../../rust
 2. Check Photo cutouts on difficult edges, keyboard focus and repeatable batch recovery. Keep existing photo tools until the daily workflow passes.
 3. Investigate the TV permission warning and the Rezka automatic playback failure. Verify Netflix playback separately when an account is available.
 4. Retest radio failover, sleep and browser shutdown during ordinary use.
-
-## 0.47–0.48 · Browser and shared media
-
-Measure concurrent personal and agent workloads, resource use and capture quality before moving more logic to Rust or changing engines. Keep process isolation. Unify asset references, search, presets and job tracking while retaining separate permissions and compatible MCP entry points.
 
 ## Retirement rule
 

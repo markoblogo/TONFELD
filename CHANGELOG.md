@@ -1,5 +1,12 @@
 # TONFELD changelog
 
+## [0.47.0](docs/releases/v0.47.0.md) · build 626
+
+- Open HLS and DASH in PLAYER and hand off links from Browser and TV. Select audio, subtitles and quality.
+- Improve resume and seeking, add local HTML support, recent searches and two shortcut groups.
+- Extend Reader file support and give the three apps distinct icons.
+- Add Browser MCP version negotiation and installer diagnostics. Refresh both MCP clients after updates.
+
 ## [0.46.0](docs/releases/v0.46.0.md) · build 620
 
 - Launch TV from PLAYER or on its own. Switch between local files, online streams and web channels.

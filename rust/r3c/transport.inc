@@ -1,7 +1,7 @@
 #include "transport.h"
 -(Playback)state {
     Playback v={0};
-    if(!mp||stopped)return v;
+    if(!mp||stopped||preroll)return v;
     v.ready=loaded&&!preroll;
     v.volume=num(mp,"volume");v.speed=num(mp,"speed");
     int flag=0;
@@ -38,3 +38,31 @@
 }
 Playback snapshot(void){return [active state];}
 void setValue(int op,double x){[active setAction:op value:x];}
+
+-(BOOL)clockDeltaMs:(double *)value {
+    double seconds;
+    if(!value||!mp||stopped||!loaded||preroll||
+       mpv_get_property(mp,"avsync",MPV_FORMAT_DOUBLE,&seconds)<0||!isfinite(seconds))return NO;
+    *value=seconds*1000;
+    return YES;
+}
+BOOL playerClockDeltaMs(double *value){return [active clockDeltaMs:value];}
+#ifdef TF047_PROBE
+-(void)qualityCapture:(NSString*)path {
+    double delta;
+    int buffering=-1,paused=-1;
+    mpv_get_property(mp,"pause",MPV_FORMAT_FLAG,&paused);
+    mpv_get_property(mp,"paused-for-cache",MPV_FORMAT_FLAG,&buffering);
+    fprintf(stderr,"CLOCK %.3f %.3f %.3f %d %d %d %.2f\n",now(),num(mp,"time-pos"),
+        playerClockDeltaMs(&delta)?delta:NAN,(int)num(mp,"height"),buffering,
+        paused,num(mp,"speed"));
+    if(path){
+        const char *args[]={"screenshot-to-file",path.fileSystemRepresentation,"video",NULL};
+        mpv_command_async(mp,0,args);
+        NSString *window=[path.stringByDeletingPathExtension stringByAppendingString:@"-window.png"];
+        const char *full[]={"screenshot-to-file",window.fileSystemRepresentation,"window",NULL};
+        mpv_command_async(mp,0,full);
+    }
+}
+void probeQuality(NSString *path){[active qualityCapture:path];}
+#endif

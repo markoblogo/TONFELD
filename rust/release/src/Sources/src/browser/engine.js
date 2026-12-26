@@ -67,9 +67,28 @@ async function interact(id,action,time){
     if(!(n instanceof HTMLMediaElement))throw Error('NOT_MEDIA');
     if(action==='play')await n.play();
     if(action==='pause')n.pause();
-    if(action==='seek'){if(!Number.isFinite(time)||time<0)throw Error('INVALID_TIME');n.currentTime=time;
-        for(let i=0;i<80&&n.seeking;i++)await new Promise(r=>setTimeout(r,50));
-        if(n.seeking||Math.abs(n.currentTime-time)>0.5)throw Error('SEEK_UNAVAILABLE');
+    if(action==='seek'){if(!Number.isFinite(time)||time<0)throw Error('INVALID_TIME');
+        const src=n.currentSrc;
+        if(row.url&&src&&row.url!==src)throw Error('STALE_REFERENCE');
+        const pending=globalThis.tfPendingSeeks??=new WeakMap();
+        pending.get(n)?.('STALE_REFERENCE');
+        await new Promise((resolve,reject)=>{
+            const finish=reason=>{
+                clearTimeout(timer);
+                for(const name of ['seeked','error','emptied'])n.removeEventListener(name,done);
+                pending.delete(n);
+                if(reason)reject(Error(reason));else resolve();
+            };
+            const done=e=>{
+                if(!n.isConnected||n.currentSrc!==src)return finish('STALE_REFERENCE');
+                if(e?.type==='seeked'&&n.seeking)return;
+                finish(e?.type==='error'||e?.type==='emptied'||n.seeking||Math.abs(n.currentTime-time)>.5?'SEEK_UNAVAILABLE':null);
+            };
+            const timer=setTimeout(()=>finish('SEEK_UNAVAILABLE'),4000);
+            pending.set(n,finish);
+            for(const name of ['seeked','error','emptied'])n.addEventListener(name,done);
+            try{n.currentTime=time;if(!n.seeking)done();}catch{finish('SEEK_UNAVAILABLE');}
+        });
     }
     return {time:n.currentTime,paused:n.paused};
 }

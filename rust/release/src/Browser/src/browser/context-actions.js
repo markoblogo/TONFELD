@@ -24,6 +24,8 @@ function actions(browser,t,p,clipboard){
             action(link?'Copy Link':'Copy '+type+' Address',()=>clipboard.writeText(url))
         ];
         if(!t.blocked||t.mediaAccess){
+            if((link||type==='Video'||type==='Audio')&&/^https?:/.test(url)&&browser.openNetwork)
+                list.push(action('Open in Network Player',()=>browser.openNetwork(url)));
             if(!link&&t.saveMedia)list.push(action('Download '+type,()=>{t.saveMedia(url)}));
             list.push(action(link?'Download Linked File As…':'Save '+type+' As…',()=>{
                 wc.downloadURL(url);

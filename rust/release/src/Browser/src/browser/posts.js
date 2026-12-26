@@ -13,6 +13,20 @@ function post(raw){
         const id=host==='youtu.be'?p.slice(1):p==='/watch'?u.searchParams.get('v'):p.match(/^\/(?:shorts|live|embed)\/([\w-]+)\/?$/)?.[1];
         if(id&&/^[\w-]{11}$/.test(id))return {site:'YouTube',id,url:'https://www.youtube.com/watch?v='+id};
     }
+    if(host==='facebook.com'){
+        const id=/^\/(watch\/?|video\.php)$/.test(p)?u.searchParams.get('v'):
+            p.match(/^\/(?:reel|(?:[\w.-]+\/)?videos(?:\/[\w-]+)?)\/(\d{5,24})\/?$/)?.[1];
+        if(id&&/^\d{5,24}$/.test(id))return {site:'Facebook',id,url:'https://www.facebook.com/watch/?v='+id};
+    }
+    if(host==='linkedin.com'){
+        const id=p.match(/^\/posts\/[\w%-]+-(\d{10,24})-\w{4}\/?$/)?.[1]||
+            p.match(/^\/feed\/update\/urn:li:activity:(\d{10,24})\/?$/)?.[1];
+        if(id)return {site:'LinkedIn',id,url:'https://www.linkedin.com'+p};
+    }
+    if(host==='9gag.com'){
+        const id=p.match(/^\/gag\/(\w{5,16})\/?$/)?.[1];
+        if(id)return {site:'9GAG',id,url:'https://9gag.com/gag/'+id};
+    }
     const rules=[
         ['tiktok.com','TikTok',/^\/@[\w.]+\/video\/(\d{10,24})\/?$/],
         ['instagram.com','Instagram',/^\/(?:[\w.]+\/)?(?:reel|reels|p|tv)\/([\w-]+)\/?$/],

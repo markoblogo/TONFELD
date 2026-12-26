@@ -2,8 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 work=${1:?absolute build directory}
-name="TONFELD-$(cat VERSION)-620-arm64.zip"
+name="TONFELD-$(cat VERSION)-$(cat BUILD)-arm64.zip"
 (cd "$work"; shasum -a 256 -c "$name.sha256")
+python3 -B icon046.py "$work/$name"
 dest=$(mktemp -d "$work/check.XXXXXX")
 unzip -q "$work/$name" -d "$dest"
 kit="$dest/TONFELD R6-D"
@@ -14,7 +15,7 @@ from pathlib import Path
 import hashlib,sys,json,plistlib
 kit=Path(sys.argv[1])
 meta=json.loads((kit/'build.json').read_text())
-assert meta['version']==Path('VERSION').read_text().strip() and meta['build']=='620'
+assert meta['version']==Path('VERSION').read_text().strip() and meta['build']==Path("BUILD").read_text().strip()
 for role in ('PLAYER','Browser'):
     app=kit/f'TONFELD {role} R6-D.app/Contents'
     info=plistlib.loads((app/'Info.plist').read_bytes())

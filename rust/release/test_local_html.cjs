@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {EventEmitter}=require('node:events');
+const {parse,document:read}=require('./src/Browser/local-html');
+const {externalLinks,webLink}=require('./src/Browser/external-links');
+test('File delivery before and after ready, no untrusted scheme in webLink',()=>{
+    const app=new EventEmitter(),received=[],event={preventDefault(){}};
+    const deliver=externalLinks(app,u=>new URL(u),()=>{});
+    app.emit('open-file',event,'/tmp/Space #1.htm');
+    deliver(msg=>received.push(msg));
+    app.emit('open-url',event,'https://example.org/');
+    app.emit('open-url',event,'file:///tmp/test%20doc.html');
+    app.emit('open-file',event,'/tmp/bad.txt');
+    assert.deepEqual(received.map(x=>x.externalUrl),['/tmp/Space #1.htm','https://example.org/','/tmp/test doc.html',undefined]);
+    assert.ok(received[3].notice);
+    assert.equal(webLink('file:///tmp/test.html',u=>new URL(u)),null);
+});
+test('One regular HTML file, isolated by path and contents',async t=>{
+    const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tf-html-'));
+    t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+    const file=path.join(dir,'Тест #1.HTML'),other=path.join(dir,'other.htm');
+    await fs.writeFile(file,'Test');await fs.writeFile(other,'Test');
+    const before=await read(pathToFileURL(file).href);
+    assert.equal(before.key,(await read(file)).key);
+    assert.notEqual(before.key,(await read(other)).key);
+    await fs.writeFile(file,'Next');
+    assert.notEqual(before.key,(await read(file)).key);
+    const link=path.join(dir,'alias.html');
+    await fs.symlink(file,link);await assert.rejects(read(link));
+    for(const s of ['file://remote/test.html','file:///tmp/file.txt','https://example.org/a.htm','//remote/a.html','/tmp/data.html.js'])assert.throws(()=>parse(s));
+    await fs.truncate(file,16*1024*1024+1);await assert.rejects(read(file),/LOCAL_HTML_LIMIT/);
+});

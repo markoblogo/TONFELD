@@ -11,7 +11,7 @@ def run(*a,extra={},limit=12):
  if r.returncode:print(r.stdout[-900:])
  r.check_returncode()
  return r.stdout
-def client(role):
+def client(role, probe_only=False):
  start=time.monotonic()
  def report(stage):
   print(role,stage,round((time.monotonic()-start)*1000),'ms',file=sys.stderr,flush=True)
@@ -42,10 +42,25 @@ def client(role):
   rpc('notifications/initialized',0)
   tools=rpc('tools/list',2)['tools']
   print(role,len(tools),flush=True)
-  assert len(tools)==(11 if role=="browser" else (20 if (root/"TV/tv.node").exists() else 19))
   if role=="browser":
-   assert len(tools)==11
-   assert tools==json.loads(Path(__file__).resolve().parents[1].joinpath("r5d2/schema.json").read_text())
+   expected=json.loads(Path(__file__).resolve().parents[1].joinpath("r5d2/schema.json").read_text())
+   if len(tools)==12:
+    assert tools[-1]['name']=='browser_diagnostics' and tools[:-1]==expected
+    info=call('browser_diagnostics')
+    assert info['compatible'] is None and info['code']=='DISCOVERY'
+    assert info['connected'] and not info['microphone'] and info['verifiedWorkerTools']==11
+    pins=info['actual']
+    assert pins==dict(app='0.47.0',build='626',bridge='browser-bridge/2',schema='browser-r5d2/2')
+    assert call('browser_diagnostics',**pins)['compatible'] is True
+    for bad in [dict(pins,build='stale'),dict(app=pins['app'])]:
+     data=rpc('tools/call',4,name='browser_diagnostics',arguments=bad)
+     assert data['isError'] and json.loads(data['content'][0]['text'])['code']=='VERSION_MISMATCH'
+    print('PASS browser_diagnostics',pins)
+   else:
+    assert json.loads((root/"build.json").read_text())["build"]!="626" and not probe_only and tools==expected and len(tools)==11
+   if probe_only:
+    assert call('browser_space',action='list')==[]
+    return
    print("PASS R5-D.2 schema")
    assert call('browser_space',action='list')==[]
    task=call('browser_space',action='create',label='R6-D')
@@ -53,6 +68,7 @@ def client(role):
    call('browser_space',action='stop',space=task['space'])
    assert call('browser_space',action='list')==[]
   else:
+   assert len(tools)==(20 if (root/'TV/tv.node').exists() else 19)
    info=call('studio_diagnostics',app='R4-D.1',bridge='0.2.0-r4d1',schema='studio-r4d1/1')
    assert info['connected'] and not info['microphone'],info
    import hashlib
@@ -105,6 +121,7 @@ def ui(mode):
  assert ('PASS Browser independence' if mode=='reader' else 'PASS STUDIO RETURN') in log
 for mode in sys.argv[2:]:
  if mode in ('studio','browser'):client(mode)
+ elif mode=='browser-diagnostics':client('browser',True)
  elif mode=='renderer':renderer()
  elif mode=='bins':
   for name in ['node','yt-dlp','ffprobe']:

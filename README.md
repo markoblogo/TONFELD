@@ -4,7 +4,7 @@
 
 **Play, record and edit media on an Apple Silicon Mac.** Open a movie in PLAYER, browse or record a tab in Browser, or watch a channel in TV. In STUDIO you can cut the recording, mix its soundtrack and design a cover from the same material.
 
-[Latest public download](https://github.com/markoblogo/TONFELD/releases/latest) · [Install and update](#install-and-update) · [0.46.0 notes](docs/releases/v0.46.0.md) · [Roadmap](docs/roadmap/tonfeld.md)
+[Latest public download](https://github.com/markoblogo/TONFELD/releases/latest) · [Install and update](#install-and-update) · [0.47.0 notes](docs/releases/v0.47.0.md) · [Roadmap](docs/roadmap/tonfeld.md)
 
 **[Watch the demo on YouTube](https://youtu.be/YEk6wQTMyag)** · [Framewright](https://markoblogo.github.io/framewright/) reviews *ZERO CENSUS* frame by frame in TONFELD.
 
@@ -12,16 +12,19 @@
 
 ## Install and update
 
-Check the version on the [public downloads page](https://github.com/markoblogo/TONFELD/releases/latest). These instructions cover **0.46.0 (620)**. For the earlier release, use the [0.44.0 guide](docs/updating.md#native-0440). Both require Apple Silicon and macOS 27.2 or later. The apps carry local ad hoc signatures without Apple notarization. Check [supported upgrade paths](docs/updating.md#native-0460) first.
+Check the [public downloads page](https://github.com/markoblogo/TONFELD/releases/latest) for the published version. **0.47.0 (626)** is the candidate described here. Use the [0.46.0 guide](docs/updating.md#native-0460) for build 620. Both require Apple Silicon and macOS 27.2 or later. The apps carry local ad hoc signatures without Apple notarization. Check the [upgrade paths and rollback instructions](docs/updating.md#native-0470) first.
 
 1. Choose either the DMG or ZIP. Compare its SHA-256 with the same release’s `SHA256SUMS`.
 2. Finish recordings and exports. Quit all three apps and stop their MCP clients. Back up profiles and projects.
 3. Mount the DMG or unpack the entire ZIP. Open **Install.command** and confirm in Terminal. If macOS blocks launch, stop and report the message.
 4. Open PLAYER, Browser or TV from `/Applications/TONFELD 0.42.0`. Keep all three apps and their supporting folders together. The folder name and R6-D app names stay the same after the upgrade.
 
-PLAYER uses AppKit and libmpv with Rust components. Click **LOCAL** to switch sources. Browser runs independently on Electron. STUDIO retains its Electron interface. See [MCP setup, updates and rollback](docs/updating.md#native-0460). Older standalone apps and their profiles remain separate.
+PLAYER uses AppKit and libmpv with Rust components. Click **LOCAL** to switch sources. Browser runs independently on Electron. STUDIO retains its Electron interface. See [MCP setup, updates and rollback](docs/updating.md#native-0470). Older standalone apps and their profiles remain separate.
 
 ## PLAYER and Reader
+
+- **Open a stream.** Press **⌘U** in PLAYER or **⇧⌘U** in Browser or TV. For a direct HLS or DASH link, PLAYER keeps playback in one window. Choose Auto or a listed resolution, select a language and add WebVTT subtitles. See [network playback](rust/network/README.md) for restrictions.
+- **Resume and seek.** Continue supported videos from the saved position or jump by 5 or 10 seconds.
 
 - **Open a file.** Use Finder or drop audio, video or an animated GIF onto the window or Dock icon. You can play a single file without adding its folder to the library.
 - **Watch and edit a selection.** Switch audio tracks and subtitles, step through frames or return to a bookmark. Drag the In and Out points on the timeline, loop the selection and export a clip, audio or GIF. You can also save a single frame.
@@ -37,6 +40,8 @@ Choose **LOCAL → TV** in PLAYER or launch TV directly. Use the channel buttons
 Try VHS or CRT on a local clip and switch **FX** off to compare. Web channels have different controls. Netflix playback remains unverified. A preset does not guarantee service compatibility.
 
 ## TONFELD Browser
+
+Use **+** on an empty tab to add up to eight shortcuts. **…** opens a second group with its own eight slots. Click outside to dismiss it. The second group is a display preference, not a private profile. The address bar offers local matches before search and remembers up to 20 distinct searches. Browsing history is separate.
 
 **Browser** includes search provider selection, Kagi, page translation, full-page screenshots and bookmark import. Translation sends the selected public URL to the chosen service. [Browser MCP](agent/README.md) runs separately.
 
@@ -56,7 +61,7 @@ Choose **Photo**, **Audio** or **Video** from the STUDIO toolbar.
 - **Audio** — import supported [Audacity projects](rust/audio/README.md), arrange tracks, trim a selection, loop a passage, place markers and apply effects per track. Save a version before exporting WAV, FLAC, MP3 or M4A.
 - **Video** — split linked picture and sound, add titles or SRT subtitles and adjust the framing. Choose an analog effect and adjust its strength. Export MP4 in 16:9, 9:16 or 1:1. Pack the project with its media before moving it to another disk.
 
-[Editing and recovery](docs/studio.md#editing-in-0460) · [MCP setup](docs/updating.md#native-0460)
+[Editing and recovery](docs/studio.md#editing-in-0460) · [MCP setup](docs/updating.md#native-0470)
 
 [Framewright](https://markoblogo.github.io/framewright/) uses TONFELD to review footage and prepare releases. The [Framewright project](https://github.com/markoblogo/framewright) is also on GitHub.
 
@@ -66,7 +71,7 @@ Choose **Photo**, **Audio** or **Video** from the STUDIO toolbar.
 | Check an edit | Request an [inspection pack](docs/studio-inspection.md) of exact PNG frames and contact sheets. Send timecoded feedback to the linked Framewright project. |
 | Review a delivery | Switch between the available YouTube, Shorts and TikTok versions. Save the video, cover and subtitles, or copy the supplied title, description, tags or caption for the selected version. |
 
-The installer includes [Browser and STUDIO MCP executables](docs/updating.md#native-0460). Register each one in your MCP client. Installing the apps leaves existing client configuration and permissions unchanged.
+The installer includes [Browser and STUDIO MCP executables](docs/updating.md#native-0470). Run **Diagnostics.command** from the installer to check an isolated copy. Register each service in your MCP client and refresh its tool list after updating. Installing the apps leaves existing client configuration and permissions unchanged.
 
 ## Recording and privacy
 
@@ -78,7 +83,7 @@ The legacy 0.41.x [integration API](docs/integration-api.md) and [WebSocket brid
 
 ## Build from source
 
-For the **native development build**, use the [Apple Silicon build guide](rust/release/README.md). It builds PLAYER, Browser, TV and both MCP services. The [release checklist](docs/releases/native-0460.md) explains how the source archives match the installers.
+For the **native development build**, use the [Apple Silicon build guide](rust/release/README.md). It builds PLAYER, Browser, TV and both MCP services. The [release checklist](docs/releases/native-0470.md) explains how the source archives match the installers.
 
 ### Legacy Electron pair
 

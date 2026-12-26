@@ -1,10 +1,28 @@
 #include "../r6a1/queue.inc"
+#ifdef TF047_NETWORK
+#include "../network/host.inc"
+#else
+-(void)networkStream:(id)sender {
+    NSString *path=[NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Contents/Helpers/TONFELD Network.app/Contents/MacOS/Network"];
+    NSTask *task=[NSTask new];task.executableURL=[NSURL fileURLWithPath:path];
+    if(![task launchAndReturnError:nil]){[self notice:@"Network player unavailable"];return;}
+    if(state.ready&&!state.paused)setValue(Pause,1);
+}
+#endif
 -(void)systemAction:(NSMenuItem*)item {
     NSInteger op=item.tag;
+#ifdef TF047_ADAPTIVE
+    if(op>=960&&op<=962){
+        tfQualityMode((unsigned)(op-960));
+        for(NSMenuItem *choice in item.menu.itemArray)choice.state=choice.tag==op;
+        return;
+    }
+#endif
 #ifdef TF_R6A2
     if(op==908){[self toggleIntegrations:nil];return;}
     if(op==907){showVinyl=!showVinyl;[self changeAudio:nil];fitNext=YES;return;}
 #endif
+    if(op==950||op==951){[self stepSeconds:op==950?-10:10];return;}
     if(op==905){[self shuffleRemaining];return;}
     if(op==906){repeatQueue=!repeatQueue;lastSecond=-1;return;}
     if(op>=1000){[self setSleepMinutes:op-1000];return;}
@@ -24,6 +42,7 @@
     if(op==908){item.state=integrationTask.running;return YES;}
     if(op==907){item.state=showVinyl;return YES;}
 #endif
+    if(op==950||op==951)return state.ready&&state.duration>0;
     if(op==905)return index>=0&&index+2<files.count;
     if(op==906){item.state=repeatQueue;return YES;}
     if(op==1000)return sleepAlarm.valid;
@@ -38,7 +57,7 @@
         @[@"TONFELD",@[@"About TONFELD",@"orderFrontStandardAboutPanel:"],@[@"Hide TONFELD",@"hide:",@"h"],@[@"Quit TONFELD",@"terminate:",@"q"]],
         @[@"File",@[@"Open Files…",@(Browse),@"o"],@[@"Add Folder…",@902],@[@"Library and Queue",@(Queue),@"l"],@[@"Refresh Library",@901,@"r"],@[@"Close Window",@"performClose:",@"w"]],
         @[@"Edit",@[@"Undo",@"undo:",@"z"],@[@"Cut",@"cut:",@"x"],@[@"Copy",@"copy:",@"c"],@[@"Paste",@"paste:",@"v"],@[@"Select All",@"selectAll:",@"a"]],
-        @[@"Playback",@[@"Play / Pause",@(Play)],@[@"Stop",@(Halt)],@[@"Previous",@(Prev)],@[@"Next",@(Next)],@[@"Shuffle Remaining",@905],@[@"Repeat Queue",@906],@[@"Back 5 Seconds",@(Back)],@[@"Forward 5 Seconds",@(Forward)],@[@"Go to Time…",@(Go)],@[@"Speed",@(Rate)],@[@"Chapters and Bookmarks",@(Places)]],
+        @[@"Playback",@[@"Play / Pause",@(Play)],@[@"Stop",@(Halt)],@[@"Previous",@(Prev)],@[@"Next",@(Next)],@[@"Shuffle Remaining",@905],@[@"Repeat Queue",@906],@[@"Back 5 Seconds",@(Back)],@[@"Forward 5 Seconds",@(Forward)],@[@"Back 10 Seconds (⇧←)",@950],@[@"Forward 10 Seconds (⇧→)",@951],@[@"Go to Time…",@(Go)],@[@"Speed",@(Rate)],@[@"Chapters and Bookmarks",@(Places)]],
         @[@"Sleep Timer",@[@"15 min",@1015],@[@"30 min",@1030],@[@"45 min",@1045],@[@"60 min",@1060],@[@"90 min",@1090],@[@"120 min",@1120],@[@"Cancel Timer",@1000]],
         @[@"Audio",@[@"Mute / Unmute",@(Sound)],@[@"Tracks and Subtitles",@(Tracks)],@[@"Equalizer and Output…",@900]],
         @[@"Video",@[@"Picture in Picture",@904],@[@"Fit",@904],@[@"Fill and Crop",@904],@[@"Rotate Clockwise",@904],@[@"Reset Picture",@904]],
@@ -59,9 +78,35 @@
     api.tag=908;api.target=self;
     visual.tag=907;visual.target=self;
 #endif
+#ifdef TF047_ADAPTIVE
+    if(getenv("TF047_STREAM")){
+        NSMenu *quality=[[NSMenu alloc] initWithTitle:@"Streaming Quality"];
+        NSMenuItem *root=[bar itemWithTitle:@"Video"];
+        [root.submenu addItem:NSMenuItem.separatorItem];
+        [root.submenu addItemWithTitle:quality.title action:nil keyEquivalent:@""].submenu=quality;
+        for(NSString *label in @[@"Auto",@"Prioritize Text",@"Keep Text Sharp (May Buffer)"]){
+            NSMenuItem *choice=[quality addItemWithTitle:label action:@selector(systemAction:) keyEquivalent:@""];
+            choice.target=self;choice.tag=959+quality.numberOfItems;
+            choice.state=choice.tag==960+tfGetQualityMode();
+        }
+        if(testing&&getenv("TF047_MODE")){
+            unsigned m=atoi(getenv("TF047_MODE"));
+            if(m<=2)[quality performActionForItemAtIndex:m];
+            fprintf(stderr,"QUALITY MENU %u checked=%d\n",tfGetQualityMode(),(int)[quality itemAtIndex:tfGetQualityMode()].state);
+        }
+    }
+#endif
+    NSString *network=[NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Contents/Helpers/TONFELD Network.app"];
+    if([NSFileManager.defaultManager fileExistsAtPath:network]){
+        NSMenuItem *url=[[bar itemWithTitle:@"File"].submenu insertItemWithTitle:@"Open Network Stream…" action:@selector(networkStream:) keyEquivalent:@"u" atIndex:1];
+        url.target=self;
+    }
     NSApp.mainMenu=bar;
 }
 -(BOOL)remoteAction:(NSInteger)op time:(double)t {
+#ifdef TF047_NETWORK
+    if(networkPane)return NO;
+#endif
     if(!attached||!state.ready)return NO;
     if(op==1||op==2){
         if(op==1&&state.eof)setValue(Seek,0);

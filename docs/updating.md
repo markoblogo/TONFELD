@@ -2,6 +2,24 @@
 
 Use [the latest stable release](https://github.com/markoblogo/TONFELD/releases/latest) to check which package is public. The [0.41.7 package](releases/v0.41.7.md) includes two separate applications. Older single-app packages contain only TONFELD.app.
 
+## Native 0.47.0
+
+Build 626 supports fresh installs and complete 0.46.0 installations (620 or 621 with TV 620). From 0.44.0 or 0.44.3, [install 620 first](#native-0460). Internal 625 installations are outside this upgrade path. Keep the previous installer and rollback folder.
+
+1. Match the DMG or installer ZIP to its release SHA256SUMS. Mount or unpack it. Run Diagnostics.command to verify a disposable copy. This does not test your active client or sign-ins.
+2. Finish work, quit PLAYER, Browser and TV and stop both MCP clients. Back up projects and profiles separately, including the TONFELD R6-D Preview and TONFELD TV 046 RC folders under ~/Library/Application Support.
+3. Run Install.command and type `install`. Keep the complete folder at `/Applications/TONFELD 0.42.0`. Reopen the apps and check your library, sign-ins and copies of existing projects.
+4. Restart clients that report Transport closed or still list 11 Browser tools. Keep existing data directories and origin grants. Use the stdio commands below. On each new connection initialize and list tools, then call the diagnostic with the exact arguments. Require connected and compatible to be true.
+
+| Executable under /Applications/TONFELD 0.42.0/MCP | Tools | Diagnostic | Arguments |
+|---|---:|---|---|
+| browser-mcp | 12 | browser_diagnostics | `{"app":"0.47.0","build":"626","bridge":"browser-bridge/2","schema":"browser-r5d2/2"}` |
+| studio-mcp | 20 | studio_diagnostics | `{"app":"R4-D.1","bridge":"0.2.0-r4d1","schema":"studio-r4d1/1"}` |
+
+An empty Browser probe reports versions with compatible=null. A stale or incomplete tuple returns VERSION_MISMATCH. Studio uses its own protocol identifiers. Negotiate before file operations.
+
+**Rollback.** Close all apps and clients. Run Rollback.command from the same package and type `rollback`. It swaps application files with `/Applications/.TONFELD-047-rollback/previous`. A fresh install has no previous copy. Preserve any occupied slot. Rollback leaves projects, profiles and newer edits in place. Restore a separate backup only if required.
+
 ## Native 0.46.0
 
 Build 620 accepts a fresh installation or a complete 616 (0.44.0) or 618 (0.44.3) installation. From 613, first follow the [616 guide](#native-0440). Keep each installer and a separate backup of projects and profiles.
