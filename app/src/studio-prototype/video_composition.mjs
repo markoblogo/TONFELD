@@ -100,7 +100,7 @@ export function opacity(scene,clips,c,t){
         if(distance<span)return {color:fade.color,alpha:1-distance/span};
     }
 }
-export function paint(ctx,state,at,image,resolution=1,processFX=monitorFX){
+export function paint(ctx,state,at,image,resolution=1,processFX=monitorFX,probe){
     const scene=state.scene,clips=state.plan.clips;
     const [w,h]=formats[scene.ratio].map(n=>n*resolution);
     if(ctx.canvas.width!==w||ctx.canvas.height!==h){ctx.canvas.width=w;ctx.canvas.height=h;}
@@ -123,7 +123,7 @@ export function paint(ctx,state,at,image,resolution=1,processFX=monitorFX){
         if(dip){ctx.fillStyle=dip.color;ctx.globalAlpha=dip.alpha;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;}
     }
     const fx=scene.fx;
-    const titles=()=>drawTitles(ctx,scene,at,w,h);
+    const titles=()=>drawTitles(ctx,scene,at,w,h,probe);
     if(!fx?.strength)return titles();
     if(fx.text)titles();
     const tick=Math.round(at*30*state.plan.den/state.plan.num);
@@ -131,32 +131,44 @@ export function paint(ctx,state,at,image,resolution=1,processFX=monitorFX){
     if(fx.text)return result;
     return result?result.then(titles):titles();
 }
-function drawTitles(ctx,scene,at,w,h){
+function layoutCue(ctx,cue,w,h){
+    const title=cue.kind==='title';
+    let size=Math.round(Math.min(w,h)*(title?.085:.053)),lines;
+    do{
+        ctx.font=(title?'750 ':'600 ')+size+'px sans-serif';
+        lines=[];
+        for(const row of cue.text.split('\n')){
+            let line='';
+            for(const word of row.split(/\s+/)){
+                const test=line?line+' '+word:word;
+                if(line&&ctx.measureText(test).width>w*.88){lines.push(line);line=word;}else line=test;
+            }
+            lines.push(line);
+        }
+        if(lines.length*size*1.25<h*.34||size<=10)break;
+        size-=2;
+    }while(true);
+    const height=size*1.25;
+    const y=title?h*.43-height*(lines.length-1)/2:h*.9-height*(lines.length-1);
+    return {size,lines,height,y};
+}
+
+export function drawTitles(ctx,scene,at,w,h,probe){
     for(const cue of scene.cues){
         if(at<cue.start||at>=cue.end)continue;
-        const title=cue.kind==='title';
-        let size=Math.round(Math.min(w,h)*(title?.085:.053)),lines;
-        do{
-            ctx.font=(title?'750 ':'600 ')+size+'px sans-serif';
-            lines=[];
-            for(const row of cue.text.split('\n')){
-                let line='';
-                for(const word of row.split(/\s+/)){
-                    const test=line?line+' '+word:word;
-                    if(line&&ctx.measureText(test).width>w*.88){lines.push(line);line=word;}else line=test;
-                }
-                lines.push(line);
-            }
-            if(lines.length*size*1.25<h*.34||size<=10)break;
-            size-=2;
-        }while(true);
+        let {lines,height,y}=layoutCue(ctx,cue,w,h);
         ctx.textAlign='center';ctx.textBaseline='middle';
-        const height=size*1.25;
-        let y=title?h*.43-height*(lines.length-1)/2:h*.9-height*(lines.length-1);
         for(const line of lines){
             const width=Math.min(w*.88,ctx.measureText(line).width)+18;
             ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect((w-width)/2,y-height/2,width,height);
-            ctx.fillStyle='#fff';ctx.fillText(line,w/2,y,w*.88);y+=height;
+            if(probe?.cue===cue&&probe.mask){
+                const m=probe.mask;
+                m.font=ctx.font;m.textAlign='center';m.textBaseline='middle';
+                m.fillStyle='#fff';m.fillText(line,w/2,y,w*.88);
+            }
+            ctx.fillStyle='#fff';
+            if(!(probe?.cue===cue&&probe.hide))ctx.fillText(line,w/2,y,w*.88);
+            y+=height;
         }
     }
 }
@@ -204,4 +216,52 @@ function monitorFX(ctx,w,h,fx,tick){
         }
     }
     ctx.putImageData(image,0,0);
+}
+
+// Frame ranges are half-open. Cues are static within their range.
+export function preflight(ctx,{scene,plan},inputs){
+    const [width,height]=formats[scene.ratio].map(n=>n*2);
+    const frames=plan.clips.reduce((n,c)=>Math.max(n,c.at+c.end-c.start),0);
+    if(!frames)throw Error('Empty timeline');
+    const findings=[],counts={},cache=new Map();
+    let count=0;
+    function warn(code,cue,metrics={}){
+        counts[code]=(counts[code]||0)+1;
+        count++;
+        if(findings.length<100) findings.push({code,cue:cue.index,kind:cue.kind,start:cue.start,end:cue.end,
+            samples:[...new Set([cue.start,Math.floor((cue.start+cue.end-1)/2),cue.end-1])],...metrics});
+    }
+    const blocked=inputs>48;
+    if(blocked)warn('INPUT_LIMIT',{kind:'timeline',start:0,end:frames},{inputs,limit:48});
+    for(const lane of ['video','audio']){
+        const clips=plan.clips.filter(c=>c[lane]).sort((a,b)=>a.at-b.at);
+        if(!clips.length&&lane==='audio')continue;
+        let at=0;
+        const gap=end=>warn(lane==='video'?'VIDEO_GAP':'AUDIO_GAP',{kind:lane,start:at,end});
+        for(const clip of clips){
+            if(clip.at>at)gap(clip.at);
+            at=Math.max(at,clip.at+clip.end-clip.start);
+        }
+        if(at<frames)gap(frames);
+    }
+    const last={};
+    for(const cue of scene.cues.map((c,index)=>({...c,index})).sort((a,b)=>a.start-b.start)){
+        const key=cue.kind+'|'+cue.text;
+        if(!cache.has(key)){
+            const {lines,size,height:step,y}=layoutCue(ctx,cue,width,height);
+            const longest=Math.max(1,...lines.map(line=>ctx.measureText(line).width));
+            cache.set(key,{size,scale:Math.min(1,width*.88/longest),top:y-step/2,bottom:y+(lines.length-.5)*step});
+        }
+        const box=cache.get(key);
+        if(box.scale<.75)warn('TEXT_SQUEEZE',cue,{scale:+box.scale.toFixed(3)});
+        if(box.size<Math.min(width,height)*.02)warn('SMALL_TEXT',cue,{px:box.size});
+        if(box.top<0||box.bottom>height)warn('OUTSIDE_FRAME',cue);
+        if(!cue.text.trim())warn('EMPTY_TEXT',cue);
+        const other=last[cue.kind==='title'?'subtitle':'title'];
+        if(other&&other.end>cue.start&&box.top<other.bottom&&box.bottom>other.top)
+            warn('TEXT_OVERLAP',{...cue,end:Math.min(cue.end,other.end)},{other:other.index});
+        last[cue.kind]={...box,index:cue.index,end:cue.end};
+    }
+    return {schema:'tonfeld.video.preflight/1',scope:'timeline-and-text',inputs,verdict:blocked?'BLOCKED':count?'REVIEW':'PASS',
+        width,height,frames,cues:scene.cues.length,layouts:cache.size,count,counts,findings,truncated:count>findings.length};
 }

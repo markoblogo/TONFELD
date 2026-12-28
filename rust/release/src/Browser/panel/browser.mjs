@@ -5,12 +5,14 @@ let draft=false,drawer='',lastTasks='',active=false,tab,job,key='',page='',busy=
 function message(text){$('status').textContent=text;until=Date.now()+3200;}
 function guard(fn){return async event=>{try{await fn(event);await update();}catch(e){await report(e);}};}
 let ready,scanId=0,native;
+let episodeURL,linkJob,historyRequest=0,historyNote='',lastState;
 async function scan(){
     const current=tab,id=++scanId,currentPage=page;
     $('media').replaceChildren();$('save').disabled=true;
     if(!current||draft)return;
     const {items}=await call('snapshot',{tab});
     if(id!==scanId||current!==tab||currentPage!==page||draft||leaving)return false;
+    episodeURL=items.some(i=>i.id==='episode-audio')?lastState?.tabs.find(x=>x.id===tab)?.url:null;
     for(const i of items.filter(i=>i.kind==='media'))$('media').add(new Option(i.label,i.id));
     if(!$('media').length)$('media').add(new Option('No direct media',''));
     $('save').disabled=!$('media').value;
@@ -51,7 +53,7 @@ async function update(){ if (leaving) return;
         $('star').setAttribute('aria-pressed',String(!!t?.star));
         $('mute').textContent=t?.muted?'Unmute':'Mute';
         $('reset').textContent=(t?.zoom||100)+'%';
-        job=s.jobs.find(j=>!['failed','complete','cancelled'].includes(j.phase))||s.jobs.findLast(j=>j.tab===tab&&j.documentId===t?.documentId);
+        job=s.jobs.find(j=>!['failed','complete','cancelled'].includes(j.phase))||s.jobs.findLast(j=>(linkJob&&j.id===linkJob.id&&linkJob.tab===tab&&linkJob.doc===t?.documentId)||j.tab===tab&&j.documentId===t?.documentId);
         native=s.downloads.files.find(f=>f.tab===tab&&f.documentId===t?.documentId&&f.started>(job?.started||0));
         if(native&&(!job||['complete','failed','cancelled'].includes(job.phase)))job=null;
         else native=null;
@@ -64,6 +66,7 @@ async function update(){ if (leaving) return;
         const count=s.downloads.files.filter(f=>['starting','paused','downloading'].includes(f.phase)).length+
             s.jobs.filter(j=>j.kind!=='record'&&!['failed','cancelled','complete'].includes(j.phase)).length;
         $('jobs').textContent=count?'Queue · '+count:'Queue';
+        lastState=s;
         if(drawer==='jobs')renderJobs(s.jobs,s.downloads);
         const running=job && !['failed','complete','cancelled'].includes(job.phase);
         const recording=running&&job.kind==='record'?job:null;
@@ -80,7 +83,7 @@ async function update(){ if (leaving) return;
         const failure={NO_WINDOW_FRAME:'No video. Show window and retry.',VIDEO_INPUT_STALLED:'Video stopped. Check window.',VIDEO_OUTPUT_STALLED:'Video encoding failed. Retry.'}[job?.error];
         if(saved)$('status').textContent=locationLabel;
         else if(native)$('status').textContent=native.phase+' · '+native.name;
-        else if(failure)$('status').textContent=failure;
+        else if(failure||job?.error)$('status').textContent=failure||'Failed · '+(errors[job.error]||job.error);
         else if(Date.now()>until)$('status').textContent=s.saveError?'Could not save tabs':job?job.error||[job.kind,job.phase,job.total?Math.floor(100*job.bytes/job.total)+'%':job.result?.duplicate?'Already saved':job.elapsed?job.elapsed+'s':'',(job.bytes/1048576).toFixed(1)+' MB'].join(' '):locationLabel;
         const k=tab+' '+t?.url+' '+t?.documentId;
         if(!t)$('search').hidden=true;
@@ -173,11 +176,14 @@ function renderJobs(jobs,q){
     const recent=new Set(jobs.map(j=>j.id));
     const replaced=new Set(jobs.filter(j=>j.result||j.recoverable).map(j=>j.replaces).filter(Boolean));
     jobs=[...savedDownloads.filter(j=>!recent.has(j.id)&&!files.has(j.result?.file)),...jobs].filter(j=>!replaced.has(j.id));
-    const token=JSON.stringify([jobs,q]);
+    // Ignore recording meters and elapsed ticks that aren't drawn in Downloads.
+    const token=JSON.stringify([jobs.map(({id,phase,bytes,total,error,result})=>
+        [id,phase,bytes,total,error,result?.name,result?.file]),q,historyNote]);
     if(lastTasks===token)return;
     lastTasks=token;$('rows').replaceChildren();
     downloadControls(q,jobs);nativeRows(q.files.filter(f=>f.phase!=='complete'));
-    if(!jobs.length&&!q.files.length)row('No downloads yet','Use Media or hover over a file');
+    if(historyNote)row(historyNote,'');
+    if(!historyNote&&!jobs.length&&!q.files.length)row('No downloads yet','Use Media or hover over a file');
     for(const j of jobs.slice().reverse()){
         if(j.phase==='interrupted'||j.recoverable){
             row('Interrupted · '+fileSize(j.bytes),'Select the same file again to resume if unchanged');
@@ -186,7 +192,9 @@ function renderJobs(jobs,q){
         const pub=j.result?.publication;
         const frame=j.result?.tracks?.find(t=>t.width&&t.height);
         const size=frame?' · Saved '+frame.width+'×'+frame.height:'';
-        const r=row((j.pick?'#'+j.pick.index+' · '+j.pick.label+' · ':'')+(pub?pub.site+' · '+pub.id+' · ':'')+(j.result?.name||j.kind),(errors[j.error]||j.error|| (j.result?.duplicate?'Already saved':j.resumed&&j.phase==='complete'?'Resumed':j.date?new Date(j.date).toLocaleString():j.phase))+size+' · '+fileSize(j.bytes)+(j.total?' / '+fileSize(j.total):''));
+        const kind=/\.(jpe?g|png|gif|webp|avif)$/i.test(j.result?.name)?'Image · ':
+            /\.(mp3|m4a|wav|flac|ogg)$/i.test(j.result?.name)?'Audio · ':'';
+        const r=row(kind+(j.pick?'#'+j.pick.index+' · '+j.pick.label+' · ':'')+(pub?pub.site+' · '+pub.id+' · ':'')+(j.result?.name||j.kind),(errors[j.error]||j.error|| (j.result?.duplicate?'Already saved':j.resumed&&j.phase==='complete'?'Resumed':j.date?new Date(j.date).toLocaleString():j.phase))+size+' · '+fileSize(j.bytes)+(j.total?' / '+fileSize(j.total):''));
         if(!j.result)progress(r,j.bytes,j.total);
         if(j.result){
             openMaterial(r,j.id,j.result.name);
@@ -196,17 +204,43 @@ function renderJobs(jobs,q){
     }
     nativeRows(q.files.filter(f=>f.phase==='complete'));
 }
-$('jobs').onclick=guard(async()=>{savedDownloads=[];
+$('jobs').onclick=guard(async()=>{
+    const request=++historyRequest;
+    savedDownloads=[];
+    historyNote='Loading download history…';
+    $('status').textContent='Opening Downloads…';
     await panel('jobs','DOWNLOADS');
-    const history=await call('downloadHistory');
-    const state=await call('status');
-    if(drawer!=='jobs')return;
-    savedDownloads=history;renderJobs(state.jobs,state.downloads);});
+    if(request!==historyRequest||drawer!=='jobs')return;
+    if(lastState)renderJobs(lastState.jobs,lastState.downloads);
+    else row(historyNote,'');
+    let timer;
+    try{
+        const history=await Promise.race([call('downloadHistory'),new Promise((_,reject)=>{
+            timer=setTimeout(()=>reject(Error('HISTORY_TIMEOUT')),1800);
+        })]);
+        if(request!==historyRequest||drawer!=='jobs')return;
+        if(!Array.isArray(history))throw Error('INVALID_HISTORY');
+        savedDownloads=history;historyNote='';
+    }catch{
+        if(request!==historyRequest||drawer!=='jobs')return;
+        historyNote='History unavailable · Reopen Downloads to retry';
+    }finally{clearTimeout(timer);}
+    if(lastState)renderJobs(lastState.jobs,lastState.downloads);
+    else{$('rows').replaceChildren();row(historyNote||'Waiting for download status…','');}
+});
 async function saveMedia(ref,owner){
     if(!ref||owner!==tab)return;
+    if(ref==='episode-audio'){
+        if(!episodeURL||episodeURL!==$('url').value.trim())throw Error('SCAN_AGAIN');
+        return saveLink();
+    }
     const result=await call('download',{tab,ref});
     if(result.variants)return choices(result.variants,owner);
     if(drawer)await dismiss();
+    if(ref==='ig-all'&&result.jobs?.length){
+        $('jobs').click();
+        return;
+    }
     message('Added to downloads');
 }
 async function choices(items,owner){
@@ -218,7 +252,7 @@ async function choices(items,owner){
     if(!items.length)row('No available files','Play the video and check again. Protected streams are unavailable.');
     for(const item of items){
         const r=row(item.label,item.id==='publication'?'Public post':'');
-        button(r,'↓ Download',()=>saveMedia(item.id,owner));
+        button(r,item.id==='episode-audio'?'Audio…':'↓ Download',()=>saveMedia(item.id,owner));
         if(item.id==='publication'&&/YouTube|TikTok/.test(item.label)){
             const lang=document.createElement('select');
             for(const l of ['en','fr','uk','ru'])lang.add(new Option(l,l));
@@ -226,12 +260,29 @@ async function choices(items,owner){
         }
     }
 }
-$('link').onclick=guard(async()=>{
+$('link').onclick=guard(saveLink);
+async function saveLink(){
     const url=$('url').value.trim();
-    await call('save-link',{url});
+    const owner={tab,doc:lastState?.tabs.find(x=>x.id===tab)?.documentId};
+    const choice=await call('save-link',{url});
+    if(choice?.episode){
+        await panel('podcast','PODCAST');
+        const r=row((choice.provider==='Podcast.ru'?'Podcast.ru':'YouTube Music')+' · '+choice.episode,'Single episode · Audio only');
+        let busy=false;
+        for(const format of choice.formats)button(r,'↓ '+format.toUpperCase(),async()=>{
+            if(busy)return;
+            busy=true;
+            try{
+                linkJob={...owner,id:(await call('save-link',{url,format})).jobId};
+                if(drawer==='podcast')$('jobs').click();
+            }catch(e){busy=false;throw e;}
+        });
+        return;
+    }
+    linkJob={...owner,id:choice?.jobId};
     message('Checking public post…');
     $('jobs').click();
-});
+}
 $('scan').onclick=guard(async()=>{
     if(!await scan())return;
     await choices(Array.from($('media').options).filter(o=>o.value).map(o=>({id:o.value,label:o.text})),tab);
@@ -259,6 +310,7 @@ function focusUrl(){
     $('url').focus();$('url').select();
 }
 async function dismiss(){
+    historyRequest++;
     hideMatches();closeSecondary();
     $('rows').replaceChildren();drawer='';lastTasks='';$('drawer').hidden=true;$('search').hidden=true;
     $('spaces').setAttribute('aria-pressed','false');
@@ -323,7 +375,26 @@ async function sites(next=0,edit={}){
             open.onclick=()=>{addressBox.value=item.url;$('go').click();};
             remove.className='remove';remove.title='Remove '+item.title;remove.setAttribute('aria-label',remove.title);
             remove.onclick=guard(async()=>{const group=bank;await call('sites',{bank:group,remove:true,url:item.url});if(group===bank)await sites(group);});
-            box.append(open,remove);row.append(box);
+            const refresh=element('button','↻');
+            refresh.className='cover-refresh';refresh.title='Refresh preview';
+            refresh.setAttribute('aria-label','Refresh preview for '+item.title);
+            async function preview(force){
+                refresh.disabled=true;
+                try{
+                    const src=await call('siteCover',{bank:next,url:item.url,refresh:force});
+                    if(seq!==gridRequest||!open.isConnected)return;
+                    if(!src){if(force)refresh.title='Preview unavailable · Retry';return;}
+                    const img=document.createElement('img');img.alt='';img.src=src;
+                    await img.decode();
+                    if(seq!==gridRequest||!open.isConnected)return;
+                    open.querySelector('img')?.remove();open.prepend(img);
+                    open.classList.add('covered');refresh.title='Refresh preview';
+                }catch{refresh.title='Preview unavailable · Retry';}
+                finally{refresh.disabled=false;}
+            }
+            refresh.onclick=()=>preview(true);
+            box.append(open,refresh,remove);row.append(box);
+            preview(false);
         }
     }
 }
@@ -509,6 +580,15 @@ document.addEventListener('keydown',e=>{
     if(e.code==='Escape'&&drawer){e.preventDefault();$('dismiss').click();return;}
 });
 const errors={
+    UNSUPPORTED_PODCAST_HOST:'This podcast host is not supported yet',
+    EPISODE_REQUIRED:'Paste a single YouTube Music /podcast/ or Podcast.ru /e/ link',
+    EPISODE_UNAVAILABLE:'Episode unavailable publicly. Check the link or use the publisher’s feed.',
+    PODCAST_TRACKS:'Expected one audio track without playable video',
+    PODCAST_CODEC:'Audio codec does not match the selected format',
+    PODCAST_DURATION:'Cannot verify audio duration',
+    PODCAST_LENGTH_CHANGED:'Converted audio duration differs from the original',
+    INVALID_PODCAST_AUDIO:'Audio verification failed. Nothing saved.',
+    INVALID_AUDIO_FORMAT:'Choose M4A or MP3',
     PLAYER_UNAVAILABLE:'Keep both apps together',BUSY:'Finish the current task first',
     SOURCE_MISSING:'Source missing. Reconnect the drive.',INVALID_SOURCE:'File unavailable or moved',
     SESSION_LIMIT:'STUDIO session limit reached',LOW_SPACE:'Not enough space for a local copy',

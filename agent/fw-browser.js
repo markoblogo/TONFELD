@@ -100,6 +100,15 @@ async function media(home,engine,p){
         const t=engine.tab(p.tab),raw=t.wc.getURL();
         check(!t.blocked&&!t.wc.isLoading()&&raw.startsWith('https://'),'PAGE_NOT_READY');
         const pub=require('../app/src/browser/posts').post(raw);
+        if(pub?.site==='Instagram'){
+            const ig=require('../app/src/browser/instagram');
+            const data=await ig.inspect(t,pub.id);
+            check(data&&t.wc.getURL()===raw,'USE_GALLERY');
+            t.igScan={code:pub.id,doc:data.doc};
+            return ig.enqueue(engine,t,'ig-current',pub.id);
+        }
+        if(pub?.site==='X'&&!p.full&&require('../app/src/browser/posts').singleVideo(raw))
+            return engine.start(t,'post',600,pub.url);
         if(['YouTube','TikTok'].includes(pub?.site))return engine.start(t,'post',600,pub.url);
         const asset=require('../app/src/browser/post-assets').assetPage(raw);
         check(asset,'USE_GALLERY');

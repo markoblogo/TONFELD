@@ -25,3 +25,11 @@
 #web-suggest b{max-width:45%;color:#beeac3}#web-suggest span{color:#bbc3c9;flex:1}
 #web-panel #web-suggest button:is(:hover,[aria-selected=true]){background:#324839}
 @media(max-height:500px){#web-grid .site small{display:none}#web-home{inset:2% 4%}#web-grid .site{gap:2px}}
+#web-grid .site.covered{position:relative;isolation:isolate;justify-content:flex-end;align-items:flex-start;padding:clamp(7px,2vh,20px);gap:3px;text-align:left}
+#web-grid .covered img,#web-grid .covered::after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;z-index:-2}
+#web-grid .covered::after{content:"";z-index:-1;background:linear-gradient(transparent 25%,#070b0ee8 100%)}
+#web-grid .covered span{display:none}
+#web-grid .covered b,#web-grid .covered small{color:white;text-shadow:0 1px 3px black}
+#web-grid .cover-refresh,#web-grid .remove{position:absolute;top:5px;min-width:0;box-sizing:border-box;width:25px;height:24px;padding:0;background:#171b20e6;border:1px solid #808487;color:#fff;font-size:16px}
+#web-grid .cover-refresh{right:36px}
+#web-grid .cover-refresh:disabled{opacity:.5}

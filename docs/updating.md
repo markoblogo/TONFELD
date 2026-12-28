@@ -2,6 +2,16 @@
 
 Use [the latest stable release](https://github.com/markoblogo/TONFELD/releases/latest) to check which package is public. The [0.41.7 package](releases/v0.41.7.md) includes two separate applications. Older single-app packages contain only TONFELD.app.
 
+## Native 0.48.8 candidate
+
+[Build 636](releases/v0.48.8.md) targets a clean installation or an exact stock 626 runtime. Browser MCP expects app 0.48.8 and build 636. Studio handshakes remain unchanged. Preserve custom installations separately.
+
+## Local 0.48.5 candidate
+
+Build 635 has a private installer tied to one local baseline. Keep using the public installer below for released upgrades. [Distribution checklist](releases/native-0485.md).
+
+After replacing the runtime, reconnect clients and negotiate Browser with app 0.48.5, build 635, bridge browser-bridge/2 and schema browser-r5d2/2. For both Studio connections use R4-D.1, bridge 0.2.0-r4d1 and schema studio-r4d1/1. Check studio_video with action list before opening a project. A fresh diagnostic process cannot establish connectivity in an existing chat.
+
 ## Native 0.47.0
 
 Build 626 supports fresh installs and complete 0.46.0 installations (620 or 621 with TV 620). From 0.44.0 or 0.44.3, [install 620 first](#native-0460). Internal 625 installations are outside this upgrade path. Keep the previous installer and rollback folder.

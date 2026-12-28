@@ -6,8 +6,19 @@ const {check}=require('./policy');
 const {digest}=require('../studio-prototype/session');
 const {safeName}=require('./downloads');
 
-function filename(receipt,url){
+function filename(receipt,url,title){
     const ext=path.extname(receipt.name).toLowerCase();
+    if(receipt.gallery?.instagram)return 'Instagram-'+receipt.gallery.instagram+'-'+String(receipt.gallery.index).padStart(2,'0')+ext;
+    const id=receipt.publication?.id;
+    if(['.mp3','.m4a'].includes(ext)&&typeof id==='string'&&/^[\w-]{1,64}$/.test(id)){
+        let label='';
+        if(typeof title==='string')for(const ch of title.slice(0,512).normalize('NFC')){
+            if(Buffer.byteLength(label+ch)>148)break;
+            label+=ch;
+        }
+        label=label.replace(/[\\/:\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').replace(/^[. ]+|[. ]+$/g,'');
+        return safeName((label||'Podcast')+' ['+id+']'+ext);
+    }
     let stem=path.basename(receipt.name,ext);
     if(!receipt.gallery&&receipt.kind==='download'){
         try{
@@ -28,9 +39,10 @@ async function intact(root,r){
 }
 async function publish(picker,root,file,receipt,url,id,signal,tx,job){
     check(await picker.target()===root&&await fs.realpath(root)===root,'FOLDER_UNAVAILABLE');
-    const proposed=filename(receipt,url),ext=path.extname(proposed),stem=path.basename(proposed,ext);
+    const proposed=filename(receipt,url,job.mediaTitle),ext=path.extname(proposed),stem=path.basename(proposed,ext);
     for(const r of picker.flat){
         signal.throwIfAborted();
+        if((receipt.gallery?.instagram||r.gallery?.instagram)&&(receipt.gallery?.instagram!==r.gallery?.instagram||receipt.gallery?.index!==r.gallery?.index))continue;
         if(r.sha256!==receipt.sha256||r.kind!==receipt.kind||r.source!==receipt.source||
             r.publication?.id!==receipt.publication?.id||r.publication?.site!==receipt.publication?.site||
             !!r.gallery!==!!receipt.gallery||r.gallery?.authenticated!==receipt.gallery?.authenticated||

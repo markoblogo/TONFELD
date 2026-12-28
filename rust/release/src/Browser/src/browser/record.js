@@ -155,7 +155,7 @@ async function capture(source,job,dir){
     const wc=recorder.webContents,files=[];
     const key='CommandOrControl+Shift+.';
     const stop=()=>{job.stop=true;};
-    let granted=false,shortcut=false,removeIndicator,pointer;
+    let granted=false,shortcut=false,removeIndicator,removePanel,pointer;
     if(config.mic)wc.session.setPermissionRequestHandler((sender,permission,done,details)=>{
         done(sender===wc&&(permission==='display-capture'||(permission==='media'&&details.mediaTypes?.every(type=>type==='audio'))));
     });
@@ -200,6 +200,7 @@ async function capture(source,job,dir){
         }
         if(config.probe)job.preview=()=>wc.executeJavaScript('window.sample()');
         const watch=watchVideo(performance.now());
+        removePanel=require('./panel-recording').announce(stop);
         job.phase='recording';job.started=Date.now();job.origin=performance.now();
         let checkpoint=0,marked=0;
         while(true){
@@ -237,6 +238,7 @@ async function capture(source,job,dir){
     }finally{
         powerMonitor.removeListener('suspend',stop);
         delete job.preview;delete job.highlight;pointer?.stop();
+        removePanel?.();
         removeIndicator?.();
         if(shortcut)globalShortcut.unregister(key);
         if(!recorder.isDestroyed())recorder.destroy();

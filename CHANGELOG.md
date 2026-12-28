@@ -1,5 +1,12 @@
 # TONFELD changelog
 
+## [0.48.8](docs/releases/v0.48.8.md) · build 636 · unreleased
+
+- Save single podcast episodes in MP3 or M4A and preview Quick Sites with local covers.
+- Select the current Instagram item or a carousel and improve media downloads from X.
+- Check edits before export, audition audio corrections and compare encoded results with the timeline.
+- Align Browser MCP and both STUDIO connections with the combined runtime.
+
 ## [0.47.0](docs/releases/v0.47.0.md) · build 626
 
 - Open HLS and DASH in PLAYER and hand off links from Browser and TV. Select audio, subtitles and quality.

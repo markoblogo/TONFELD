@@ -9,6 +9,12 @@ const take=require('./take');
 const {probe}=require('../studio-prototype/media');
 const {digest}=require('../studio-prototype/session');
 
+const {currentInstagramPhoto}=require('./instagram');
+function instagram(url){
+    if(!/^https:\/\//i.test(url))return false;
+    const u=new URL(url);
+    return u.protocol==='https:'&&['instagram.com','www.instagram.com'].includes(u.hostname);
+}
 function snapshot(prefix,desktop) {
     const items=[],nodes=new Map();
     const add=(node,url,kind,label)=>{
@@ -241,14 +247,17 @@ class Browser {
             return this.save(tab,job,url);
         }).then(result=>{job.result=result;job.phase='complete';}).catch(e=>{
             job.phase=job.abort.signal.aborted?'cancelled':'failed';
+            if(e.code==='TOOL_FAILED'&&e.message.includes('Format not on whitelist'))e=Error('UNSUPPORTED_MEDIA_FORMAT');
+            if(job.podcastFormat&&e.message==='ACCESS_REQUIRED')e=Error('EPISODE_UNAVAILABLE');
             job.error=job.phase==='cancelled'?undefined:/^[A-Z_]+$/.test(e.message)?e.message:'BROWSER_JOB_FAILED';
-        }).finally(()=>{delete job.transferToken;delete job.oldTransfer;delete job.view;delete job.variant;job.finished=true;});
+        }).finally(()=>{delete job.transferToken;delete job.oldTransfer;delete job.view;delete job.variant;delete job.ig;job.finished=true;});
         return {jobId:job.id};
     }
     async save(tab,job,url){
         const source=job.surface?'mac-'+job.surface:publicSource(url||tab.wc.getURL());
         const assetJob=['audio','preview','image'].includes(job.kind);
-        const publication=job.surface?null:assetJob?require('./post-assets').assetPage(url):post(url||tab.wc.getURL());
+        const podcast=job.podcastFormat&&require('./posts').episode(url);
+        const publication=podcast|| (job.surface?null:assetJob?require('./post-assets').assetPage(url):post(url||tab.wc.getURL()));
         const picker=job.kind==='record'?null:this.downloads;
         const root=picker?await picker.target():this.output;
         if(!picker?.custom)await fs.mkdir(root,{recursive:true,mode:0o700});
@@ -263,9 +272,10 @@ class Browser {
         try{
             if(job.yap)url=await require('./discovery').yapFile(tab,job.yap,AbortSignal.any([signal,AbortSignal.timeout(10000)]));
             if(assetJob)url=await require('./post-assets').publicAsset(tab,publication,job);
-            const file=job.variant?await require('./streams').assemble(tab,url,job.variant,dir,job):job.kind==='record'?await capture(tab.wc,job,dir):['post','subtitles'].includes(job.kind)?await fetchPost(url,dir,job):await download(tab,url,job,dir);
+            const file=job.ig?.kind==='video'?await require('./instagram').save(tab,job,dir):podcast?await require('./posts').fetchEpisode(tab,podcast,job,dir):job.variant?await require('./streams').assemble(tab,url,job.variant,dir,job):job.kind==='record'?await capture(tab.wc,job,dir):['post','subtitles'].includes(job.kind)?await fetchPost(url,dir,job):await download(tab,url,job,dir);
+            const jpeg=/\.jpe?g$/i.test(file)&&['download','image','preview'].includes(job.kind);
             const checks=await Promise.allSettled([
-                /\.(srt|vtt)$/.test(file)?null:probe(file,{signal,inputArgs:['-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,ogg,wav,mp3,flac,aac,image2,png_pipe,jpeg_pipe,webp_pipe,gif']}),digest(file,{signal}),fs.stat(file)
+                /\.(srt|vtt)$/.test(file)?null:probe(file,{signal,inputArgs:[...(job.podcastFormat==='m4a'?['-show_chapters']:[]),'-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,ogg,wav,mp3,flac,aac,image2,png_pipe,jpeg_pipe,webp_pipe,gif'+(jpeg?',jpeg_mpf':'')]}),digest(file,{signal}),fs.stat(file)
             ]);
             for(const result of checks)if(result.status==='rejected')throw result.reason;
             const [meta,checksum,stat]=checks.map(r=>r.value);
@@ -274,7 +284,20 @@ class Browser {
                 const text=await fs.readFile(file,'utf8');
                 check(/^\uFEFF?(WEBVTT|\s*\d+\s+\d+:\d+:\d+[,.]\d+ -->)/.test(text),'INVALID_CAPTIONS');
             }
-            const tracks=meta?.streams.map(s=>({type:s.codec_type,codec:s.codec_name,width:s.width,height:s.height,sampleRate:s.sample_rate}))||[];
+            const streams=job.podcastFormat?podcastStreams(meta,job):meta?.streams;
+            if(jpeg&&meta?.format.format_name==='jpeg_mpf'){
+                // The first JPEG is the photograph. Other MPF entries may be gain maps.
+                check(streams?.length&&streams.every(s=>s.codec_type==='video'&&s.codec_name==='mjpeg')
+                    &&streams[0].width>0&&streams[0].height>0,'INVALID_IMAGE');
+                streams.splice(1);
+            }
+            const tracks=streams?.map(s=>({type:s.codec_type,codec:s.codec_name,width:s.width,height:s.height,sampleRate:s.sample_rate}))||[];
+            if(job.ig?.kind==='video'){
+                const v=tracks.find(t=>t.type==='video');
+                check(v&&v.width&&v.height&&Number(meta.format.duration)>0,'INVALID_MEDIA');
+                if(job.ig.w)check(v.width===job.ig.w&&v.height===job.ig.h,'QUALITY_CHANGED');
+                if(job.ig.sound)check(tracks.some(t=>t.type==='audio'),'AUDIO_MISSING');
+            }
             if(job.kind==='record')check(tracks.filter(t=>t.type==='audio').length===Number(job.config.audio)+Number(job.config.mic)&&tracks.some(t=>t.type==='video'),'MISSING_CAPTURE_TRACK');
             if(job.kind==='record'&&job.config?.height===720)require('./hd720').verify(meta.streams);
             if(job.expectedHeight)check(tracks.some(t=>t.type==='video'&&t.height===job.expectedHeight)&&tracks.some(t=>t.type==='audio'),'QUALITY_CHANGED');
@@ -357,7 +380,25 @@ class Browser {
                 if(asset?.site==='X')info.items.unshift({id:'public-image',kind:'media',label:'X · Full size photo'});
                 if(asset&&asset.site!=='Suno')info.items.unshift({id:'public-asset',kind:'media',label:asset.site+' · Social preview'});
             }
+            if(this.host&&t.responses&&require('./posts').episode(current))
+                info.items.unshift({id:'episode-audio',kind:'media',label:'Podcast · Audio (MP3 / M4A)'});
             if(pub)info.items.unshift({id:'publication',kind:'media',label:pub.site+' · Video'});
+            if(this.host&&t.responses&&!wc.isLoading()&&instagram(current)){
+                const item=post(current);
+                t.igScan=null;
+                if(item?.site==='Instagram'){
+                    const ig=require('./instagram');
+                    const data=await ig.inspect(t,item.id);
+                    if(data&&ig.options(data).length){
+                        t.igScan={code:item.id,doc:data.doc};
+                        info.items=ig.options(data).concat(info.items.filter(x=>!['publication','public-asset'].includes(x.id)));
+                        return info;
+                    }
+                }
+                const photo=await isolated(wc,currentInstagramPhoto);
+                check(current===wc.getURL()&&doc===t.documentId,'PAGE_CHANGED');
+                if(photo)info.items.unshift({id:'instagram-current',kind:'media',label:'Instagram · Current photo'});
+            }
             return info;
         }
         if(a==='subtitles'||a==='download'&&p.ref==='publication'){
@@ -391,6 +432,18 @@ class Browser {
             return this.start(t,'record',p.seconds??600,null,null,null,null,{config,markers:[],view:config.pointer?t.view:null});
         }
         if(a==='download'){
+            if(this.host&&t.responses&&['ig-current','ig-all'].includes(p.ref)){
+                const item=post(wc.getURL());
+                check(item?.site==='Instagram','SCAN_AGAIN');
+                return require('./instagram').enqueue(this,t,p.ref,item.id);
+            }
+            if(this.host&&t.responses&&p.ref==='instagram-current'){
+                const page=wc.getURL(),doc=t.documentId;
+                check(instagram(page)&&(!t.blocked||t.mediaAccess),'SCAN_AGAIN');
+                const photo=await isolated(wc,currentInstagramPhoto);
+                check(photo&&doc===t.documentId&&page===wc.getURL(),'SCAN_AGAIN');
+                return this.start(t,'download',600,photo.src);
+            }
             if(t.responses&&['public-asset','public-image'].includes(p.ref)){
                 check(t.scanned===wc.getURL(),'SCAN_AGAIN');
                 return this.command({action:'save-link',url:t.scanned,full:p.ref==='public-image'});
@@ -409,4 +462,20 @@ class Browser {
         for(const id of this.tabs.keys())this.remove(id);
     }
 }
-module.exports={Browser};
+function podcastStreams(meta,job){
+    // ffprobe exposes ID3 APIC and MP4 cover art as attached video streams.
+    // FFmpeg writes a QuickTime text data track for chapter titles in M4A.
+    const all=meta?.streams||[];
+    const chapterTrack=job.podcastFormat==='m4a'&&Array.isArray(meta?.chapters)&&meta.chapters.length>0&&
+        all.filter(s=>s.codec_type==='data').length===1
+        ?all.find(s=>s.codec_type==='data'&&s.codec_name==='bin_data'&&s.codec_tag_string==='text'):null;
+    const streams=all.filter(s=>s!==chapterTrack&&!(s.codec_type==='video'&&
+        s.disposition?.attached_pic===1&&['mjpeg','png','webp'].includes(s.codec_name)));
+    check(streams.length===1&&streams[0].codec_type==='audio','PODCAST_TRACKS');
+    check(streams[0].codec_name===(job.podcastFormat==='mp3'?'mp3':'aac'),'PODCAST_CODEC');
+    const duration=Number(meta.format?.duration);
+    check(Number.isFinite(duration)&&duration>0,'PODCAST_DURATION');
+    if(job.expectedSeconds)check(Math.abs(duration-job.expectedSeconds)<0.25,'PODCAST_LENGTH_CHANGED');
+    return streams;
+}
+module.exports={Browser,podcastStreams};

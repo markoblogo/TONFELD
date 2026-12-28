@@ -32,7 +32,8 @@ function singleVideo(raw){
     if(target.site==='X'&&(/\/photo\//.test(u.pathname)||/\/video\/(?!1\/?$)/.test(u.pathname)))return null;
     return target;
 }
-function extract(args,signal,timeout=40000){
+const progressLine=/^TF:(\d+):(\d+|NA)$/;
+function extract(args,signal,timeout=40000,job){
     return new Promise((resolve,reject)=>{
         const child=execFile(path.join(tools,'yt-dlp'),[
             '--ignore-config','--no-plugin-dirs','--no-cache-dir','--no-playlist','--playlist-end','1',
@@ -40,9 +41,21 @@ function extract(args,signal,timeout=40000){
             '--ffmpeg-location',tools,'--js-runtimes','node:'+path.join(tools,'node'),...args
         ],{env:{PATH:tools+':/usr/bin:/bin',HOME:process.env.HOME,TMPDIR:process.env.TMPDIR,LANG:'en_US.UTF-8'},
             signal,timeout,maxBuffer:8*1024**2},(err,out,stderr)=>{
-            if(!err)return resolve(out.trim());
+            if(!err)return resolve(job?out.split(/\r?\n/).filter(line=>!progressLine.test(line)).join('\n').trim():out.trim());
             reject(Error(err.code==='ENOENT'?'INSTALL_YT_DLP':/login|required to sign in|sign in|private|not available|forbidden|429/i.test(stderr)?'ACCESS_REQUIRED':'EXTRACTION_FAILED'));
         });
+        if(job){
+            const lines=require('node:readline').createInterface({input:child.stdout,crlfDelay:Infinity});
+            lines.on('line',line=>{
+                const m=progressLine.exec(line);
+                if(!m)return;
+                const bytes=Number(m[1]),total=Number(m[2]);
+                if(Number.isSafeInteger(bytes)&&bytes>=job.bytes){
+                    job.bytes=bytes;
+                    job.total=Number.isSafeInteger(total)&&total>=bytes?total:undefined;
+                }
+            });
+        }
         child.stdin?.end();
     });
 }
@@ -70,7 +83,7 @@ async function metadata(raw,expectedAuthor){
         return {...target,title:obj.title,author:obj.author_name,authorUrl:obj.author_url,evidence:'oEmbed',match:'UNVERIFIED',publicPlayer:'UNKNOWN'};
     }
     const actual=post(data.webpage_url);
-    const idOK=target.site==='Instagram'?actual?.site===target.site&&actual.id===target.id:String(data.id)===target.id&&(!actual||actual.id===target.id);
+    const idOK=['Instagram','X'].includes(target.site)?actual?.site===target.site&&actual.id===target.id:String(data.id)===target.id&&(!actual||actual.id===target.id);
     const author=target.site==='TikTok'?(data.uploader_url?.match(/\/@([\w.]+)/)?.[1]||data.uploader):data.uploader_id||data.channel_id;
     const comparable=expectedAuthor&&author;
     const normalize=s=>s.trim().replace(/^@/,'').toLowerCase();
@@ -96,9 +109,18 @@ function youtubeRendition(formats){
     const top=candidates.reduce((a,b)=>a.height>b.height?a:b);
     return {selector:top.format_id+(top.acodec==='none'?'+ba':''),height:top.height};
 }
+// X publishes a progressive MP4 alongside fragmented streams. Keep the highest resolution.
+function xRendition(formats=[]){
+    const video=formats.filter(f=>f.height>0&&f.vcodec!=='none'&&!f.has_drm);
+    const height=Math.max(0,...video.map(f=>f.height));
+    const direct=video.filter(f=>f.height===height&&f.ext==='mp4'&&f.protocol==='https'&&
+        f.acodec!=='none'&&/^http-\d+$/.test(f.format_id)).at(-1);
+    return direct?{selector:direct.format_id,height}:null;
+}
 async function fetchPost(raw,dir,job){
     const target=post(raw);check(target,'POST_REQUIRED');
-    const lang=job.language;
+    const lang=job.language,format=job.podcastFormat;
+    if(format!==undefined)check(job.desktop&&target.site==='YouTube'&&!lang&&['mp3','m4a'].includes(format),'INVALID_AUDIO_FORMAT');
     if(lang)check(/^[A-Za-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(lang),'INVALID_LANGUAGE');
     const free=await fs.statfs(dir);
     const max=Math.min(4*1024**3,Math.floor((free.bavail*free.bsize-768*1024**2)/3));
@@ -106,22 +128,28 @@ async function fetchPost(raw,dir,job){
     const strict=['YouTube','TikTok'].includes(target.site);
     const before=JSON.parse(await extract(['--skip-download','--dump-json','--',target.url],job.abort.signal));
     verifyPost(target,before);
-    const best=job.desktop&&!lang&&target.site==='YouTube'?youtubeRendition(before.formats):null;
+    if(format)job.mediaTitle=before.title;
+    const x=!lang&&target.site==='X'?xRendition(before.formats):null;
+    const best=x||(!format&&job.desktop&&!lang&&target.site==='YouTube'?youtubeRendition(before.formats):null);
     const stem=strict?'original.'+target.id:'original';
-    const flags=lang?['--skip-download','--write-subs','--write-auto-subs','--sub-langs',lang,'--sub-format','vtt','--convert-subs','vtt']:
-        ['--format',job.desktop?(best?.selector||'bv*+ba/b'):'bv*[height<=1080]+ba/b[height<=1080]/b','--merge-output-format','mp4/mkv','--no-keep-video'];
-    const evidence=await extract([...flags,'--print','before_dl:%(.{id,webpage_url,is_live,has_drm,availability,height})j',
+    const flags=format?['--format','ba[ext=m4a]/ba','--extract-audio','--audio-format',format,
+        '--audio-quality','160K','--no-keep-video']:lang?['--skip-download','--write-subs','--write-auto-subs','--sub-langs',lang,'--sub-format','vtt','--convert-subs','vtt']:
+        ['--format',(job.desktop||x)?(best?.selector||'bv*+ba/b'):'bv*[height<=1080]+ba/b[height<=1080]/b','--merge-output-format','mp4/mkv','--no-keep-video'];
+    const evidence=await extract([...flags,...(x?['--progress','--newline','--progress-delta','0.4',
+        '--progress-template','download:TF:%(progress.downloaded_bytes)s:%(progress.total_bytes)s']:[]),'--print','before_dl:%(.{id,webpage_url,is_live,has_drm,availability,height})j',
         ...(strict?['--match-filter','id = "'+target.id+'"']:[]),'--max-filesize',String(max),'--no-simulate','--no-overwrites',
-        '--output',path.join(dir,strict?'original.%(id)s.%(ext)s':'original.%(ext)s'),'--',target.url],job.abort.signal,600000);
+        '--output',path.join(dir,strict?'original.%(id)s.%(ext)s':'original.%(ext)s'),'--',target.url],job.abort.signal,600000,x?job:null);
     check(evidence&&!evidence.includes('\n'),'POST_UNVERIFIED');
     const actual=JSON.parse(evidence);
     verifyPost(target,actual);
+    if(x)check(actual.id===before.id,'POST_MISMATCH');
     if(best){
         check(actual.height===best.height,'QUALITY_CHANGED');
         job.expectedHeight=best.height;
     }
     const files=(await fs.readdir(dir)).filter(n=>lang?n===stem+'.'+lang+'.vtt':n.startsWith(stem+'.')&&/^original(?:\.[\w-]+)?\.(mp4|mkv|mov|webm|m4a|mp3)$/i.test(n));
     check(files.length===1,lang?'SUBTITLES_UNAVAILABLE':'NO_DOWNLOAD');
+    if(format)check(files[0]===stem+'.'+format,'INVALID_PODCAST_AUDIO');
     const file=path.join(dir,files[0]);
     job.bytes=(await fs.stat(file)).size;
     check(job.bytes>0&&job.bytes<=max,'SIZE_LIMIT');

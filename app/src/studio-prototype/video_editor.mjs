@@ -210,6 +210,7 @@ function stopPlayback(){
     if(!playback)return;
     if(playback.raf!=null)cancelAnimationFrame(playback.raf);
     if(playback.callback!=null)player.cancelVideoFrameCallback(playback.callback);
+    playback.controls?.remove();
     playback=null;
     player.pause();player.hidden=true;el('vm').hidden=false;
     player.onended=player.onerror=player.ontimeupdate=null;
@@ -218,11 +219,22 @@ function stopPlayback(){
     el('vplay').textContent='▶ Play';
     status('Stopped');
 }
-async function togglePlayback(){
+async function togglePlayback(correction,bypass=false){
     if(playback){stopPlayback();refresh();return;}
     if(!state||busy||drag||!clips().length)return;
     clearTimeout(timer);sequence++;
     const token=playback={};
+    if(correction){
+        const controls=token.controls=document.createElement('span');
+        const apply=document.createElement('button'),cancel=document.createElement('button');
+        apply.textContent='✓ Apply';cancel.textContent='× Cancel';
+        apply.onclick=()=>edit('correct',head,correction);
+        cancel.onclick=()=>{stopPlayback();refresh();};
+        const ab=document.createElement('button'),start=head;
+        ab.textContent=bypass?'▶ B After':'▶ A Before';
+        ab.onclick=()=>{stopPlayback();head=start;togglePlayback(correction,!bypass);};
+        controls.append(ab,apply,cancel);el('vplay').after(controls);
+    }
     const fps=state.plan.num/state.plan.den;
     el('vplay').textContent='■ Stop';
     if(head===length()-1)head=0;
@@ -235,7 +247,7 @@ async function togglePlayback(){
         }
     };
     try{
-        const {id,last}=await request({op:'play',at,proxy:showProxy});
+        const {id,last}=await request({op:'play',at,proxy:showProxy,details:bypass?undefined:correction});
         if(playback!==token)return;
         player.onerror=fail;
         player.src='/preview/'+id+'.webm';
@@ -268,11 +280,11 @@ async function togglePlayback(){
         await player.play();
         if(playback!==token)return;
         player.hidden=false;el('vm').hidden=false;
-        status('Playing · '+(showProxy&&copies.size?'proxy enabled':'original'));
+        status((correction?(bypass?'A Before · ':'B After · '):'Playing · ')+(showProxy&&copies.size?'proxy enabled':'original'));
         token.callback=player.requestVideoFrameCallback(show);
     }catch(e){fail(e);}
 }
-el('vplay').onclick=togglePlayback;
+el('vplay').onclick=()=>togglePlayback();
 el('vcopy').onclick=()=>{
     const c=clips().find(c=>c.id===selected);
     if(c){stopPlayback();return makeProxy(c.asset);}
@@ -376,12 +388,93 @@ async function versions(){
 el('vsave').onclick=()=>edit('save',head,null,{name:el('vname').value});
 el('vnew').onclick=()=>edit('new');
 el('vopen').onclick=()=>edit('open',head,null,{version:el('vlist').value});
+function reviewText(report){
+    const labels={AUDIO_LOW:'Low loudness',AUDIO_HIGH:'High loudness',AUDIO_PEAK:'True peak above limit',
+        AUDIO_CLIP:'Full-scale samples',AUDIO_SILENT:'Silent track',AUDIO_SILENCE:'Silence',AUDIO_REMOVED:'Sound removed',
+        AUDIO_TIMEOUT:'Audio timeout',AUDIO_DECODE:'Audio decode failed',AUDIO_METER:'Meter unavailable',
+        AV_OFFSET:'A/V offset',AV_LENGTH:'A/V duration mismatch',LOW_CONTRAST:'Low subtitle contrast',NO_SUBTITLE_FRAME:'No picture behind subtitle',POSSIBLE_FREEZE:'Possible freeze',BLACK_FRAME:'Near-black frame',WHITE_FRAME:'Near-white frame',
+        VISUAL_TIMEOUT:'Frame check timed out',VISUAL_DECODE:'Frame check failed',INPUT_LIMIT:'Too many media inputs (max 48)',VIDEO_GAP:'Black gap',AUDIO_GAP:'Audio gap',TEXT_SQUEEZE:'Compressed text',SMALL_TEXT:'Small text',OUTSIDE_FRAME:'Outside frame',EMPTY_TEXT:'Empty text',TEXT_OVERLAP:'Overlapping text'};
+    const rows=report.findings.slice(0,8).map(f=>'F'+f.start+'–'+(f.end-1)+' · '+f.kind+' · '+labels[f.code]+
+        (f.delayMs!=null?' · '+f.delayMs+' ms':f.px?' · '+f.px+' px':f.scale?' · '+Math.round(100*f.scale)+'% width':''));
+    return ['Preflight · '+report.verdict+' · '+report.count+' warnings',...rows,
+        ...(report.count>rows.length?['+'+(report.count-rows.length)+' more']:[])].join('\n');
+}
+async function showSheet(report){
+    const sheet=report.visual?.sheet;
+    if(!sheet&&!report.audio?.correction&&!report.audio?.dynamic)return;
+    const dialog=document.createElement('dialog');
+    dialog.className='contact-sheet';
+    const close=document.createElement('button');
+    close.textContent='×';close.setAttribute('aria-label','Close contact sheet');
+    close.onclick=()=>dialog.close();
+    const canvas=document.createElement('canvas');
+    if(sheet){
+    const bytes=Uint8Array.from(atob(sheet.base64),c=>c.charCodeAt(0));
+    const image=await createImageBitmap(new Blob([bytes],{type:'image/jpeg'}));
+    canvas.width=image.width;canvas.height=image.height;
+    canvas.getContext('2d').drawImage(image,0,0);image.close();
+    const freeze=report.visual.freeze;
+    dialog.append(close,'CHECK  ·  '+report.verdict+'  ·  '+report.visual.checked+' FRAMES  ·  '+
+        (freeze?.checked||0)+'/'+(freeze?.expected||0)+' VIDEO FRAMES · '+
+        (report.visual.contrast?.checked||0)+' SUBS · MIN CONTRAST '+(report.visual.contrast?.minimum?.toFixed(2)??'–'),canvas);
+    }else dialog.append(close,'CHECK · '+report.verdict);
+    const a=report.audio;
+    if(a){
+        const row=document.createElement('div');
+        row.textContent=a.status==='CHECKED'?
+            'AUDIO  '+(a.integratedLUFS??'–')+' LUFS  ·  '+(a.truePeakDBTP??'–')+' dBTP  ·  CLIP '+a.clippedSampleFrames+
+            '  ·  SILENCE '+a.silence.count+'  ·  A/V '+(a.sync.matchedFrames||a.sync.offsetFrames?a.sync.maxOffsetMs+' ms':'N/A'):
+            'AUDIO  '+a.status.replaceAll('_',' ');
+        dialog.append(row);
+        for(const fix of [a.dynamic,a.correction]){
+        if(fix&&report.verdict!=='BLOCKED'){
+            const details={gainDb:fix.gainDb,align:fix.align,...(fix.limiter?{limiter:true}:{})};
+            const bar=document.createElement('div'),preview=document.createElement('button'),apply=document.createElement('button');
+            preview.textContent='▶ Preview';apply.textContent='✓ Apply';
+            bar.className='audio-fix';
+            const signed=x=>(x>0?'+':'')+x;
+            bar.append((fix.limiter?'LIMIT −2 dB  ':'STATIC  ')+signed(fix.deltaDb)+' dB'+(fix.align?'  ·  '+signed(fix.shiftFrames)+' frames':'')+'  ·  ⌘Z Undo',preview,apply);
+            preview.onclick=()=>{dialog.close();if(fix.align)head=0;togglePlayback(details);};
+            apply.onclick=()=>{dialog.close();edit('correct',head,details);};
+            dialog.append(bar);
+        }
+        }
+    }
+    for(const f of report.findings.filter(f=>f.code==='POSSIBLE_FREEZE')){
+        const row=document.createElement('div');
+        row.textContent='Possible freeze · F'+f.start+'–'+(f.end-1);
+        dialog.append(row);
+    }
+    dialog.onclose=()=>dialog.remove();
+    document.body.append(dialog);dialog.showModal();
+}
+el('vcheck').onclick=async()=>{
+    if(!state||busy||!clips().length)return;
+    stopPlayback();busy=true;
+    try{
+        status('Checking video, subtitles and audio…');
+        const report=await request({op:'preflight',contactSheet:true});
+        if(report.count){head=report.findings[0].start;window.alert(reviewText(report));}
+        await showSheet(report);
+        status('Preflight · '+report.verdict+' · '+report.count+' warnings'+
+            (report.visual?' · '+report.visual.checked+'/'+report.visual.selected+' frames checked':''));
+    }catch(error){status(error.message);}
+    finally{busy=false;refresh();}
+};
 el('vexport').onclick=async()=>{
     if(!state||busy||!clips().length)return;
     stopPlayback();busy=true;status('Rendering MP4…');
     try{
-        const result=await request({op:'export'});
-        status(result?'Saved · '+result.width+'×'+result.height+' · '+result.frames+' frames':'Cancelled');
+        let result=await request({op:'export'});
+        if(result?.blocked){
+            if(result.preflight.verdict==='BLOCKED'){status('Render blocked');window.alert(reviewText(result.preflight));return;}
+            if(!window.confirm(reviewText(result.preflight)+'\n\nExport anyway?')){
+                head=result.preflight.findings[0].start;status('Review timeline before export');return;
+            }
+            result=await request({op:'export',allowReview:true});
+        }
+        const aac=result?.encodedAudio;
+        status(result?'Saved · QC '+(result.postflight?.verdict??'–')+' · '+(aac?'AAC '+aac.verdict+' · '+(aac.integratedLUFS??'–')+' LUFS · '+(aac.truePeakDBTP??'–')+' dBTP · ':'')+result.width+'×'+result.height+' · '+result.frames+' frames':'Cancelled');
     }catch(error){status(error.message);}
     finally{busy=false;refresh();}
 };

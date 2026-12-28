@@ -196,3 +196,9 @@ body.web-mode>:not(header):not(#web-panel),body.web-mode #open,body.web-mode #st
 #vdraft{color:#b9f6b9}
 #vexport{margin-left:auto}
 #vs{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
+
+dialog.contact-sheet {background:#171c1e;color:#b1f3c3;border:2px solid #838689;padding:10px;font: bold 13px monospace;max-width:92vw;max-height:92vh;}
+.contact-sheet canvas {visibility:visible;display:block;max-width:86vw;max-height:72vh;width:auto;height:auto;clear:both;margin:6px auto;}
+.contact-sheet button {float:right;}
+.contact-sheet div {color:#ffbf68;}
+.contact-sheet .audio-fix {display:flex;align-items:center;gap:8px;margin:6px 0;color:#b1f3c3}

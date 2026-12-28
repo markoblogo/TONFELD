@@ -50,7 +50,9 @@ def client(role, probe_only=False):
     assert info['compatible'] is None and info['code']=='DISCOVERY'
     assert info['connected'] and not info['microphone'] and info['verifiedWorkerTools']==11
     pins=info['actual']
-    assert pins==dict(app='0.47.0',build='626',bridge='browser-bridge/2',schema='browser-r5d2/2')
+    release=json.loads((root/'build.json').read_text())
+    mcp=release.get('browserMcp',{})
+    assert pins==dict(app=mcp.get('app',release['version']),build=str(mcp.get('build',release['build'])),bridge='browser-bridge/2',schema='browser-r5d2/2')
     assert call('browser_diagnostics',**pins)['compatible'] is True
     for bad in [dict(pins,build='stale'),dict(app=pins['app'])]:
      data=rpc('tools/call',4,name='browser_diagnostics',arguments=bad)

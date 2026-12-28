@@ -2,9 +2,13 @@
 
 [Published builds](https://github.com/markoblogo/TONFELD/releases) · [0.46.0 release record](../releases/native-0460.md)
 
-## 0.47.0 · release candidate
+## 0.48 · distribution preparation
 
-[Build 626](../releases/native-0470.md) brings network playback, Browser shortcuts, Reader formats and MCP diagnostics together. Complete independent verification on the exact installer, check the GitHub workflows and verify public downloads after publication.
+[Build 636](../releases/v0.48.8.md) includes the source and notice kit. Isolated checks covered fresh installation, upgrade from stock 626 and rollback. Require independent acceptance, green CI, merge approval and final artifact verification before publication.
+
+## 0.47.0 · published
+
+[Build 626](../releases/native-0470.md) brings network playback, Browser shortcuts, Reader formats and MCP diagnostics together.
 
 ## 0.48 · playback and reliability
 
