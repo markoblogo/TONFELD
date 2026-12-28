@@ -54,7 +54,7 @@
   "devDependencies": {
     "@electron/asar": "4.3.4",
     "electron": "44.11.1",
-    "electron-builder": "26.15.3",
+    "electron-builder": "26.18.0",
     "node-addon-api": "8.5.0"
   },
   "build": {
