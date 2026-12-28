@@ -1,6 +1,6 @@
 # TONFELD agent guide
 
-Native candidate 0.47.0 (626) uses rust/release/VERSION and BUILD. See docs/releases/native-0470.md and docs/updating.md. Preserve historical app and extension metadata. Local build, independent acceptance, installation and publication are separate gates. Earlier milestones below are historical.
+Distribution candidate 0.48.8 (636) uses rust/release/VERSION and BUILD. See docs/releases/v0.48.8.md and docs/updating.md. Preserve historical app and extension metadata. Local build, independent acceptance, installation and publication are separate gates. Earlier milestones below are historical.
 
 ## Start here
 

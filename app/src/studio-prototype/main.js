@@ -94,11 +94,11 @@ async function createPrototype({ root, output, profile = app.getPath('userData')
                 return result.canceled?null:result.filePaths[0];
             }});
             if(data.op==='export'||data.op==='pack'){
-                const result=await video({op:data.op,folder:async()=>{
+                const result=await video({op:data.op,allowReview:data.allowReview===true,folder:async()=>{
                     const pick=await dialog.showOpenDialog({properties:['openDirectory','createDirectory']});
                     return pick.canceled?null:pick.filePaths[0];
                 }});
-                if(result)shell.showItemInFolder(result.output||result.directory);
+                if(result&&!result.blocked)shell.showItemInFolder(result.output||result.directory);
                 return result;
             }
             return video(data);

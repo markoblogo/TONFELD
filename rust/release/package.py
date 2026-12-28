@@ -2,6 +2,7 @@
 import hashlib, json, os, plistlib, shutil, subprocess, sys
 from pathlib import Path
 from nested import nested
+from versions import check as check_versions
 from python_paths import relocate, check
 
 here = Path(__file__).resolve().parent
@@ -10,6 +11,7 @@ app = repo/'app'
 work, python, yt = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
 version, build = (here/'VERSION').read_text().strip(), (here/'BUILD').read_text().strip()
 kit = work/'stage/TONFELD R6-D'
+check_versions()
 kit.mkdir(parents=True)
 player = kit/'TONFELD PLAYER R6-D.app/Contents'
 browser = kit/'TONFELD Browser R6-D.app/Contents'
@@ -153,6 +155,7 @@ run('bash',here.parent/'network/stage.sh',kit)
 (player/'Resources/network-embedded').touch()
 run('bash',here/'tv046.sh',kit)
 run(sys.executable,'-B',here/'seal046.py',kit)
+check_versions(kit)
 archive=work/f'TONFELD-{version}-{build}-arm64.zip'
 if archive.exists():
     sys.exit('Archive already exists')

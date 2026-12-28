@@ -15,7 +15,7 @@ pub fn tool() -> Value {
 pub fn result(args: Option<&Value>, verified_tools: usize) -> Value {
     let actual = json!({
         "app":option_env!("TF_RC_VERSION").unwrap_or(include_str!("../../release/VERSION").trim()),
-        "build":include_str!("../../release/BUILD").trim(),
+        "build":option_env!("TF_BROWSER_BUILD").unwrap_or(include_str!("../../release/BUILD").trim()),
         "bridge":"browser-bridge/2","schema":"browser-r5d2/2"
     });
     let discover=args.is_none_or(|a| a.as_object().is_some_and(|o|o.is_empty()));

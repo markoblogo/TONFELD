@@ -91,15 +91,15 @@ function preview(tool,files){
             return true;
         }catch(e){await fs.rm(dest,{force:true});throw e;}
     }
-    async function play({clips,num,den},at,useProxy,render=false){
+    async function play({clips,num,den,gainDb=0,limiter=false},at,useProxy,render=false,meter=false){
         const total=Math.max(...clips.map(c=>c.at+c.end-c.start));
         if(!Number.isSafeInteger(at)||at<0||at>=total)throw Error('Invalid start');
-        cancel('play');
+        if(!meter)cancel('play');
         const ticket=generation,last=total;
         const args=[],filters=[],fps=num+'/'+den;
         const sample=k=>Number((BigInt(k)*48000n*BigInt(den)+BigInt(num)/2n)/BigInt(num));
         let input=0;
-        for(const lane of ['video','audio']){
+        for(const lane of meter?['audio']:['video','audio']){
             const video=lane==='video',tag=lane[0],parts=[];
             let cursor=at;
             async function add(end,c){
@@ -130,9 +130,17 @@ function preview(tool,files){
                 await add(Math.min(last,end),c);
             }
             await add(last);
-            filters.push(parts.join('')+'concat=n='+parts.length+(video?':v=1:a=0,setpts=N*'+den+'/('+num+'*TB)[v]':':v=0:a=1[a]'));
+            filters.push(parts.join('')+'concat=n='+parts.length+(video?':v=1:a=0,setpts=N*'+den+'/('+num+'*TB)[v]':':v=0:a=1'+(gainDb?',volume='+gainDb+'dB:precision=float':'')+(limiter?
+                ',aresample=192000,alimiter=limit=0.794328:attack=5:release=80:level=false:latency=true,aresample=48000,apad,atrim=end_sample='+
+                (sample(last)-sample(at))+',asetpts=N/SR/TB':'')+'[a]'));
         }
         if(ticket!==generation||closed)throw Error('Stopped');
+        if(meter){
+            filters.push('[a]aformat=sample_fmts=flt,ebur128=peak=true:framelog=quiet[meter]');
+            return {args:['-hide_banner','-nostdin','-nostats','-v','info','-xerror',...args,
+                '-filter_complex_threads','1','-filter_complex',filters.join(';'),
+                '-map','[meter]','-c:a','pcm_f32le','-f','f32le','pipe:1']};
+        }
         if(render)return {args:[...common,...args,'-filter_complex_threads','2','-filter_complex',
             filters.join(';').replaceAll('640:360','1920:1080').replaceAll('640x360','1920x1080')],fps,total};
         active=stream(tool('ffmpeg'),[...common,...args,'-filter_complex_threads','2','-filter_complex',filters.join(';'),

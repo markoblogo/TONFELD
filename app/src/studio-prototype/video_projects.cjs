@@ -7,7 +7,7 @@ const {stamp}=require('./video_preview.cjs');
 const {pack,unpack,digest}=require('./video_portable.cjs');
 const schema='tonfeld-video-edits/1';
 const valid=/^(save|draft)-[0-9a-f-]{36}-\d{13}-[0-9a-f-]{36}$/;
-const actions=new Set(['append','split','delete','move','in','out','unlink','link','compose']);
+const actions=new Set(['append','split','delete','move','in','out','unlink','link','compose','correct']);
 const check=(v,code='INVALID_PROJECT')=>{if(!v)throw Object.assign(Error(code),{code});};
 function store({root,pick,tool,input,output}){
     let project=randomUUID(),log=[],future=[],name='New edit',revision=null,lock=false;
@@ -119,10 +119,14 @@ function store({root,pick,tool,input,output}){
                 await core.close();core=create();project=randomUUID();log=[];future=[];revision=null;name='New edit';
             }else if(op==='save'){
                 name=cmd.name?.trim().slice(0,100)||name;await write('save');
+            }else if(op==='preflight'){
+                return await core.preflight(cmd.contactSheet===true);
             }else if(op==='export'){
+                const preflight=await core.preflight();
+                if(preflight.verdict==='BLOCKED'||(preflight.count&&!cmd.allowReview))return {preflight,blocked:true};
                 const folder=output||await cmd.folder();
                 if(!folder)return null;
-                return await core.export(folder);
+                return {...await core.export(folder,preflight.audio),preflight};
             }else if(op!=='state'){
                 if(op==='undo'||op==='redo'){
                     const [from,to]=op==='undo'?[log,future]:[future,log];

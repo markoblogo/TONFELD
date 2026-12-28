@@ -4,7 +4,7 @@
 
 **Play, record and edit media on an Apple Silicon Mac.** Open a movie in PLAYER, browse or record a tab in Browser, or watch a channel in TV. In STUDIO you can cut the recording, mix its soundtrack and design a cover from the same material.
 
-[Latest public download](https://github.com/markoblogo/TONFELD/releases/latest) · [Install and update](#install-and-update) · [0.47.0 notes](docs/releases/v0.47.0.md) · [Roadmap](docs/roadmap/tonfeld.md)
+[Latest public download](https://github.com/markoblogo/TONFELD/releases/latest) · [Install and update](#install-and-update) · [0.48 candidate](docs/releases/v0.48.8.md) · [0.47.0 notes](docs/releases/v0.47.0.md) · [Roadmap](docs/roadmap/tonfeld.md)
 
 **[Watch the demo on YouTube](https://youtu.be/YEk6wQTMyag)** · [Framewright](https://markoblogo.github.io/framewright/) reviews *ZERO CENSUS* frame by frame in TONFELD.
 
@@ -12,7 +12,7 @@
 
 ## Install and update
 
-Check the [public downloads page](https://github.com/markoblogo/TONFELD/releases/latest) for the published version. **0.47.0 (626)** is the candidate described here. Use the [0.46.0 guide](docs/updating.md#native-0460) for build 620. Both require Apple Silicon and macOS 27.2 or later. The apps carry local ad hoc signatures without Apple notarization. Check the [upgrade paths and rollback instructions](docs/updating.md#native-0470) first.
+Check the [public downloads page](https://github.com/markoblogo/TONFELD/releases/latest) for the published version. **0.47.0 (626)** is the published baseline. **0.48.8 (636)** is a distribution candidate with podcast downloads, Quick Sites covers and STUDIO checks before and after export. See [distribution readiness](docs/releases/v0.48.8.md). Use the [0.46.0 guide](docs/updating.md#native-0460) for build 620. Both require Apple Silicon and macOS 27.2 or later. The apps carry local ad hoc signatures without Apple notarization. Check the [upgrade paths and rollback instructions](docs/updating.md#native-0470) first.
 
 1. Choose either the DMG or ZIP. Compare its SHA-256 with the same release’s `SHA256SUMS`.
 2. Finish recordings and exports. Quit all three apps and stop their MCP clients. Back up profiles and projects.

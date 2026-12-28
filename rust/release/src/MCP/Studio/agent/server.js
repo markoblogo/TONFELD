@@ -254,9 +254,9 @@ tool('studio_audio','Import a local Input basename, list/open saved versions, sa
     });
 });
 const videoStep=z.object({
-    op:z.enum(['append','split','in','out','move','delete','link','unlink','compose']),
+    op:z.enum(['append','split','in','out','move','delete','link','unlink','compose','correct']),
     file:file.optional(),id:frame.optional(),at:frame.optional(),
-    details:z.union([z.object({
+    details:z.union([z.object({gainDb:z.number().min(-48).max(12),align:z.boolean(),limiter:z.boolean().optional()}).strict(),z.object({
         action:z.literal('fx'),preset:z.enum(['off','vhs','crt','both','film8','mono','rgb','tracking']),
         strength:z.number().int().min(0).max(100),text:z.boolean()
     }).strict(),z.object({
@@ -272,8 +272,8 @@ const videoStep=z.object({
 }).strict();
 let rendering=false;
 if(process.env.TF_PHOTO_PREVIEW==='1'||process.env.TF_R6B_STUDIO==='1')require('./photo.cjs')(tool,z,agent);
-tool('studio_video','Create from Input MP4/MOV basename using append. Edit forks a version. Use integer timeline frames, exclusive ends. Compose takes details. For global FX use op compose, details action fx, preset, integer strength 0–100 and boolean text (true includes titles and subtitles). Preset off clears FX. Text index -1 adds a cue. Export a pinned version to Output as H.264/AAC MP4. Pack copies media. Restore reads Input/project.tfvideo and sibling media. Relink verifies files by SHA-256.',{
-    action:z.enum(['create','edit','list','open','export','pack','restore','relink']),
+tool('studio_video','Use preflight with version for timeline, text and up to 12 composed monitor frames before encoding. Use contactSheet:true for an inline JPEG. For audio.dynamic include limiter:true with gainDb and align. Export returns encodedAudio and postflight including order for skipped or repeated frames with decoded picture, cut, text and audio checks. Inspect postflight.verdict before delivery. For audio.correction use edit on the checked version with op correct and details {gainDb,align} from the proposal. Recheck the new version. Keep the original version for undo. audio reports LUFS, dBTP, full-scale samples, silence and timeline sync. visual.freeze covers every video clip. visual.contrast measures subtitle midpoint contrast. visual.samples uses zero-based frame numbers. BLOCKED cannot be overridden. Export returns blocked:true on REVIEW unless allowReview:true. Create from Input MP4/MOV basename using append. Edit forks a version. Use integer timeline frames, exclusive ends. Compose takes details. For global FX use op compose, details action fx, preset, integer strength 0–100 and boolean text (true includes titles and subtitles). Preset off clears FX. Text index -1 adds a cue. Export a pinned version to Output as H.264/AAC MP4. Pack copies media. Restore reads Input/project.tfvideo and sibling media. Relink verifies files by SHA-256.',{
+    action:z.enum(['create','edit','list','open','preflight','export','pack','restore','relink']),allowReview:z.boolean().optional(),contactSheet:z.boolean().optional(),
     files:z.array(z.object({from:file,to:file}).strict()).max(512).optional(),version:z.string().max(110).optional(),
     name:z.string().trim().min(1).max(100).optional(),steps:z.array(videoStep).min(1).max(64).optional()
 },async data=>{
@@ -297,8 +297,10 @@ tool('studio_video','Create from Input MP4/MOV basename using append. Edit forks
                 const packed=await edit({op:'pack'});
                 return {...packed,directory:path.basename(packed.directory)};
             }
+            if(data.action==='preflight')return {...await edit({op:'preflight',contactSheet:data.contactSheet===true}),version:data.version};
             if(data.action==='export'){
-                const result=await edit({op:'export'});
+                const result=await edit({op:'export',allowReview:data.allowReview===true});
+                if(result.blocked)return {...result,version:data.version};
                 return {...result,version:data.version,output:path.basename(result.output)};
             }
         }

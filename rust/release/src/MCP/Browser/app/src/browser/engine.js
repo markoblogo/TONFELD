@@ -288,7 +288,7 @@ class Browser {
                 tab.canvas.sleep=job.releasePaint;
             }else job.releasePaint?.();
             delete job.releasePaint;
-            delete job.transferToken;delete job.oldTransfer;delete job.view;delete job.variant;job.finished=true;});
+            delete job.transferToken;delete job.oldTransfer;delete job.view;delete job.variant;delete job.ig;job.finished=true;});
         return {jobId:job.id};
     }
     async save(tab,job,url){
@@ -306,10 +306,11 @@ class Browser {
         let preserve=false;
         try{
             if(assetJob)url=await require('./post-assets').publicAsset(tab,publication,job);
-            const file=job.variant?await require('./streams').assemble(tab,url,job.variant,dir,job):job.kind==='record'?await capture(tab.wc,job,dir):['post','subtitles'].includes(job.kind)?await fetchPost(url,dir,job):await download(tab,url,job,dir);
+            const file=job.ig?.kind==='video'?await require('./instagram').save(tab,job,dir):job.variant?await require('./streams').assemble(tab,url,job.variant,dir,job):job.kind==='record'?await capture(tab.wc,job,dir):['post','subtitles'].includes(job.kind)?await fetchPost(url,dir,job):await download(tab,url,job,dir);
+            const jpeg=/\.jpe?g$/i.test(file)&&['download','image','preview'].includes(job.kind);
             const ready=job.inspection;delete job.inspection;
             const checks=await Promise.allSettled([
-                /\.(srt|vtt)$/.test(file)?null:ready?.meta??probe(file,{signal,inputArgs:['-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,ogg,wav,mp3,flac,aac,image2,png_pipe,jpeg_pipe,webp_pipe,gif']}),ready?.sha??digest(file,{signal}),fs.stat(file)
+                /\.(srt|vtt)$/.test(file)?null:ready?.meta??probe(file,{signal,inputArgs:['-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,ogg,wav,mp3,flac,aac,image2,png_pipe,jpeg_pipe,webp_pipe,gif'+(jpeg?',jpeg_mpf':'')]}),ready?.sha??digest(file,{signal}),fs.stat(file)
             ]);
             for(const result of checks)if(result.status==='rejected')throw result.reason;
             const [meta,checksum,stat]=checks.map(r=>r.value);
@@ -318,7 +319,20 @@ class Browser {
                 const text=await fs.readFile(file,'utf8');
                 check(/^\uFEFF?(WEBVTT|\s*\d+\s+\d+:\d+:\d+[,.]\d+ -->)/.test(text),'INVALID_CAPTIONS');
             }
-            const tracks=meta?.streams.map(s=>({type:s.codec_type,codec:s.codec_name,width:s.width,height:s.height,sampleRate:s.sample_rate}))||[];
+            const streams=meta?.streams;
+            if(jpeg&&meta?.format.format_name==='jpeg_mpf'){
+                // The first JPEG is the photograph. Other MPF entries may be gain maps.
+                check(streams?.length&&streams.every(s=>s.codec_type==='video'&&s.codec_name==='mjpeg')
+                    &&streams[0].width>0&&streams[0].height>0,'INVALID_IMAGE');
+                streams.splice(1);
+            }
+            const tracks=streams?.map(s=>({type:s.codec_type,codec:s.codec_name,width:s.width,height:s.height,sampleRate:s.sample_rate}))||[];
+            if(job.ig?.kind==='video'){
+                const v=tracks.find(t=>t.type==='video');
+                check(v&&v.width&&v.height&&Number(meta.format.duration)>0,'INVALID_MEDIA');
+                if(job.ig.w)check(v.width===job.ig.w&&v.height===job.ig.h,'QUALITY_CHANGED');
+                if(job.ig.sound)check(tracks.some(t=>t.type==='audio'),'AUDIO_MISSING');
+            }
             if(job.kind==='record')check(tracks.filter(t=>t.type==='audio').length===Number(job.config.audio)+Number(job.config.mic)&&tracks.some(t=>t.type==='video'),'MISSING_CAPTURE_TRACK');
             if(job.kind==='record'&&job.config?.height===720)require('./hd720').verify(meta.streams);
             if(job.config?.fixed&&job.config.height!==720)check(tracks.some(t=>t.type==='video'&&t.width===1920&&t.height===1080),'QUALITY_CHANGED');
@@ -415,6 +429,16 @@ class Browser {
                 if(asset?.site==='X')info.items.unshift({id:'public-image',kind:'media',label:'X · Full size photo'});
                 if(asset&&asset.site!=='Suno')info.items.unshift({id:'public-asset',kind:'media',label:asset.site+' · Social preview'});
             }
+            t.igScan=null;
+            const item=post(current);
+            if(t.responses&&!t.blocked&&item?.site==='Instagram'){
+                const ig=require('./instagram'),data=await ig.inspect(t,item.id);
+                if(data&&ig.options(data).length){
+                    t.igScan={code:item.id,doc:data.doc};
+                    info.items=ig.options(data).concat(info.items.filter(x=>x.id!=='public-asset'));
+                    return info;
+                }
+            }
             if(pub)info.items.unshift({id:'publication',kind:'media',label:pub.site+' · Video'});
             return info;
         }
@@ -477,6 +501,11 @@ class Browser {
             return this.start(t,'record',p.seconds??600,null,null,null,null,{config,canvasBound,markers:[],view:config.pointer?t.view:null});
         }
         if(a==='download'){
+            if(t.responses&&!t.blocked&&['ig-current','ig-all'].includes(p.ref)){
+                const item=post(wc.getURL());
+                check(item?.site==='Instagram'&&t.scanned===wc.getURL(),'SCAN_AGAIN');
+                return require('./instagram').enqueue(this,t,p.ref,item.id);
+            }
             if(t.responses&&['public-asset','public-image'].includes(p.ref)){
                 check(t.scanned===wc.getURL(),'SCAN_AGAIN');
                 return this.command({action:'save-link',url:t.scanned,full:p.ref==='public-image'});

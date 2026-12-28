@@ -34,7 +34,7 @@ function allowed(){
     check(Array.isArray(origins) && origins.length<=64 && origins.every(v=>address(v).origin===v),'INVALID_ALLOWLIST');
     return origins;
 }
-const server=new McpServer({name:'tonfeld-browser',version:'0.41.14'});
+const server=new McpServer({name:'tonfeld-browser',version:require('./package.json').version});
 const {Spaces,serve}=require('../app/src/browser/spaces');
 let spaces,monitor;
 let browser,quitting=false,watch,starting,client;
@@ -57,7 +57,7 @@ async function dispatch(name,p,signal){
     if(!starting){
         const {Client}=require('@modelcontextprotocol/sdk/client/index.js');
         const {StdioClientTransport}=require('@modelcontextprotocol/sdk/client/stdio.js');
-        const c=new Client({name:'tonfeld-tabs',version:'0.41.14'});
+        const c=new Client({name:'tonfeld-tabs',version:require('./package.json').version});
         const transport=new StdioClientTransport({
             command:process.argv[2]||path.join(__dirname,'../Electron.app/Contents/MacOS/Electron'),args:[__filename]
         });

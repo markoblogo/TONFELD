@@ -1,4 +1,6 @@
-# Native Mac development build 0.47.0 (626)
+# Native Mac development build 0.48.8 (636)
+
+[Distribution preparation](../../docs/releases/v0.48.8.md) · The development ZIP is for isolated testing.
 
 Build 613 is the published 0.42.0 package. Use its tagged checkout to reproduce the historical procedure.
 

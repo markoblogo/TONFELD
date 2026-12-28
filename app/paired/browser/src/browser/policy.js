@@ -25,7 +25,7 @@ function address(raw,origins){
 function publicSource(raw){
     try{return new URL(raw).origin;}catch{return '';}
 }
-function secure(session,origins,agent=false,login=null,accept=null){
+function secure(session,origins,agent=false,login=null,accept=null,coverOrigin=null){
     session.setPermissionCheckHandler(()=>false);
     session.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
     session.setDevicePermissionHandler(()=>false);
@@ -35,6 +35,10 @@ function secure(session,origins,agent=false,login=null,accept=null){
     });
     session.webRequest.onBeforeRequest(async(d,done)=>{
         try{
+            if(coverOrigin){
+                check(d.method==='GET'&&['mainFrame','stylesheet','image','font'].includes(d.resourceType),'PREVIEW_ONLY');
+                if(d.resourceType==='mainFrame')check(new URL(d.url).origin===coverOrigin,'PREVIEW_ORIGIN');
+            }
             if(/^(blob|data):/.test(d.url) && !['mainFrame','subFrame'].includes(d.resourceType))return done({});
             const u=address(d.url,origins);
             if(login&&d.method==='POST'){

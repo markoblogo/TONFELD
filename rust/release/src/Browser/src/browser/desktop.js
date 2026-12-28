@@ -214,10 +214,14 @@ class Desktop extends Browser {
         if(a==='record')await require('./desktop-takes').authorize(this,p);
         if(a==='gallery'||a==='gallery-save')return require('./gallery').gallery(this,p);
         if(a==='save-link'){
-            const {post}=require('./posts');
+            const {post,episode}=require('./posts');
+            const podcast=episode(p.url);
+            if(podcast&&p.format===undefined)return {episode:podcast.id,provider:podcast.site,formats:['m4a','mp3']};
+            if(p.format!==undefined)check(podcast&&['mp3','m4a'].includes(p.format),'INVALID_AUDIO_FORMAT');
+            if(!podcast&&/^https:\/\/(?:music\.youtube\.com|podcast\.ru)\//i.test(p.url))throw Error('EPISODE_REQUIRED');
             const {assetPage}=require('./post-assets');
-            const pub=post(p.url),asset=assetPage(p.url);
-            const video=['YouTube','TikTok','Facebook','LinkedIn','9GAG'].includes(pub?.site)||
+            const pub=podcast||post(p.url),asset=assetPage(p.url);
+            const video=['Podcast.ru','YouTube','TikTok','Facebook','LinkedIn','9GAG'].includes(pub?.site)||
                 (pub?.site==='X'&&!p.full&&!!require('./posts').singleVideo(p.url));
             check(video||asset,'USE_MEDIA_FOR_THIS_ITEM');
             if(!this.publicSession){
@@ -226,6 +230,7 @@ class Desktop extends Browser {
             }
             const target=video?pub:asset;
             const source={id:null,responses:new Map(),wc:{session:this.publicSession,isDestroyed:()=>false,getURL:()=>target.url}};
+            if(podcast)return this.start(source,'post',600,target.url,undefined,undefined,undefined,{podcastFormat:p.format});
             return this.start(source,video?'post':target.site==='Suno'?'audio':target.site==='X'&&p.full===true?'image':'preview',600,target.url);
         }
         if(a==='logins'){
@@ -240,6 +245,11 @@ class Desktop extends Browser {
             this.suggestHeight=Math.max(0,Math.min(192,Number(p.height)|0));
             this.layout();return true;
         }
+        if(a==='siteCover'){
+            check(p.bank===0||p.bank===1,'INVALID_GROUP');
+            this.covers??=new (require('./site-covers').Covers)(this.library);
+            return this.covers.get(p.bank,p.url,p.refresh===true);
+        }
         if(a==='sites'){
             check(p.bank===0||p.bank===1,'INVALID_GROUP');
             if(p.url!==undefined){
@@ -247,6 +257,9 @@ class Desktop extends Browser {
                 this.library.editSite(p);
                 try{this.library.save(this.status());}
                 catch{this.library.sites[p.bank]=previous;throw Error('SAVE_FAILED');}
+                this.covers??=new (require('./site-covers').Covers)(this.library);
+                if(p.remove){try{this.covers.prune();}catch{this.notice='Cover cleanup failed';}}
+                else this.covers.get(p.bank,this.library.sites[p.bank].at(-1).url,true).catch(()=>{});
             }
             return this.library.sites[p.bank];
         }

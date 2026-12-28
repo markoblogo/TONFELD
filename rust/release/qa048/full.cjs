@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const root=process.cwd()+'/Sources/src/studio-prototype/';
+const {contrast,detector}=require(root+'video_scan.cjs');
+const px=n=>Buffer.from([n,n,n,255]);
+assert.equal(contrast(px(255),px(0),px(255)),21);
+assert.ok(contrast(px(255),px(119),px(255))<4.5);
+assert.ok(contrast(px(255),px(118),px(255))>=4.5);
+assert.equal(contrast(px(255),px(0),Buffer.alloc(4)),0);
+let holds=[];
+const d=detector(60,(...h)=>holds.push(h));
+const frames=[0,1,2].map(n=>Buffer.alloc(160*90*4,n*80));
+for(let i=0;i<1800;i++)d.push(frames[i>=300&&i<360?2:i%2],i);
+d.end(1800);
+assert.deepEqual(holds,[[300,360,true]]);
+console.log('PASS contrast boundary, missing glyphs, hold outside old windows');
